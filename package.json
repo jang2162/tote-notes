@@ -5,7 +5,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "prepare": "pnpm exec ruler apply && pnpm exec lefthook install",
+    "prepare": "pnpm exec guideline apply && pnpm exec lefthook install",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
     "lint": "oxlint --no-error-on-unmatched-pattern",
@@ -44,6 +44,7 @@
     "@playwright/test": "^1.64.0",
     "@tauri-apps/cli": "^2.12.1",
     "@types/node": "^24.19.1",
+    "guideline-manage": "^0.25.0",
     "lefthook": "^2.1.17",
     "oxfmt": "^0.72.0",
     "oxlint": "^1.87.0",

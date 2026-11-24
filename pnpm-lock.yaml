@@ -62,6 +62,9 @@ importers:
       '@types/node':
         specifier: ^24.19.1
         version: 24.19.1
+      guideline-manage:
+        specifier: ^0.25.0
+        version: 0.25.0
       lefthook:
         specifier: ^2.1.17
         version: 2.1.17
@@ -711,6 +714,11 @@ packages:
   get-east-asian-width@1.7.0:
     resolution: {integrity: sha512-XjH1AECxf0giL2V1aU8vKyRR2ppRUb5c0EvT7zuJTokQ74bNo52zOtghqdWIqrhUD79fo3x0WfKZdOqxF6LG1Q==}
     engines: {node: '>=18'}
+
+  guideline-manage@0.25.0:
+    resolution: {integrity: sha512-e8DAjBppYB3dLKeUu3XdPI2wYEAq923V3opLWYR+vrBSMahi19VQSrWRITerv/RqRpUiiJpe3wKcbv3AYE9r/g==}
+    engines: {node: '>=20'}
+    hasBin: true
 
   js-yaml@4.3.2:
     resolution: {integrity: sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA==}
@@ -1524,6 +1532,8 @@ snapshots:
   get-caller-file@2.0.5: {}
 
   get-east-asian-width@1.7.0: {}
+
+  guideline-manage@0.25.0: {}
 
   js-yaml@4.3.2:
     dependencies:
