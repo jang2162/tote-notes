@@ -9,7 +9,7 @@ orca orchestration worker-start --task <task_id> --worktree id:<fullId> \
     --agent claude --model <모델> --timeout-ms 180000 --json
 ```
 
-- **Why:** 갓 만든 터미널은 **한동안 붙지 않는다.** 그 창에 `worker-start` 를 부르면 `agent_unconfigured`(_is not running a recognized agent_)로 거절당하고, 같은 인자를 1분쯤 뒤에 부르면 붙는다 — **갈리는 것은 재시도 횟수가 아니라 경과 시간이다.** 그런데 그 등록을 기다릴 신호가 없다: `terminal wait --for` 가 아는 조건은 `exit` 과 `tui-idle` 뿐이고 **`tui-idle` 통과는 「붙일 수 있다」를 뜻하지 않는다.** 터미널 목록의 `agentIdentity` 도 그 게이트가 아니다 — **거절당하는 순간에도 이미 그 값으로 나온다.** 그래서 기다리는 일을 **게이트를 아는 쪽에 넘긴다.** `--agent` 를 주면 「띄웠지만 아직 붙일 수 없는」 구간 자체가 없다.
+- **Why:** 갓 만든 터미널은 **한동안 붙지 않는다.** 그 창에 `worker-start` 를 부르면 `agent_unconfigured`(*is not running a recognized agent*)로 거절당하고, 같은 인자를 1분쯤 뒤에 부르면 붙는다 — **갈리는 것은 재시도 횟수가 아니라 경과 시간이다.** 그런데 그 등록을 기다릴 신호가 없다: `terminal wait --for` 가 아는 조건은 `exit` 과 `tui-idle` 뿐이고 **`tui-idle` 통과는 「붙일 수 있다」를 뜻하지 않는다.** 터미널 목록의 `agentIdentity` 도 그 게이트가 아니다 — **거절당하는 순간에도 이미 그 값으로 나온다.** 그래서 기다리는 일을 **게이트를 아는 쪽에 넘긴다.** `--agent` 를 주면 「띄웠지만 아직 붙일 수 없는」 구간 자체가 없다.
 - **How to apply:**
   - `--timeout-ms` 로 그 호출의 예산을 준다.
   - **이미 도는 에이전트에 붙일 때만 `--terminal <핸들>` 을 쓰고, 그때는 `--worktree` 를 같이 준다** — 빼면 코디네이터의 워크트리로 해석해 `terminal_worktree_mismatch` 로 실패한다.

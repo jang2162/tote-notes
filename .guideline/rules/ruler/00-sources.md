@@ -6,13 +6,13 @@ load: always
 
 ## 지침 소스는 `.guideline/`·프로젝트 `.ruler/*.md`·`ruler.project.toml` 이고, 에이전트가 읽는 파일은 생성물이다
 
-| 구분                                   | 파일                                                                                                                                              |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 받은 사본(커밋, 직접 고치지 않음)      | `.guideline/`(`rules/<스택 경로>/`, `skills/`, `agents/`, `mcp/`)                                                                                 |
-| 프로젝트 소스(수정 대상)               | `.ruler/*.md`(예: `.ruler/50-project.md`), 바꿈 `.guideline/overrides/<스택 경로>/`                                                               |
-| 설정(수정 대상)                        | `.ruler/ruler.project.toml`                                                                                                                       |
-| `guideline apply` 의 생성물(gitignore) | `.ruler/<스택 경로>/`, `.ruler/guideline.md`, `.ruler/skills/`, `.ruler/agents/`, `.ruler/ruler.toml`, `docs/guideline/`                          |
-| ruler 의 생성물(gitignore)             | `AGENTS.md`(Claude Code 도 이것을 읽는다), 에이전트별 설정·스킬 경로(`.codex/config.toml`, `.claude/`, `.agents/`, `.mcp.json` 등), 이들의 `.bak` |
+| 구분 | 파일 |
+| --- | --- |
+| 받은 사본(커밋, 직접 고치지 않음) | `.guideline/`(`rules/<스택 경로>/`, `skills/`, `agents/`, `mcp/`) |
+| 프로젝트 소스(수정 대상) | `.ruler/*.md`(예: `.ruler/50-project.md`), 바꿈 `.guideline/overrides/<스택 경로>/` |
+| 설정(수정 대상) | `.ruler/ruler.project.toml` |
+| `guideline apply` 의 생성물(gitignore) | `.ruler/<스택 경로>/`, `.ruler/guideline.md`, `.ruler/skills/`, `.ruler/agents/`, `.ruler/ruler.toml`, `docs/guideline/` |
+| ruler 의 생성물(gitignore) | `AGENTS.md`(Claude Code 도 이것을 읽는다), 에이전트별 설정·스킬 경로(`.codex/config.toml`, `.claude/`, `.agents/`, `.mcp.json` 등), 이들의 `.bak` |
 
 생성물에 지침을 써 넣지 않는다. 지침을 고치려면 소스를 고치고 `guideline apply` 를 돌린다(ruler 까지 돈다).
 

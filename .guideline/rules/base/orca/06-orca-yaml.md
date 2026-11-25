@@ -9,14 +9,14 @@ when: "프로젝트에 orca.yaml 을 만들거나 고칠 때, 워크트리 셋�
 
 Orca 가 읽는 최상위 키는 여섯 개다. 그 밖의 키는 무시된다.
 
-| 키                           | 내용                                                                                            |
-| ---------------------------- | ----------------------------------------------------------------------------------------------- |
-| `scripts.setup`              | 새 워크트리를 만든 직후 그 워크트리 안에서 도는 스크립트                                        |
-| `scripts.archive`            | 워크트리를 보관하거나 지우기 전에 도는 스크립트                                                 |
-| `setupAgentStartupPolicy`    | `wait-for-setup` 또는 `start-immediately`                                                       |
-| `worktree.sharedDirectories` | 주 체크아웃에서 새 워크트리로 나눠 줄 경로 목록                                                 |
-| `defaultTabs`                | 새 워크트리에 열 터미널 탭. 항목마다 `title`·`command`·`color`(`#rgb` 또는 `#rrggbb`)           |
-| `issueCommand`               | 연결된 이슈·PR 로 워크스페이스를 시작할 때 쓰는 명령 틀. 이슈·PR 주소 자리는 `{{artifact_url}}` |
+| 키 | 내용 |
+| --- | --- |
+| `scripts.setup` | 새 워크트리를 만든 직후 그 워크트리 안에서 도는 스크립트 |
+| `scripts.archive` | 워크트리를 보관하거나 지우기 전에 도는 스크립트 |
+| `setupAgentStartupPolicy` | `wait-for-setup` 또는 `start-immediately` |
+| `worktree.sharedDirectories` | 주 체크아웃에서 새 워크트리로 나눠 줄 경로 목록 |
+| `defaultTabs` | 새 워크트리에 열 터미널 탭. 항목마다 `title`·`command`·`color`(`#rgb` 또는 `#rrggbb`) |
+| `issueCommand` | 연결된 이슈·PR 로 워크스페이스를 시작할 때 쓰는 명령 틀. 이슈·PR 주소 자리는 `{{artifact_url}}` |
 
 환경별 일회용 런타임(`environmentRecipes`)은 이 문서가 다루지 않는다. 절차는 `orca skills get orca-per-workspace-env` 가 갖는다.
 
@@ -30,10 +30,10 @@ Orca 가 읽는 최상위 키는 여섯 개다. 그 밖의 키는 무시된다.
 
 `scripts.setup` 은 새 워크트리 디렉터리에서 돈다. 환경 변수 셋을 쓸 수 있다.
 
-| 변수                   | 값                                           |
-| ---------------------- | -------------------------------------------- |
-| `$ORCA_ROOT_PATH`      | 주 체크아웃 경로                             |
-| `$ORCA_WORKTREE_PATH`  | 만들어지는 워크트리 경로                     |
+| 변수 | 값 |
+| --- | --- |
+| `$ORCA_ROOT_PATH` | 주 체크아웃 경로 |
+| `$ORCA_WORKTREE_PATH` | 만들어지는 워크트리 경로 |
 | `$ORCA_WORKSPACE_NAME` | 워크스페이스 이름(보통 브랜치 이름에서 온다) |
 
 - **Why:** 순서가 바뀌거나 앞 단계가 실패하고도 다음 줄이 돌면 의존성이 **지금 PATH 에 있는 런타임**으로 깔린다(`base` 스택 「워크트리를 만들 때」). 그리고 gitignore 된 로컬 설정은 워크트리로 따라오지 않아, 빌드가 샘플 값으로 조용히 채우면 앱이 엉뚱한 대상을 본다.

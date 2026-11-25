@@ -9,17 +9,17 @@ when: "문서를 새로 만들거나 옮길 때, README 나 지침에서 문서�
 
 고르는 질문은 하나다 — **「이 문서는 언젠가 지우는가?」**
 
-| 종류                                                      | 경로                                                 | 수명               | git           |
-| --------------------------------------------------------- | ---------------------------------------------------- | ------------------ | ------------- |
-| 규칙·가이드(정본)                                         | `docs/guides/`                                       | 계속 산다          | 커밋          |
-| 사용자 매뉴얼                                             | `docs/manual/`                                       | 계속 산다          | 커밋          |
-| 결정 기록                                                 | `docs/adr/`                                          | 계속 산다          | 커밋          |
-| API 명세                                                  | `docs/api/`                                          | 계속 산다          | 커밋          |
-| 운영(반영 절차·체크리스트·롤아웃 레시피·과도기 참고 자료) | `docs/ops/`                                          | 일이 끝나면 지운다 | 커밋          |
-| 설계·계획                                                 | `docs/superpowers/specs/`, `docs/superpowers/plans/` | 이력으로 남는다    | 커밋          |
-| 이력으로 남길 판단 기록                                   | `docs/superpowers/reports/`                          | 이력으로 남는다    | 커밋          |
-| 워커·에이전트 사이 전달 문서                              | `.superpowers/handoff/`                              | 읽으면 끝이다      | **gitignore** |
-| 세션 스크래치·임시 산출물                                 | `.superpowers/`, `temp/`                             | 읽으면 끝이다      | **gitignore** |
+| 종류 | 경로 | 수명 | git |
+| --- | --- | --- | --- |
+| 규칙·가이드(정본) | `docs/guides/` | 계속 산다 | 커밋 |
+| 사용자 매뉴얼 | `docs/manual/` | 계속 산다 | 커밋 |
+| 결정 기록 | `docs/adr/` | 계속 산다 | 커밋 |
+| API 명세 | `docs/api/` | 계속 산다 | 커밋 |
+| 운영(반영 절차·체크리스트·롤아웃 레시피·과도기 참고 자료) | `docs/ops/` | 일이 끝나면 지운다 | 커밋 |
+| 설계·계획 | `docs/superpowers/specs/`, `docs/superpowers/plans/` | 이력으로 남는다 | 커밋 |
+| 이력으로 남길 판단 기록 | `docs/superpowers/reports/` | 이력으로 남는다 | 커밋 |
+| 워커·에이전트 사이 전달 문서 | `.superpowers/handoff/` | 읽으면 끝이다 | **gitignore** |
+| 세션 스크래치·임시 산출물 | `.superpowers/`, `temp/` | 읽으면 끝이다 | **gitignore** |
 
 필요한 갈래만 만든다. 위에 없는 종류는 가장 가까운 수명의 갈래에 둔다. `docs/guideline/` 은 `guideline apply` 가 만드는 공용 지침 생성물 자리(gitignore)이므로 직접 쓰는 문서를 두지 않는다 — 다음 apply 에 덮인다.
 

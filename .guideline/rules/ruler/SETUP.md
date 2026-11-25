@@ -20,7 +20,6 @@
    ```
 
    `default_agents` 에서 `claude` 를 빼지 않는다. 빼면 `.claude/skills/`·`.claude/agents/`·`.mcp.json` 도 생성되지 않는다.
-
 2. nested 모드면 `.ruler/` 가 있는 하위 디렉터리마다 그 디렉터리의 설정 파일(guideline 단위면 `ruler.project.toml`, 아니면 `ruler.toml`)에 같은 표를 넣는다. 루트의 `[agents.claude]` 는 하위 디렉터리에 적용되지 않아 거기서는 `CLAUDE.md` 가 계속 생성된다.
 3. git 루트에서 `guideline apply` 를 돌린다. `.gitignore` 블록에서 `CLAUDE.md` 줄이 빠진다.
 4. 「확인」 의 `find` 명령으로 남은 `CLAUDE.md`·`CLAUDE.md.bak` 를 찾아 지운다. ruler 는 옛 생성물을 치우지 않고, 블록에서 빠진 옛 생성물은 추적되지 않은 파일로 `git status` 에 떠서 커밋될 수 있다. `CLAUDE.local.md` 가 나오면 지우기 전에 사용자에게 묻는다(→ 「Claude Code 도 `AGENTS.md` 를 읽게 하고 저장소에 `CLAUDE.md` 를 두지 않는다」 절).
