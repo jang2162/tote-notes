@@ -5,9 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  '@codemirror/view@6.43.14':
-    hash: 2ac5fbbe48d2b917d018cb92d459af0e0b6a7064e92349daff0512a47675d181
-    path: patches/@codemirror__view@6.43.14.patch
+  '@codemirror/view@6.43.14': 2ac5fbbe48d2b917d018cb92d459af0e0b6a7064e92349daff0512a47675d181
 
 importers:
 
@@ -63,8 +61,8 @@ importers:
         specifier: ^24.19.1
         version: 24.19.1
       guideline-manage:
-        specifier: ^0.29.0
-        version: 0.29.0
+        specifier: ^0.30.0
+        version: 0.30.0
       lefthook:
         specifier: ^2.1.17
         version: 2.1.17
@@ -715,8 +713,8 @@ packages:
     resolution: {integrity: sha512-XjH1AECxf0giL2V1aU8vKyRR2ppRUb5c0EvT7zuJTokQ74bNo52zOtghqdWIqrhUD79fo3x0WfKZdOqxF6LG1Q==}
     engines: {node: '>=18'}
 
-  guideline-manage@0.29.0:
-    resolution: {integrity: sha512-T2dLA9r+K9jevkR2EPCjHRp7rEv4mylUbZAXpG+iEfCx8nKDjX/BRgqXCCEpcU59tssEPZwIW6eBBBjaJPdWTQ==}
+  guideline-manage@0.30.0:
+    resolution: {integrity: sha512-tP/OeP3GGdHuK1iVZsB//lDaVaYf/pyLa5AOAbtIvg7XmK8dCAN7wfM8tASLWYVqvvngSHGalGcwmIO3npyX7g==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -1533,7 +1531,7 @@ snapshots:
 
   get-east-asian-width@1.7.0: {}
 
-  guideline-manage@0.29.0: {}
+  guideline-manage@0.30.0: {}
 
   js-yaml@4.3.2:
     dependencies:
