@@ -5,7 +5,9 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  '@codemirror/view@6.43.14': 2ac5fbbe48d2b917d018cb92d459af0e0b6a7064e92349daff0512a47675d181
+  '@codemirror/view@6.43.14':
+    hash: 2ac5fbbe48d2b917d018cb92d459af0e0b6a7064e92349daff0512a47675d181
+    path: patches/@codemirror__view@6.43.14.patch
 
 importers:
 
