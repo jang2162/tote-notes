@@ -73,6 +73,15 @@ describe("listIndent", () => {
     expect(tab("- a\n- b|", "\t")).toBe("- a\n\t- b|");
   });
 
+  it("adds tabs then spaces when one tab is short of the parent's text", () => {
+    expect(tab("-    a\n-    b|", "\t")).toBe("-    a\n\t -    b|");
+    expect(tab("100. a\n101. b|", "\t")).toBe("100. a\n\t 101. b|");
+  });
+
+  it("counts a tab after the marker to the next tab stop", () => {
+    expect(tab("-\ta\n- b|")).toBe("-\ta\n    - b|");
+  });
+
   it("moves the item's children with it", () => {
     expect(tab("- a\n- b|\n  - c\n  more")).toBe("- a\n  - b|\n    - c\n    more");
     expect(shiftTab("- a\n  - b|\n    - c")).toBe("- a\n- b|\n  - c");
@@ -90,6 +99,14 @@ describe("listIndent", () => {
     expect(plain.handled).toBe(false);
     expect(plain.text).toBe("x|");
     expect(press(listIndent, "«x\n- a»").handled).toBe(false);
+  });
+
+  it("gives ranges off a list item the plain Tab when the first range is on one", () => {
+    // `x` is b's lazy continuation, so it moves with b.
+    const result = press(listIndent, "- a\n- b|\nx\n\ny|");
+    expect(result.text).toBe("- a\n  - b|\n  x\n\ny  |");
+    expect(result.transactions).toHaveLength(1);
+    expect(tab("- a\n- b|\n\n«x\ny»")).toBe("- a\n  - b|\n\n  «x\n  y»");
   });
 
   it("skips code blocks", () => {
@@ -115,6 +132,12 @@ describe("listOutdent", () => {
 
   it("outdents a tab-indented item", () => {
     expect(shiftTab("- a\n\t- b|", "\t")).toBe("- a\n- b|");
+  });
+
+  it("takes an indent unit off lines of ranges off a list item", () => {
+    const result = press(listOutdent, "- a\n  - b|\n\nz\n    y|");
+    expect(result.text).toBe("- a\n- b|\n\nz\n  y|");
+    expect(result.transactions).toHaveLength(1);
   });
 
   it("does nothing to a top-level item on ⇧Tab", () => {
