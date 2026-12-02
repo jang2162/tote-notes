@@ -44,6 +44,7 @@
 | tote-notes 마크다운 미리보기의 체크박스·코드 블록 색·링크 열기를 고치거나 그 설계를 바꿀 때                                                                | `docs/superpowers/specs/2026-11-14-tote-notes-md-preview-design.md`                       |
 | tote-notes 문맥 메뉴의 Finder 에서 보기·경로 복사·복제·다른 워크스페이스로 옮기기, 워크스페이스 이름 바꾸기·휴지통으로 옮기기를 고치거나 그 설계를 바꿀 때 | `docs/superpowers/specs/2026-11-14-tote-notes-conveniences-design.md`                     |
 | tote-notes 편집기의 대괄호 짝·줄 바꿈 토글·들여쓰기·글자 수·접기를 고치거나 그 설계를 바꿀 때                                                              | `docs/superpowers/specs/2026-11-14-tote-notes-editor-basics-design.md`                    |
+| tote-notes 마크다운 목록 줄의 Tab·⇧Tab 깊이 조절을 고치거나 그 설계를 바꿀 때                                                                              | `docs/superpowers/specs/2026-12-02-tote-notes-list-tab-indent-design.md`                  |
 | tote-notes 메모 목록·휴지통 목록의 키보드 조작과 여러 개 선택을 고치거나 그 설계를 바꿀 때                                                                 | `docs/superpowers/specs/2026-11-14-tote-notes-list-keyboard-design.md`                    |
 | tote-notes 마크다운 메모에 이미지 붙여넣기·끌어 놓기를 고치거나 그 설계를 바꿀 때                                                                          | `docs/superpowers/specs/2026-11-14-tote-notes-image-paste-design.md`                      |
 | tote-notes 전역 단축키 빠른 메모·메뉴 막대 아이콘을 고치거나 그 설계를 바꿀 때                                                                             | `docs/superpowers/specs/2026-11-14-tote-notes-global-quick-note-design.md`                |
