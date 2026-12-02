@@ -280,14 +280,14 @@ test("⌘D adds the next occurrence of the selected word", async ({ page }) => {
   ]);
 });
 
-test("Enter continues a Markdown list and Tab indents at the cursor", async ({ page }) => {
+test("Enter continues a Markdown list and Tab nests the item", async ({ page }) => {
   await open(page, "");
   await page.keyboard.type("- 하나");
   await page.keyboard.press("Enter");
   await page.keyboard.type("둘");
   expect(await text(page)).toBe("- 하나\n- 둘");
   await page.keyboard.press("Tab");
-  expect(await text(page)).toBe("- 하나\n- 둘  ");
+  expect(await text(page)).toBe("- 하나\n  - 둘");
 });
 
 test("⌘Z after a composition at three cursors brings the three cursors back", async ({ page }) => {
