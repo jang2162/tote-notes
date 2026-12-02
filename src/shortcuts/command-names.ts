@@ -82,6 +82,7 @@ import {
 } from "@codemirror/search";
 
 import { redoWithCursors, undoWithCursors } from "../editor/ime";
+import { listIndent, listOutdent } from "../editor/list-indent";
 import { openSearchBar, openSearchWithReplace } from "../editor/search-bar";
 import { insertIndent } from "../editor/setup";
 
@@ -173,6 +174,8 @@ const NAMED: Record<string, Function> = {
   openSearchBar,
   openSearchWithReplace,
   insertIndent,
+  listIndent,
+  listOutdent,
   foldCode,
   unfoldCode,
   foldAll,

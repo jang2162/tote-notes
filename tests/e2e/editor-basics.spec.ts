@@ -131,6 +131,23 @@ test("Tab puts in the indent the setting chose", async ({ page }) => {
   await expect.poll(tabAfterX).toBe("x  ");
 });
 
+test("Tab nests a markdown list item under the one before", async ({ page }) => {
+  // 가.md: a Markdown memo.
+  await start(page, { memos, session: openA });
+  await page.evaluate(() => {
+    const { view } = window.__tote.app;
+    view.focus();
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: "- a\n- b" },
+      selection: { anchor: 7 },
+    });
+  });
+  await page.keyboard.press("Tab");
+  expect(await text(page)).toBe("- a\n  - b");
+  await page.keyboard.press("Shift+Tab");
+  expect(await text(page)).toBe("- a\n- b");
+});
+
 test("a fold marker folds its block, with the line numbers off too, and ⌥⌘[ folds a heading", async ({
   page,
 }) => {

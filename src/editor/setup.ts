@@ -34,6 +34,7 @@ import { imageInput, type ImageHost } from "./image-paste";
 import { multiRangeIme, redoWithCursors, undoWithCursors } from "./ime";
 import { DEFAULT_LANGUAGE_DATA, type LanguageData } from "./language-config";
 import { lineNumberGutter } from "./line-select";
+import { listIndent, listOutdent } from "./list-indent";
 import { searchBar, searchBarKeymap } from "./search-bar";
 
 /** Tab: an indent unit at every cursor; with text selected, indents the selected lines. */
@@ -56,6 +57,9 @@ export const zedKeymap: KeyBinding[] = [
   { key: "Mod-Shift-d", run: copyLineDown, preventDefault: true },
   { key: "Mod-z", run: undoWithCursors, preventDefault: true },
   { key: "Mod-Shift-z", run: redoWithCursors, preventDefault: true },
+  // Ahead of the plain Tab: on a Markdown list item it changes the item's depth, elsewhere it
+  // returns false and the next binding runs.
+  { key: "Tab", run: listIndent, shift: listOutdent },
   { key: "Tab", run: insertIndent, shift: indentLess },
 ];
 

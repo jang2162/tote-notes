@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import type { EditorIndent } from "../backend/types";
 import {
   editorExtensions,
+  editorKeymap,
   indentEffect,
   insertIndent,
   languageDataEffect,
@@ -84,6 +85,26 @@ describe("the indent setting", () => {
     // The line's indentation is written again in the chosen unit.
     expect(press("tab", insertNewlineAndIndent, "    x")).toBe("    x\n\t");
     expect(press("spaces-2", insertNewlineAndIndent, "\tx")).toBe("\tx\n    ");
+  });
+
+  it("nests a Markdown list item on Tab, and leaves other files to the indent", () => {
+    const tab = (fileName: string, doc: string) => {
+      let s = stateWith({ fileName }, doc);
+      s = s.update({ selection: { anchor: doc.length } }).state;
+      // As the keymap does: the Tab bindings in order until one handles the key.
+      for (const binding of editorKeymap.filter((b) => b.key === "Tab")) {
+        const handled = binding.run?.({
+          state: s,
+          dispatch: (tr: Transaction) => {
+            s = tr.state;
+          },
+        } as unknown as EditorView);
+        if (handled) break;
+      }
+      return s.doc.toString();
+    };
+    expect(tab("a.md", "- a\n- b")).toBe("- a\n  - b");
+    expect(tab("a.txt", "- a\n- b")).toBe("- a\n- b  ");
   });
 });
 

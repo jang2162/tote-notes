@@ -65,7 +65,7 @@
 
 - 설정 「모양 › 편집기 › 들여쓰기」 고르개: 「공백 2 · 공백 4 · 탭」. settings.json `editor.indent` 값 `"spaces-2"` · `"spaces-4"` · `"tab"`.
 - 기본은 **공백 2** — 지금 동작이다(코디네이터의 판단, 값은 구현자가 확인: 앱이 `indentUnit` 을 정하지 않아 CodeMirror 기본 `"  "` 이고, `tabSize` 도 기본 4다).
-- 따르는 것: Tab 키(`insertIndent` — 커서마다 한 단위, 선택이 있으면 그 줄들을 한 단위 들임), ⇧Tab(`indentLess`), ↩ 의 자동 들여쓰기(`insertNewlineAndIndent` — 윗줄의 들여쓰기 너비를 이 단위로 다시 쓴다. 「탭」 이면 탭 문자로), CodeMirror 의 `indentUnit`.
+- 따르는 것: Tab 키(`insertIndent` — 커서마다 한 단위, 선택이 있으면 그 줄들을 한 단위 들임), ⇧Tab(`indentLess`) — 마크다운 목록 항목에서는 `listIndent`·`listOutdent` 가 먼저 받는다(`2026-12-02-tote-notes-list-tab-indent-design.md`), ↩ 의 자동 들여쓰기(`insertNewlineAndIndent` — 윗줄의 들여쓰기 너비를 이 단위로 다시 쓴다. 「탭」 이면 탭 문자로), CodeMirror 의 `indentUnit`.
 - 탭 문자의 보이는 너비(`tabSize`)는 언제나 4다. 브리프는 「탭」 일 때 4를 정했고, 공백일 때도 지금 값(CodeMirror 기본 4)을 그대로 둔다(구현자의 판단 — 공백 설정에서 탭 문자 너비가 바뀌면 지금 보이는 파일 모양이 바뀐다).
 - 언어 기여의 `language-configuration.json` 에서 지금 쓰는 들여쓰기 규칙은 없다(`indentationRules`·`onEnterRules` 를 읽지 않는다, `src/editor/language-config.ts`). 그대로 둔다. 마크다운 목록 이어 쓰기는 번들 파서가 맡고, 들여쓰기 단위는 이 설정을 따른다.
 - 파일의 들여쓰기를 추측하지 않는다(넘기는 것).
