@@ -12,6 +12,7 @@
     "lint:fix": "oxlint --fix",
     "dev": "vite",
     "sync:bundled": "node scripts/sync-bundled.ts",
+    "icons": "node scripts/app-icons.ts",
     "build": "tsc --noEmit && vite build",
     "build:mac": "CI=true tauri build --target universal-apple-darwin",
     "typecheck": "tsc --noEmit",

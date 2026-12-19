@@ -158,8 +158,8 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
     let refs: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> =
         items.iter().map(Box::as_ref).collect();
     let menu = Menu::with_items(app, &refs)?;
-    // Black on clear, drawn by macOS in the menu bar's own colour, light or dark. Made from
-    // icons/icon.png as the spec's 「메뉴 막대 아이콘」 says.
+    // Black on clear, drawn by macOS in the menu bar's own colour, light or dark. Made by
+    // `pnpm icons` from icons/source/tray-template.svg.
     let icon: Image<'static> = tauri::include_image!("icons/tray-template.png");
     TrayIconBuilder::with_id(TRAY_ID)
         .icon(icon)

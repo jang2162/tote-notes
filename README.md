@@ -1,3 +1,5 @@
+<p align="center"><img src="src-tauri/icons/source/app-icon.svg" width="96" height="96" alt="" /></p>
+
 # Tote Notes
 
 아무 때나 막 적고, 앱을 닫아도 그대로 남는 가벼운 macOS 메모 앱이다. 코드 편집기의 편집 감각(멀티커서, 신택스 하이라이트)은 가져오고, 코드 도구(터미널, git, 파일 트리, LSP)는 뺐다.

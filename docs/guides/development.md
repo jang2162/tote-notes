@@ -198,6 +198,13 @@ pre-push 는 rustfmt, `cargo clippy --all-targets`, `tsc`, vitest 전체를 돈�
 - **Why:** accelerator 는 네이티브 메뉴(muda)가 받는다. Playwright 의 키 입력은 웹뷰 안으로만 들어가므로 메뉴를 지나지 않는다.
 - **How to apply:** 단축키 연결은 Rust 시험(`menu.rs`·`shortcuts.rs`)과 화면 확인(`docs/superpowers/reports/2026-10-20-tote-notes-settings-and-shortcuts-smoke.md`)으로 본다. e2e 가 통과했다는 것을 메뉴 단축키가 동작한다는 증거로 쓰지 않는다.
 
+## 앱 아이콘은 원본 SVG 를 고치고 `pnpm icons` 로 다시 만든다
+
+로고 원본은 `src-tauri/icons/source/` 의 SVG 넷이다. 고쳤으면 `pnpm icons` 를 돌리고 바뀐 `src-tauri/icons/` 의 파일을 함께 커밋한다(`iconutil` 을 쓰므로 macOS 에서만 돈다).
+
+- **Why:** `tauri icon` 은 원본을 하나만 받는데 자리마다 원본이 다르다. `.icns` 는 둘레에 여백이 있는 `app-icon-macos.svg`, `.ico` 와 PNG 는 `app-icon.svg`, 둘 다 32px 이하 칸은 메모 줄이 하나인 `favicon.svg`(`.icns` 에는 같은 여백을 둘러서), 메뉴 막대는 `tray-template.svg` 다. `tauri icon` 을 그냥 돌리면 여백과 작은 칸이 조용히 틀어지고 쓰지 않는 파일이 함께 생긴다. macOS 27 은 `.icns` 의 1x 16·32 칸이나 여백 없는 칸을 회색 판 위에 얹으므로, 스크립트는 그 칸을 만들지 않는다.
+- `index.html` 의 파비콘과 README 의 그림은 원본 SVG 를 바로 가리키므로 따로 만들 것이 없다.
+
 ## 앱 명령을 더하면 Rust 의 표, 시험 고정 파일, 가짜 백엔드의 표를 함께 고친다
 
 앱 명령(메뉴 항목이자 단축키를 받는 것)은 `src-tauri/src/shortcuts.rs` 의 `COMMANDS` 가 정본이다. 더하거나 빼면 그 시험 고정 파일(`src-tauri/tests/fixtures/shortcut-table.json`)을 `UPDATE_FIXTURES=1 cargo test --manifest-path src-tauri/Cargo.toml the_shortcut_table_fixture_is_current` 로 다시 쓰고, 가짜 백엔드의 사본(`src/backend/fake-shortcuts.ts` 의 `FAKE_SHORTCUT_COMMANDS`)에도 같은 행을 더한다.
