@@ -1,0 +1,142 @@
+# Changelog
+
+What changed for people who use Tote Notes. Dates are those of the GitHub releases, in UTC.
+
+## Unreleased
+
+### Added
+
+- A failed update says why it failed and what to do, in Korean, instead of showing the system's message.
+- Each release carries `SHA256SUMS`, the checksums of its files.
+
+### Changed
+
+- The app, the menu bar and the Dock have a new logo. Buttons, selections and links take its green.
+- The focus ring and the checkboxes follow the app's accent colour instead of the system's.
+
+## 0.9.0 - 2026-12-02
+
+### Added
+
+- Tab and ⇧Tab change the depth of a Markdown list item.
+
+## 0.8.0 - 2026-11-18
+
+### Changed
+
+- The memo list names its pinned and other memos, and marks media files with drawn icons.
+- Previews in the memo list leave out task boxes and bold marks.
+- Emptying the trash automatically is a switch that turns the feature on, not off.
+- The active tab has an accent line, and the outline around the editor is gone.
+
+## 0.7.0 - 2026-11-16
+
+### Added
+
+- Quick open (⌘P) for memos and open files, with commands after `>`.
+- A global shortcut (⌃⌥N) for a quick note, and an optional menu bar icon.
+- Images pasted or dropped into a Markdown memo are saved and linked.
+- The Markdown preview ticks task boxes, colours code blocks and opens links.
+- The memo and trash lists work from the keyboard and take several memos at once.
+- Memos can be duplicated, moved to another workspace, shown in Finder, and have their path copied.
+- Workspaces can be renamed or moved to the Trash in the settings.
+- Bracket matching, folding, and settings for line wrap, indentation and a character count.
+- Installed themes can be picked in the settings.
+
+### Fixed
+
+- A save no longer overwrites an edit another app made to the same file.
+- The app asks before it closes or quits over a window that is still saving.
+- Text typed with a Korean input method reaches every cursor before its tab closes.
+- A failed read or write is reported in Korean.
+- Settings this version does not know are kept when the settings are saved.
+
+## 0.6.0 - 2026-11-02
+
+### Added
+
+- Highlighting for Kotlin, Swift, Ruby, Lua, C#, CSV, TSV, PHP, Caddyfile and JSP.
+
+### Changed
+
+- The theme is picked with one menu: automatic, light or dark.
+
+### Fixed
+
+- Installing a theme extension no longer replaces the default theme.
+
+## 0.5.0 - 2026-11-02
+
+### Added
+
+- A setting to keep the light or dark appearance whatever macOS uses.
+
+### Changed
+
+- The preview shortcut is ⇧⌘P by default. It was ⇧⌘V.
+
+## 0.4.0 - 2026-10-31
+
+### Added
+
+- A trash for memos: move, read, restore and delete for good, with a setting for how long memos stay.
+
+### Fixed
+
+- The window buttons stay in place while a window is resized.
+
+## 0.3.0 - 2026-10-30
+
+### Added
+
+- The memo list shows a preview of each memo, sorts, pins memos and renames them.
+- The memo list's filter finds memos by their content.
+- Dragging a tab shows where it will land.
+
+### Changed
+
+- **워크스페이스 열기…** (Open workspace) opens the workspace switcher instead of a dialog.
+
+## 0.2.0 - 2026-10-30
+
+### Added
+
+- Tabs sit in the macOS title bar, and the sidebar can be collapsed (⌘B) and resized.
+- Workspaces can be reordered and hidden in the settings.
+- A settings button at the foot of the sidebar, with a button beside it when an update is found.
+
+### Fixed
+
+- The click that brings a window to the front also reaches what was clicked.
+
+## 0.1.2 - 2026-10-27
+
+### Changed
+
+- A selection made from the line numbers leaves out the last line break.
+
+## 0.1.1 - 2026-10-26
+
+### Added
+
+- A press or a drag on the line numbers selects whole lines.
+- Finder offers Tote Notes for text files, and files opened from Finder open in it.
+
+### Changed
+
+- The app is named Tote Notes. It was `tote`.
+- New installations keep workspaces in `~/.tote`. Workspaces already in `~/Tote` stay there.
+
+### Fixed
+
+- A file that is not text is refused instead of being opened as text.
+
+## 0.1.0 - 2026-10-26
+
+The first release, for macOS 13 or later on Apple silicon and Intel.
+
+- Memos saved as you type, in workspaces that are plain folders.
+- An editor with multiple cursors and highlighting, a Markdown preview and a media viewer.
+- Split panes, several windows, and workspace search.
+- Snapshots every 10 minutes with earlier versions of each memo.
+- The `tote` shell command, extensions, editable shortcuts and in-app updates.

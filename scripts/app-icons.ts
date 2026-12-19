@@ -1,5 +1,6 @@
-/** Rebuilds src-tauri/icons from the logo's SVGs in src-tauri/icons/source. Run it whenever one of
- * them changes: `pnpm icons` (macOS only, for `iconutil`). The outputs are committed. */
+/** Rebuilds src-tauri/icons, and the README's logo, from the logo's SVGs in src-tauri/icons/source.
+ * Run it whenever one of them changes: `pnpm icons` (macOS only, for `iconutil`). The outputs are
+ * committed. */
 
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -87,6 +88,7 @@ function main(): void {
     copyFileSync(pick(256), join(ICONS, "128x128@2x.png"));
     // 18pt, the menu bar's icon height, at 2x.
     copyFileSync(tray(36), join(ICONS, "tray-template.png"));
+    copyFileSync(source("app-icon"), join(ROOT, "docs/manual/images/logo.svg"));
 
     writeFileSync(
       join(ICONS, "icon.ico"),

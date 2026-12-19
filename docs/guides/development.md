@@ -1,5 +1,22 @@
 # 개발 메모 — 테스트, 훅, 툴체인
 
+## 처음 받은 저장소는 이 순서로 띄운다
+
+런타임 버전은 `mise.toml` 이 정한다(Node, pnpm, Rust). 앱 셸은 Tauri 2, 프런트엔드는 TypeScript 와 CodeMirror 6, 백엔드는 Rust 다.
+
+```bash
+mise trust && mise install            # mise.toml 의 런타임
+pnpm install
+pnpm app:dev                          # 개발 앱. 데이터는 배포 앱과 다른 개발용 폴더에 둔다
+```
+
+```bash
+pnpm test                             # vitest
+cargo test --manifest-path src-tauri/Cargo.toml
+pnpm exec playwright install webkit   # 처음 한 번
+pnpm test:e2e
+```
+
 ## E2E 전에 WebKit 을 설치한다
 
 `pnpm test:e2e` 전에 `pnpm exec playwright install webkit` 을 한 번 돌린다(약 300MB, `~/Library/Caches/ms-playwright`).
@@ -16,14 +33,14 @@
 
 디버그 번들은 `pnpm tauri build --debug --config src-tauri/tauri.dev.conf.json` 으로 만든다. 결과는 `src-tauri/target/debug/bundle/macos/Tote Notes Dev.app` 이고 번들 안 실행 파일은 `Contents/MacOS/tote` 다(배포 앱과 같다 — `mainBinaryName`). `--config` 를 빼면 배포 앱과 identifier 가 같은 `Tote Notes.app` 이 나와 `tell application "Tote Notes Dev"` 같은 절차가 맞지 않는다. 0.1.0 까지 이름은 `tote.app`·`tote-dev.app` 이었다 — 옛 보고서의 절차는 이 이름으로 적혀 있다. 데이터 폴더(`tote`·`tote-dev`)는 이름과 따로라 그대로다. 앱을 띄우지 않고 창 없이 파일 열기(`RunEvent::Opened`)를 볼 때는 `open -n -g --env TOTE_DATA_DIR=<임시 폴더> --env TOTE_BACKGROUND=1 -a "<번들 경로>" <파일…>` 로 보내고 그 워크스페이스의 `.tote/sessions/*.json` 에 외부 탭 경로가 적히는지 본다. 이미 떠 있는 앱에는 `--env` 없이 `open -g -a "<번들 경로>" <파일>` 로 보낸다(같은 프로세스가 받는다). 디버그 번들의 식별자는 `com.develma.totenotes.dev`(접근성 도구의 `--app` 값), 배포 앱은 `com.develma.totenotes` 다.
 
-- **Why:** 이 변수가 없으면 디버그 앱은 개발용 기본 폴더 두 곳에 쓴다. Dock·Finder 로 열거나 실행 파일 이름을 잘못 적어도 똑같이 빠진다. 두 계획 연속으로 이렇게 폴더가 생겼고, 규칙이 각 계획에만 있어서 다음 계획의 워커가 보지 못했다.
+- **Why:** 이 변수가 없으면 디버그 앱은 개발용 기본 폴더 두 곳에 쓴다. Dock·Finder 로 열거나 실행 파일 이름을 잘못 적어도 똑같이 빠진다. 개발 앱의 데이터와 섞이고, 어느 쪽이 쓴 것인지 나중에 가를 수 없다.
 - 생겼으면 안을 확인해 사람에게 알리고, 동의를 받아 지운다.
 - `TOTE_BACKGROUND=1` 로 띄운 창은 포커스만 안 가져가는 것이 아니라 **화면에 올라오지 않는다.** 접근성 트리·computer-use·스크린샷으로 보는 확인에는 쓸 수 없으니, 그런 확인은 사람에게 알린 뒤 이 변수 없이 띄운다.
 - 번들 안의 `tote` CLI(`TOTE_CLI=1`)는 `open -n` 으로 요청을 넘겨서, 셸의 환경 변수가 새 프로세스에 **가지 않는다.** 실행 중인 디버그 앱에 요청을 보내려면 CLI 대신 번들 실행 파일에 같은 `TOTE_DATA_DIR` 을 주고 `--tote-request=<json>` 을 직접 넘긴다(`stdinFile` 은 `$TOTE_DATA_DIR/inbox/` 안의 파일이어야 한다).
 - `orca computer` 의 `--restore-window` 는 앱이 끝나 있으면 LaunchServices 로 다시 띄워 이 변수가 빠진다. 앱을 끝낼 수 있는 동작(「그래도 닫기」·「그래도 바꾸기」·종료 질문의 버튼)에는 `--restore-window` 를 주지 않는다.
 - 종료 질문 `저장하지 못한 메모가 있습니다`(Dock·⌘Q·AppleScript 종료)는 tote 가 아니라 `UserNotificationCenter` 프로세스의 창이다. 접근성 트리·`orca computer` 창 목록에 없으니 `tell application "System Events" to tell process "UserNotificationCenter" to click button "취소" of window 1` 로 누른다.
 - CLI 로 파일을 메모로 가져오는 옵션은 `--import` 다(`-i` 는 없다).
-- 디버그 앱을 AppleScript 로 끄지 않는다(`tell application id … to quit`, `tell application "…" to quit`). 앱이 이미 꺼져 있으면 AppleScript 가 앱을 `TOTE_DATA_DIR` 없이 띄운 뒤 꺼서, 개발용 기본 폴더의 `state.json`·세션 파일을 다시 쓴다. `pgrep -f '<번들 경로>/Contents/MacOS/tote'` 로 떠 있는지 본 뒤 그 pid 에 신호를 보낸다(`kill -TERM <pid>`).
+- 디버그 앱을 AppleScript 로 끄지 않는다(`tell application id … to quit`, `tell application "…" to quit`). 앱이 이미 꺼져 있으면 AppleScript 가 앱을 `TOTE_DATA_DIR` 없이 띄운 뒤 꺼서, 개발용 기본 폴더의 `state.json`·세션 파일을 다시 쓴다. 띄운 직후 `pgrep -f '<번들 전체 경로>/Contents/MacOS/tote'` 로 pid 를 찾아 적어 둔다(`open` 은 pid 를 알려 주지 않는다). 끌 때는 다시 찾지 않고, 적어 둔 pid 가 아직 그 번들의 것인지 `ps -o command= -p <pid>` 로 본 뒤 그 pid 에만 신호를 보낸다(`kill -TERM <pid>`). `pkill -f` 는 쓰지 않는다 — 다른 워크트리나 사람이 띄운 앱까지 끈다.
 - 같은 identifier 의 디버그 앱이 이미 떠 있으면(`com.develma.totenotes.dev`, 사람이 띄운 것이든 다른 워크트리의 것이든) 새로 띄운 앱은 단일 인스턴스로 그 앱에 넘기고 끝난다. 따로 띄워야 하면 identifier 와 productName 만 바꾼 설정 파일(`{"identifier": "com.develma.totenotes.dev<접미사>", "productName": "Tote Notes <접미사>"}`)을 `--config` 로 하나 더 주어 빌드한다: `pnpm tauri build --debug --config src-tauri/tauri.dev.conf.json --config <그 파일>`. 번들은 `src-tauri/target/debug/bundle/macos/Tote Notes <접미사>.app` 이고, `TOTE_DATA_DIR` 규칙은 같다.
 - 화면 확인 중 대화상자가 아무도 누르지 않았는데 답해지면 먼저 사람·다른 도구의 클릭을 의심한다. NSAlert 시트 버튼은 tote 가 맨 앞이 아니어도 첫 클릭에 눌린다. 누가 눌렀는지는 `DYLD_INSERT_LIBRARIES` 로 `-[NSApplication sendEvent:]` 를 감싸 이벤트의 `kCGEventSourceUnixProcessID` 를 보면 갈린다(0 이면 실제 HID 입력, 합성 이벤트는 보낸 프로세스 pid). 이때 번들 실행 파일을 `nohup` 으로 띄우지 않는다 — SIP 보호 바이너리를 거치면 `DYLD_*` 가 지워진다.
 - `orca computer set-value` 로 편집기에 글을 넣기 전에 편집기를 `click --element-index` 로 포커스한다. 포커스가 검색 입력 같은 다른 입력에 있으면 `ok` 를 돌려주면서 값이 그 입력으로 가거나 아무 데도 들어가지 않는다. 넣은 뒤 트리에서 편집기 값을 읽어 확인한다.
@@ -31,7 +48,7 @@
 - 화면 확인을 시작하기 전에 `ioreg -n Root -d1 -a | grep -A1 CGSSessionScreenIsLocked` 로 화면이 잠겨 있지 않은지 본다. 잠겨 있으면 앱은 떠도 접근성 창 목록이 비고 `orca computer` 가 `permission_denied` 를 낸다. 잠금은 에이전트가 풀지 않는다 — 그 확인을 사람 확인 표로 넘긴다.
 - 번들 실행 파일을 셸에서 직접 띄우면 앱이 맨 앞으로 오지 않는다. 키를 보내기 전에 창을 앞으로 가져온다(`orca computer … --restore-window` 나 System Events `set frontmost`).
 - 네이티브 팝업(메모 행 문맥 메뉴 등)은 tote 가 맨 앞일 때만 뜬다. `orca computer` 의 배경 오른쪽 클릭과 AX `AXShowMenu` 로는 뜨지 않는다. 창의 빈 곳을 한 번 눌러 앞으로 가져온 뒤 오른쪽 클릭하고, 뜬 팝업은 AX 트리에 나오지 않으므로 항목은 화면 좌표로 누른다.
-- 탭(`role="tab"`)에 접근성 「누르기」(`orca computer click --element-index`, AXPress)를 하면 WebKit 은 탭 안의 첫 `<button>`·`<select>`·`<input>`·편집 가능 요소를 대신 누른다(`AccessibilityNodeObject::actionElement` 의 `nativeActionElement`). 그리고 탭의 자식은 표현용이라 트리에 드러나지 않는다. 그래서 닫기 버튼은 탭 안이 아니라 탭 옆의 형제 `<button>` 이다(`src/ui/tab-bar.ts`, 트리에서 탭 「가」 다음에 버튼 「가 탭 닫기」). 탭 누르기는 탭을 고르고, 닫기 버튼 누르기는 그 탭을 닫는다. 소스와 e2e(`tests/e2e/memo.spec.ts` 「pressing a tab as assistive technology does …」·「the close mark of a tab closes it …」)에 더해 2026-10-25 디버그 번들(`1000202`)로 화면 확인했다(`docs/superpowers/reports/2026-10-25-tote-notes-smoke-fixes-report.md` 「마무리 회차」 의 화면 확인 후보 1).
+- 탭(`role="tab"`)에 접근성 「누르기」(`orca computer click --element-index`, AXPress)를 하면 WebKit 은 탭 안의 첫 `<button>`·`<select>`·`<input>`·편집 가능 요소를 대신 누른다(`AccessibilityNodeObject::actionElement` 의 `nativeActionElement`). 그리고 탭의 자식은 표현용이라 트리에 드러나지 않는다. 그래서 닫기 버튼은 탭 안이 아니라 탭 옆의 형제 `<button>` 이다(`src/ui/tab-bar.ts`, 트리에서 탭 「가」 다음에 버튼 「가 탭 닫기」). 탭 누르기는 탭을 고르고, 닫기 버튼 누르기는 그 탭을 닫는다. e2e `tests/e2e/memo.spec.ts` 의 「pressing a tab as assistive technology does …」·「the close mark of a tab closes it …」 가 지킨다.
 - `UserNotificationCenter` 권한 확인 창(예: Orca 의 화면 접근 요청)이 뜨면 그 뒤 키 입력과 합성 끌기가 모두 막힌다. 권한은 사람이 정하므로 에이전트는 누르지 않고, 키가 필요 없는 확인만 하며 사람에게 알린다. 이 창은 접근성 창 목록에 없고 CGWindowList(`kCGWindowLayer` 8)로 보인다.
 - 다른 앱의 전역 단축키(런처·떠 있는 패널 등)가 녹음하려는 키를 먼저 가져갈 수 있다. 그런 키는 녹음기에 닿지 않고, 떠 있는 패널이 뜨면 그 뒤 키가 tote 에 가지 않는다. 키가 안 먹으면 CGWindowList 에서 layer 3 이상인 다른 앱 창부터 보고, 그 행은 다른 조합으로 한다.
 - `orca computer type-text` 는 CodeMirror 편집기에 같은 글을 두 번 넣는다(입력칸은 한 번). 편집기에 치는 확인은 CGEvent 키 코드로 보낸다. 한글 입력기가 켜져 있으면 키 코드 입력은 입력기를 거친다.
@@ -46,7 +63,7 @@
 - 편집기의 AX 값은 CodeMirror 가 그린 줄만 담는다(긴 메모는 중간이 빠진다). 본문이 바뀌었는지는 디스크의 메모 파일로 본다.
 - tote 안의 대화상자(이름 바꾸기 등)를 취소하면 포커스는 연 자리가 아니라 편집기로 돌아간다. 입력칸에서 연 뒤 같은 입력칸에서 이어서 확인할 때는 그 칸을 다시 누른다. 열린 탭이 없을 때와 확인 창(영구 삭제·휴지통 비우기, 설정 화면 안의 질문)은 연 자리로 돌아간다. 연 자리가 없으면 — 버튼을 마우스로 눌러 열어 WebKit 이 누를 때 포커스를 비웠거나, 연 자리가 그사이 문서에서 빠졌으면 — 아래에 깔린 대화상자가 있으면 그 첫 컨트롤로, 없으면 포커스된 칸으로 간다(편집기, 열린 탭이 없으면 칸 자신. `giveKeysHomeWith`, `src/ui/dialogs.ts`).
 - tote 창이 둘 이상일 때는 `orca computer` 의 요소 번호로 누르지 않는다. `--window-id` 를 줘도 다른 창의 트리와 요소가 잡힐 수 있다(질문 창의 「업데이트하고 다시 시작」 에 포커스가 간 적이 있다). 창 제목으로 `AXWindows` 를 골라 AXUIElement 로 직접 누른다.
-- 설치본과 디버그 번들의 프로세스 이름은 둘 다 `tote` 다(`mainBinaryName`). System Events 로 `process "tote"` 나 `first process whose unix id is <pid>` 를 잡으면 이름으로 다시 찾아 먼저 뜬 쪽(대개 사람의 설치본)을 다룬다. 디버그 앱의 메뉴·창은 pid 로 만든 `AXUIElementCreateApplication(pid)` 나 `orca computer --app com.develma.totenotes.dev` 로 다룬다. 2026-10-26 화면 확인에서 이렇게 설치본의 메뉴를 읽었다.
+- 설치본과 디버그 번들의 프로세스 이름은 둘 다 `tote` 다(`mainBinaryName`). System Events 로 `process "tote"` 나 `first process whose unix id is <pid>` 를 잡으면 이름으로 다시 찾아 먼저 뜬 쪽(대개 사람의 설치본)을 다룬다. 디버그 앱의 메뉴·창은 pid 로 만든 `AXUIElementCreateApplication(pid)` 나 `orca computer --app com.develma.totenotes.dev` 로 다룬다.
 - 입력 소스가 한글이면 System Events `keystroke "<글자>" using {command down}` 으로 단축키를 보내지 않는다. 의도한 키로 가지 않는다(⌘Q 가 앱을 끄지 않았고 ⌘N 이 새 창을 열었다). 메뉴 항목을 `click menu item` 으로 누르거나 `key code` 로 보낸다. 앱을 끄는 확인은 그 pid 의 메뉴 「Tote Notes 종료」(0.1.0 은 「tote 종료」) 를 누른다.
 - 업데이트를 설치하고 다시 시작하지 않은 실행은 AX 창 목록이 비어 `orca computer` 가 `permission_denied` 로 거부한다. 그때는 System Events 로 `entire contents of window 1` 을 받아 그 안의 버튼에 `perform action "AXPress"` 한다. 셸에서 띄웠거나 업데이트로 다시 뜬 앱은 activate 하기 전에는 웹 내용이 AX 트리에 나오지 않는다.
 - 키 입력 직후 버튼을 눌러야 하는 확인(500ms 저장 타이머 전에 일어나야 하는 동작)은 한 프로세스에서 CGEvent 키를 보내고 곧바로 AXPress 하는 작은 도구로 한다. `orca computer` 명령은 한 번에 1초 넘게 걸린다. 판정은 메모 파일의 mtime(`stat -f %Fm`)과 마지막 키 시각의 차이로 한다.
@@ -60,11 +77,13 @@
 - `serve/` 의 업데이트 묶음·서명·`latest.json` 과 그것을 내는 `python3 -m http.server`(pid 는 `server.pid`, 요청은 `server.log`).
 - 낮은 버전의 `tote` 셸 명령 링크(`bin/tote`). **시험 앱이 떠 있을 때만** 그 앱(`$W/data`)에 요청을 넘긴다. 꺼져 있으면 `open -n` 으로 앱을 띄워 `TOTE_DATA_DIR` 이 빠지고, 앱이 개발 데이터 폴더(`~/.tote-dev`·`~/Library/Application Support/tote-dev`)를 쓴다. 꺼진 앱을 요청으로 띄우는 확인은 번들 실행 파일(`Contents/MacOS/tote`)에 `TOTE_DATA_DIR` 과 `--tote-request=<json>` 을 직접 준다.
 
+- 한 바이트를 바꾼 묶음(`Tampered_…`)과 그것을 가리키는 `tampered.json`. 스크립트가 서명 검사(`scripts/verify-updater-sig.ts`)로 먼저 거절되는지 보고, 통과하면 멈춘다. 앱도 거절하는지는 찍힌 명령으로 `latest.json` 을 바꿔 본다 — 「업데이트 파일의 서명이 맞지 않아 설치하지 않았습니다.」 가 떠야 하고 설치된 번들은 그대로여야 한다.
+
 마지막에 낮은 버전을 띄우는 명령(`TOTE_DATA_DIR`·`TOTE_UPDATE_CHECK=1` 을 준다)과 정리 명령(서버 pid 끝내기, 폴더 지우기)을 찍는다.
 
 - **Why:** 디버그·`perf` 빌드는 `TOTE_UPDATE_CHECK=1` 이 없으면 업데이트를 확인하지 않는다(`src-tauri/src/app/update.rs` `checks_allowed`). 식별자가 따로라 사람의 설치본·개발 앱과 단일 인스턴스·데이터가 섞이지 않는다. 시작 전에 그 식별자의 단일 인스턴스 소켓을 쥔 프로세스가 있으면 멈춘다.
 - 화면 없이 볼 수 있는 것은 요청 기록이다: `TOTE_BACKGROUND=1` 로 띄우면 5초 뒤 `server.log` 에 `GET /latest.json` 이 한 줄 생기고, settings.json 에 `"updates": {"autoCheck": false}` 를 넣고 띄우면 생기지 않는다.
-- 설치 자체(받기·서명 확인·번들 바꿔 넣기)는 창 없이 볼 수 있다. 서버가 떠 있는 동안 `tauri::test::mock_builder()` 로 만든 앱에 같은 업데이터 설정(`plugins.updater`)을 주고 `updater_builder().executable_path("$W/Applications/tote-updatetest.app/Contents/MacOS/tote")` 로 `check()`·`download_and_install()` 을 부르는 작은 프로그램(저장소 밖 임시 폴더의 `cargo` 프로젝트, `tauri` 는 `test` 기능, 판은 `Cargo.lock` 과 같게)을 돌린다. 2026-10-26 결과: 번들 파일 이름은 `tote-updatetest.app` 그대로, 내용은 새 판(`CFBundleName` `Tote Notes Updatetest`), `bin/tote` 링크가 새 번들의 스크립트로 `--help` 를 낸다. 시험 버전이 루트 버전과 같으면 `version_comparator(|_, _| true)` 로 비교를 건너뛴다.
+- 설치 자체(받기·서명 확인·번들 바꿔 넣기)는 창 없이 볼 수 있다. 서버가 떠 있는 동안 `tauri::test::mock_builder()` 로 만든 앱에 같은 업데이터 설정(`plugins.updater`)을 주고 `updater_builder().executable_path("$W/Applications/tote-updatetest.app/Contents/MacOS/tote")` 로 `check()`·`download_and_install()` 을 부르는 작은 프로그램(저장소 밖 임시 폴더의 `cargo` 프로젝트, `tauri` 는 `test` 기능, 판은 `Cargo.lock` 과 같게)을 돌린다. 맞는 결과: 번들 파일 이름은 `tote-updatetest.app` 그대로, 내용은 새 판(`CFBundleName` `Tote Notes Updatetest`), `bin/tote` 링크가 새 번들의 스크립트로 `--help` 를 낸다. 시험 버전이 루트 버전과 같으면 `version_comparator(|_, _| true)` 로 비교를 건너뛴다.
 - 질문·진행 문구·다시 시작·셸 명령 링크가 새 판으로 이어지는지는 창이 있어야 보인다. 사람이나 화면 워커가 찍힌 명령으로 띄워 확인한다.
 
 ## vitest 의 실행 개수는 `pnpm test` 의 `Tests` 줄로 센다
@@ -117,7 +136,7 @@ stage 하지 않은 변경이 작업 트리에 남아 있으면 lefthook 의 pre
 
 ## pre-push 는 느리다
 
-pre-push 는 rustfmt, `cargo clippy --all-targets`, `tsc`, vitest 전체를 돈다. 문서만 고친 브랜치도 마찬가지다.
+pre-push 는 저장소 전체를 검사한다. 무엇을 도는지는 `lefthook.yml` 의 `pre-push` 가 정본이다. 문서만 고친 브랜치도 마찬가지다.
 
 - **Why:** 워크트리마다 `src-tauri/target` 이 따로라서, 워크트리의 첫 push 는 처음부터 빌드해 몇 분 걸린다. 멈춘 것이 아니다.
 
@@ -201,7 +220,7 @@ pre-push 는 rustfmt, `cargo clippy --all-targets`, `tsc`, vitest 전체를 돈�
 로고 원본은 `src-tauri/icons/source/` 의 SVG 넷이다. 고쳤으면 `pnpm icons` 를 돌리고 바뀐 `src-tauri/icons/` 의 파일을 함께 커밋한다(`iconutil` 을 쓰므로 macOS 에서만 돈다).
 
 - **Why:** `tauri icon` 은 원본을 하나만 받는데 자리마다 원본이 다르다. `.icns` 는 둘레에 여백이 있는 `app-icon-macos.svg`, `.ico` 와 PNG 는 `app-icon.svg`, 둘 다 32px 이하 칸은 메모 줄이 하나인 `favicon.svg`(`.icns` 에는 같은 여백을 둘러서), 메뉴 막대는 `tray-template.svg` 다. `tauri icon` 을 그냥 돌리면 여백과 작은 칸이 조용히 틀어지고 쓰지 않는 파일이 함께 생긴다. macOS 27 은 `.icns` 의 1x 16·32 칸이나 여백 없는 칸을 회색 판 위에 얹으므로, 스크립트는 그 칸을 만들지 않는다.
-- `index.html` 의 파비콘과 README 의 그림은 원본 SVG 를 바로 가리키므로 따로 만들 것이 없다.
+- `index.html` 의 파비콘은 원본 SVG 를 바로 가리키므로 따로 만들 것이 없다. README 의 로고 `docs/manual/images/logo.svg` 는 `app-icon.svg` 의 사본이고 `pnpm icons` 가 함께 만든다.
 
 ## 앱 명령을 더하면 Rust 의 표, 시험 고정 파일, 가짜 백엔드의 표를 함께 고친다
 
@@ -231,3 +250,11 @@ Tab 이 버튼에 멈추는지는 macOS 의 「키보드 탐색」 설정(시스
   - 러너에서 이 설정을 켜지 않는다(`defaults write` 단계를 두지 않는다). 대화상자의 Tab 은 두 조건에서 다른 길로 간다 — 꺼져 있으면 입력칸에서 버튼을 건너뛰어 곧장 페이지 밖으로 나갔다가 대화상자로 돌아오고(`src/ui/dialogs.ts` 의 `onKey`), 켜져 있으면 버튼들을 거친 뒤에 나갔다 돌아온다. 꺼진 러너가 macOS 기본값인 사람의 길을, 켠 개발 기기가 다른 길을 본다.
   - 자기 기기의 설정은 `defaults read -g AppleKeyboardUIMode` 로 본다(값의 2 비트가 켜져 있으면 켜짐, 키가 없으면 꺼짐). 시험을 위해 사람 기기의 설정을 바꾸지 않는다. 꺼진 조건으로 돌려 보려면 Playwright 의 WebKit 실행 파일(`pnpm exec playwright` 가 받은 `webkit-<번호>/pw_run.sh`)을 `"$@" -AppleKeyboardUIMode 0` 으로 부르는 셸 스크립트를 스크래치에 만들고, 그 경로를 `launchOptions.executablePath` 로 준 임시 설정 파일로 `pnpm exec playwright test -c <임시 설정>` 을 돈다. 인자 도메인이라 그 프로세스에만 먹는다. 임시 설정은 저장소의 `playwright.config.ts` 를 import 해 펼치고, 저장소 밖(스크래치)에 둔다면 `webServer.cwd` 와 `testDir` 를 저장소 경로로 준다 — 안 주면 `webServer` 가 설정 파일의 폴더에서 떠 `Process from config.webServer was not able to start` 로 시험이 하나도 돌지 않는다.
   - 화면 확인(실기기 WKWebView)에서 Tab 으로 버튼에 닿는 행은 이 설정을 켰는지 껐는지를 절차에 적는다. 꺼진 사람은 ⌥Tab 으로 닿는 것이 macOS 의 관례이고 앱의 결함이 아니다.
+
+## 사용자에게 보이는 것을 바꾸면 사용자 문서도 같은 커밋에서 고친다
+
+기능, 설정의 이름과 기본값, 단축키, `tote` 명령, 오류 문구가 바뀌면 `README.md` 와 `docs/manual/en/` 을 고치고, 번역본 `README.ko.md` 와 `docs/manual/ko/` 를 같은 내용으로 맞춘다. `CHANGELOG.md` 의 `Unreleased` 에 한 줄을 더한다.
+
+- **Why:** 문서는 영어가 원본이고 화면은 한국어뿐이라, 화면 문구만 바꾸면 영어 문서의 **굵은** 이름이 화면에 없는 말이 된다. 시험은 이것을 잡지 않는다.
+- 화면 이름과 영어 이름의 대응은 `docs/manual/glossary.md` 에 둔다.
+- 대표 화면 `docs/manual/images/main-window.png` 은 앱 화면을 WebKit 에서 가짜 데이터로 찍은 것이다. 모양이 바뀌면 다시 찍는다: e2e 의 `start()` 에 예시 메모를 넣고 `page.screenshot()` 으로 저장한다(가로 1600px, 500KB 이하). 실제 메모가 있는 앱을 찍지 않는다.

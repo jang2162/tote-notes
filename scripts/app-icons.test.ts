@@ -54,6 +54,11 @@ describe("the app icons", () => {
     expect(found.map(({ png }) => png.readUInt32BE(16))).toEqual([16, 24, 32, 48, 64, 256]);
   });
 
+  it("shows the app icon's drawing in the README", () => {
+    const logo = readFileSync(join(ICONS, "../../docs/manual/images/logo.svg"), "utf8");
+    expect(logo).toBe(readFileSync(join(ICONS, "source/app-icon.svg"), "utf8"));
+  });
+
   it("gives macOS no 1x cell of 16 or 32 points, which it would lay on a grey plate", () => {
     const types = icnsTypes(readFileSync(join(ICONS, "icon.icns")));
     expect(types).toEqual(expect.arrayContaining(["ic07", "ic08", "ic09", "ic10", "ic11", "ic12"]));
