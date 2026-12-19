@@ -54,7 +54,7 @@ pnpm test:e2e
 
 - `docs/guides/` — 개발·릴리스 가이드.
 - `docs/superpowers/` — 설계(`specs/`), 구현 계획(`plans/`), 확인 기록(`reports/`). 그때의 판단을 남긴 기록이다.
-- `docs/guideline/` — 에이전트 작업 지침의 사본.
+- `.guideline/` — 에이전트 작업 지침의 사본.
 
 ## 라이선스
 
