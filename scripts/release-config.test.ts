@@ -1,9 +1,10 @@
 /** The values the shipped app must keep (docs/superpowers/specs/2026-10-25-tote-notes-mac-distribution-design.md):
  * one place guards them so a config edit that would break the release or the updates fails here. */
 
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
@@ -61,6 +62,35 @@ describe("the release config", () => {
     expect(before).not.toContain("contents: write");
     expect(publish).toContain("contents: write");
     expect(publish).not.toContain("actions/checkout");
+  });
+
+  it("builds a tag only once ci passed on its commit", () => {
+    const workflow = readFileSync(join(ROOT, ".github/workflows/release-macos.yml"), "utf8");
+    expect(workflow).toMatch(/^ {2}macos:\n {4}needs: gate$/m);
+    expect(workflow).toMatch(/^ {2}publish:\n {4}needs: macos$/m);
+    const step = /- name: 태그 커밋의 ci 통과 확인\n[^]*? {8}run: \|\n((?: {10}.*\n|\n)+)/.exec(
+      workflow,
+    )![1];
+    // `gh` gives one answer per call, the last one from then on; `sleep` does not wait.
+    const gate = (...answers: string[]) => {
+      const dir = mkdtempSync(join(tmpdir(), "tote-gate-"));
+      try {
+        writeFileSync(join(dir, "answers"), answers.map((a) => `${a}\n`).join(""));
+        const gh = `#!/bin/bash\ncd "${dir}"; echo x >> calls; n=$(grep -c x calls)\nsed -n "$n{p;q;}; \\$p" answers\n`;
+        writeFileSync(join(dir, "gh"), gh, { mode: 0o755 });
+        writeFileSync(join(dir, "sleep"), "#!/bin/bash\n", { mode: 0o755 });
+        const env = { ...process.env, PATH: `${dir}${delimiter}${process.env.PATH}` };
+        return spawnSync("bash", ["-e", "-c", step], { env, encoding: "utf8" }).status;
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    };
+    expect(gate("completed success url")).toBe(0);
+    // The tag went up while ci ran, or before its run was there.
+    expect(gate("none none ", "in_progress none url", "completed success url")).toBe(0);
+    expect(gate("completed failure url")).toBe(1);
+    expect(gate("in_progress none url", "completed cancelled url")).toBe(1);
+    expect(gate("none none ")).toBe(1);
   });
 
   it("bundles a DMG under the hardened runtime for macOS 13", () => {

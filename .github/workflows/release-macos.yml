@@ -1,15 +1,25 @@
 # Tote Notes 의 macOS 릴리스. 사람이 할 일(인증서·키·비밀 등록, 버전 올리고 태그)은 docs/guides/release-macos.md
 #
-# v* 태그 푸시: 태그 커밋이 main 위인지·버전이 맞는지 확인 → universal 빌드 → Developer ID 서명(hardened runtime) → 앱 공증·스테이플(Tauri 번들러)
+# v* 태그 푸시: 태그 커밋의 ci 가 통과했는지(잡 gate)·main 위인지·버전이 맞는지 확인 → universal 빌드 → Developer ID 서명(hardened runtime) → 앱 공증·스테이플(Tauri 번들러)
 #   → 검사(산출물·서명·공증·업데이트 서명) → DMG 공증·스테이플 → 체크섬. 여기까지가 잡 macos(저장소 읽기만).
 #   그다음 잡 publish(저장소 쓰기)가 그 파일만 받아 드래프트 릴리스에 전부 올리고 공개한다.
 #   어느 단계든 실패하면 공개까지 가지 않는다(릴리스가 없거나 드래프트로 남는다 — 드래프트는 releases/latest 가 아니다).
-# 수동 실행(workflow_dispatch): 서명·공증·릴리스 없이 universal DMG 만 만들어 워크플로 산출물로 올린다. 비밀이 없어도 된다.
+# 수동 실행(workflow_dispatch)과 릴리스 파일을 바꾼 PR: 서명·공증·릴리스 없이 universal DMG 만 만들어 워크플로 산출물로
+#   올린다. 비밀이 없어도 된다.
 name: release-macos
 
 on:
   push:
     tags: ["v*"]
+  # 버전을 올리거나 릴리스 단계를 바꾼 PR 은 병합 전에 빌드와 파일 이름까지 타 본다
+  pull_request:
+    paths:
+      - .github/workflows/release-macos.yml
+      - package.json
+      - scripts/updater-json.ts
+      - scripts/verify-updater-sig.ts
+      - scripts/version.ts
+      - src-tauri/tauri.conf.json
   workflow_dispatch:
 
 # 쓰기는 publish 잡에만 준다: 설치·빌드가 도는 러너의 토큰은 릴리스와 태그를 쓸 수 없다
@@ -18,10 +28,44 @@ permissions:
 
 concurrency:
   group: release-macos-${{ github.ref }}
-  cancel-in-progress: false
+  # 태그 실행은 취소하지 않는다: 공개 도중에 끊기면 반쯤 올라간 드래프트가 남는다
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # 시험이 떨어진 커밋은 빌드하지 않는다. 태그를 ci 가 도는 중에 밀었으면 끝나기를 기다린다(ci 의 제한 시간은 60분).
+  # checkout 하지 않는다: GitHub 에 묻기만 한다
+  gate:
+    # 포크의 PR 에서는 돌지 않는다. 이 잡을 건너뛰면 기대는 잡도 건너뛰어진다
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      actions: read
+    steps:
+      - name: 태그 커밋의 ci 통과 확인
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          query="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&branch=main"
+          for _ in $(seq 140); do
+            run=$(gh api "$query" --jq '.workflow_runs[0] // {} | "\(.status // "none") \(.conclusion // "none") \(.html_url // "")"') || run="unknown none "
+            read -r status conclusion url <<< "$run"
+            echo "ci: $status $conclusion $url"
+            case "$status" in
+              completed) break ;;
+              # main 과 태그를 잇달아 밀면 ci 실행이 아직 만들어지지 않았을 수 있다: 잠깐만 기다린다
+              none) missing=$((${missing:-0} + 1)); if [ "$missing" -ge 5 ]; then break; fi ;;
+            esac
+            sleep 30
+          done
+          if [ "$status" != completed ] || [ "$conclusion" != success ]; then
+            echo "::error::태그 커밋 $GITHUB_SHA 의 ci 가 통과하지 않았다($status $conclusion) $url (docs/guides/release-macos.md 「실패했을 때」)"
+            exit 1
+          fi
+
   macos:
+    needs: gate
     runs-on: macos-latest
     timeout-minutes: 120
     outputs:
@@ -58,6 +102,15 @@ jobs:
           version=$(node -p 'require("./package.json").version')
           echo "VERSION=$version" >> "$GITHUB_ENV"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Tote Notes $version"
+            if [ "$RELEASE" = true ]; then
+              echo "- 태그 \`$GITHUB_REF_NAME\`: 서명·공증하고 릴리스를 공개한다"
+            else
+              echo "- dry-run(\`$GITHUB_EVENT_NAME\`): 서명하지 않고, 공개하지 않는다"
+            fi
+            echo "- 커밋 \`$GITHUB_SHA\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       # 빌드(20분 남짓) 전에 빠진 것을 이름으로 알린다. 값은 찍지 않는다
       - name: 비밀·공개 키 확인
@@ -131,11 +184,11 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: pnpm build:mac --config '{"bundle":{"createUpdaterArtifacts":true}}'
 
-      - name: 빌드 (수동 실행 — 서명 없음)
+      - name: 빌드 (dry-run — 서명 없음)
         if: env.RELEASE != 'true'
         run: pnpm build:mac
 
-      # 두 모드 모두: 유니버설이 아니거나, 버전·식별자·실행 파일 이름이 다르면 여기서 멈춘다.
+      # 두 모드 모두: 유니버설이 아니거나, 버전·식별자·실행 파일 이름·최소 macOS 가 다르면 여기서 멈춘다.
       # 앱 이름(Tote Notes)에는 공백이 있다 — 경로는 늘 따옴표로 감싼다
       - name: 산출물 찾기
         run: |
@@ -157,7 +210,11 @@ jobs:
           # 번들 안의 tote 셸 명령 스크립트가 이 이름으로 실행 파일을 찾는다
           exe=$(plutil -extract CFBundleExecutable raw "$plist")
           if [ "$exe" != tote ]; then echo "::error::실행 파일 이름 $exe 가 tote 가 아니다"; exit 1; fi
+          want=$(node -p 'require("./src-tauri/tauri.conf.json").bundle.macOS.minimumSystemVersion')
+          min=$(plutil -extract LSMinimumSystemVersion raw "$plist")
+          if [ "$min" != "$want" ]; then echo "::error::앱의 최소 macOS $min 이 $want 가 아니다"; exit 1; fi
           { echo "APP_PATH=$app"; echo "DMG_PATH=$dmg"; echo "TAR_PATH=$BUNDLE/macos/Tote Notes.app.tar.gz"; } >> "$GITHUB_ENV"
+          echo "- 앱: $archs, macOS $min 이상" >> "$GITHUB_STEP_SUMMARY"
 
       - name: 서명·공증 검사(앱)
         if: env.RELEASE == 'true'
@@ -190,12 +247,15 @@ jobs:
         run: |
           codesign --verify --verbose=2 "$DMG_PATH"
           auth=(--key "$APPLE_API_KEY_PATH" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER")
-          xcrun notarytool submit "$DMG_PATH" "${auth[@]}" --wait --timeout 60m --output-format json > "$RUNNER_TEMP/notary.json"
-          cat "$RUNNER_TEMP/notary.json"
-          status=$(node -p 'require(process.argv[1]).status' "$RUNNER_TEMP/notary.json")
+          notary="$RUNNER_TEMP/notary.json"
+          # 0 이 아닌 코드로 끝나도 여기서 멈추지 않는다: 까닭은 아래에서 찍는 공증 로그에만 있다
+          xcrun notarytool submit "$DMG_PATH" "${auth[@]}" --wait --timeout 60m --output-format json > "$notary" || true
+          cat "$notary"
+          status=$(plutil -extract status raw -o - "$notary" 2>/dev/null) || status=unknown
           if [ "$status" != Accepted ]; then
-            id=$(node -p 'require(process.argv[1]).id' "$RUNNER_TEMP/notary.json")
-            xcrun notarytool log "$id" "${auth[@]}" || true
+            if id=$(plutil -extract id raw -o - "$notary" 2>/dev/null); then
+              xcrun notarytool log "$id" "${auth[@]}" || true
+            fi
             echo "::error::DMG 공증 결과: $status"
             exit 1
           fi
@@ -225,6 +285,7 @@ jobs:
           mv "$RUNNER_TEMP/SHA256SUMS" "$out/SHA256SUMS"
           cat "$out/SHA256SUMS"
           echo "RELEASE_DIR=$out" >> "$GITHUB_ENV"
+          { echo; echo '```text'; cat "$out/SHA256SUMS"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       # publish 잡이 받아 공개할 파일. publish 만 떨어지면 「Re-run failed jobs」 로 빌드 없이 다시 올린다
       - name: 릴리스 파일 넘기기
@@ -237,7 +298,7 @@ jobs:
           retention-days: 7
           overwrite: true
 
-      - name: DMG 올리기 (수동 실행)
+      - name: DMG 올리기 (dry-run)
         if: env.RELEASE != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

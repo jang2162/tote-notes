@@ -63,6 +63,20 @@ Apple ID 비밀번호 대신 API 키로 공증한다(2단계 인증·앱 암호�
 4. **「API 키 다운로드」** → `AuthKey_<키ID>.p8`. **한 번만 받을 수 있다** — 바로 `~/macos-app-release/` 로 옮긴다. 잃으면 그 키를 폐기하고 새로 만든다.
 5. base64 와 자격 확인은 위 「Apple 자격 — keyring-notes 것을 다시 쓴다」 의 2와 같다.
 
+### 인증서가 만료되기 전에 바꾼다
+
+Developer ID 인증서에는 기한이 있다. 지나면 그 뒤 릴리스의 서명이 실패한다. 이미 서명·공증해 내보낸 앱은 타임스탬프가 있어 계속 열린다.
+
+1. 만료일을 본다. 키체인에 든 것과 GitHub 비밀의 원본 `.p12` 가 같은 인증서인지는 일련번호로 맞춰 본다:
+   ```bash
+   security find-certificate -c "Developer ID Application" -p | openssl x509 -noout -enddate -serial
+   openssl pkcs12 -legacy -in ~/macos-app-release/DeveloperID.p12 -clcerts -nokeys | openssl x509 -noout -enddate -serial
+   ```
+   둘째 명령은 `.p12` 비밀번호를 묻는다. macOS 에 든 `/usr/bin/openssl` 로 돌릴 때는 `-legacy` 를 뺀다(그 옵션이 없다).
+2. 같은 팀에서 새 인증서를 만든다(위 「Developer ID 인증서」).
+3. 비밀 둘만 바꾼다: `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`(아래 「GitHub 비밀 등록」). 공증 키와 앱 식별자, 업데이트 서명 키는 그대로 둔다.
+4. 보관처의 `.p12` 사본도 새것으로 바꾼다. 같은 인증서를 쓰는 keyring-notes 저장소의 비밀도 함께 바꾼다.
+
 ## 업데이트 서명 키 — tote 전용으로 새로 만든다
 
 설치된 tote 는 새 버전 파일이 이 키로 서명됐는지 확인하고 나서야 설치한다(Tauri 업데이터). **keyring-notes 의 업데이트 키를 쓰지 않는다** — 한 키가 새거나 사라지면 두 앱이 함께 업데이트를 잃는다.
@@ -109,17 +123,22 @@ Apple ID 비밀번호 대신 API 키로 공증한다(2단계 인증·앱 암호�
 ```bash
 pnpm version:set <버전>       # 앞에 v 없이. 예: 0.2.0
 pnpm version:check            # 네 곳이 같은지
-git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock
+# CHANGELOG.md 의 Unreleased 를 「<버전> - <날짜>」 로 바꾸고 빈 Unreleased 를 위에 둔다.
+# README.ko.md 와 docs/manual/ko/ 의 첫 줄 `source: … @ v<버전>` 도 맞춘다
+git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock CHANGELOG.md README.ko.md docs/manual/ko
 git commit -m "build: release <버전>"
 pnpm install --frozen-lockfile && pnpm test && pnpm test:e2e && cargo test --manifest-path src-tauri/Cargo.toml
-git push                      # 이 커밋의 ci 실행이 초록이 될 때까지 기다린다: gh run watch
+git push                      # 이 커밋의 ci 실행이 초록이 될 때까지 기다린다
+gh run list --workflow ci.yml --commit "$(git rev-parse HEAD)"   # completed success 여야 한다
 git tag v<버전>               # 태그는 v + 버전과 정확히 같아야 한다
 git push origin v<버전>       # 태그 하나만 민다(git push --tags 를 쓰지 않는다)
 ```
 
-**ci 가 초록인 `main` 의 커밋에만 태그를 단다.** 0.9.0 은 ci 가 실패한 커밋에 태그를 달아 릴리스 실행도 같은 이유(`ERR_PNPM_LOCKFILE_CONFIG_MISMATCH`)로 멈췄다. 버전은 `X.Y.Z` 꼴만 받는다 — 워크플로가 모든 태그를 최신으로 공개하므로 시험판(`-beta.1`)도 설치된 앱 전부에 간다.
+**ci 가 초록인 `main` 의 커밋에만 태그를 단다.** 릴리스 워크플로의 첫 잡 `gate` 가 태그 커밋의 ci 결론을 GitHub 에 묻고, 성공이 아니면 빌드하지 않는다. ci 가 아직 도는 중이면 끝날 때까지 기다린다. ci 의 시험은 릴리스 워크플로에서 다시 돌지 않으므로, 이 검사가 없으면 시험이 떨어진 커밋이 그대로 서명돼 나간다. 버전은 `X.Y.Z` 꼴만 받는다 — 워크플로가 모든 태그를 최신으로 공개하므로 시험판(`-beta.1`)도 설치된 앱 전부에 간다.
 
 태그가 올라가면 Actions 의 **release-macos** 가 돈다(20~40분, 공증 대기 포함). 순서와 각 단계에서 멈추는 조건은 워크플로 파일 맨 위 주석에 있다. 성공하면 릴리스가 **바로 공개**되고 파일 다섯이 붙는다: `Tote-Notes_<버전>_universal.dmg`, `Tote-Notes_<버전>_universal.app.tar.gz`, `Tote-Notes_<버전>_universal.app.tar.gz.sig`, `latest.json`, 앞 넷의 체크섬 `SHA256SUMS`. 빌드가 만드는 이름은 `Tote Notes_<버전>_universal.dmg` 처럼 공백이 있지만, GitHub 가 올릴 때 공백을 점으로 바꿔(`Tote.Notes_…`) `latest.json` 의 주소와 어긋나므로 워크플로가 하이픈 이름으로 옮겨 올린다(「릴리스 파일 준비」 단계).
+
+버전을 올리기 전에 README 와 사용자 문서를 `docs/guideline/public-docs/07-release-check.md` 의 목록으로 확인한다.
 
 ## 태그를 보호한다
 
@@ -139,13 +158,15 @@ git push origin v<버전>       # 태그 하나만 민다(git push --tags 를 �
 
 0.1.0 의 앱 이름은 `tote` 였다(번들 `tote.app`). 그 뒤 판은 `Tote Notes` 다.
 
-- **앱 안 업데이트는 설치된 자리에 그대로 들어간다.** 업데이터는 묶음 안의 `Tote Notes.app` 내용을 지금 번들 자리에 바꿔 넣으므로 파일 이름은 `/Applications/tote.app` 으로 남는다. 메뉴·대화상자·Dock 이름은 `Tote Notes` 가 되고 Finder 의 파일 이름만 `tote` 다. 실행 파일 이름(`Contents/MacOS/tote`)과 셸 명령 스크립트 자리가 같아 `tote` 셸 명령 링크는 그대로 맞다(로컬 업데이트 시험으로 확인, 2026-10-26).
+- **앱 안 업데이트는 설치된 자리에 그대로 들어간다.** 업데이터는 묶음 안의 `Tote Notes.app` 내용을 지금 번들 자리에 바꿔 넣으므로 파일 이름은 `/Applications/tote.app` 으로 남는다. 메뉴·대화상자·Dock 이름은 `Tote Notes` 가 되고 Finder 의 파일 이름만 `tote` 다. 실행 파일 이름(`Contents/MacOS/tote`)과 셸 명령 스크립트 자리가 같아 `tote` 셸 명령 링크는 그대로 맞다.
 - 파일 이름도 바꾸고 싶으면 앱을 끈 뒤 Finder 에서 `tote.app` 을 `Tote Notes.app` 으로 바꾸고, 앱 메뉴 「셸 명령 설치…」 를 한 번 더 한다(옛 링크는 같은 앱의 것으로 알아보고 바꾼다). 이름만 바꾸고 다시 설치하지 않으면 `tote` 링크가 없어진 자리를 가리켜 명령이 실행되지 않는다.
 - DMG 로 새로 설치하면 `Tote Notes.app` 이 `tote.app` 옆에 생긴다. 식별자가 같은 앱이 둘이므로 `tote.app` 을 지우고 「셸 명령 설치…」 를 다시 한다. 메모·설정은 앱 이름과 무관한 `~/Library/Application Support/tote` 에 있어 그대로다.
 
 ## 비밀 없이 흐름만 시험하기
 
-- **Actions 수동 실행** — Actions → release-macos → **Run workflow**. 서명·공증·릴리스 없이 universal DMG 를 만들어 실행 결과의 Artifacts(`tote-notes-<버전>-universal-unsigned`)에 올린다. 「산출물 찾기」 단계가 유니버설·버전·식별자·실행 파일 이름을 검사한다. 서명이 없으므로 받은 DMG 는 Gatekeeper 가 경고한다 — 빌드가 되는지만 보는 용도다. 워크플로가 기본 브랜치(`main`)에 있어야 수동 실행할 수 있다.
+- **Actions 수동 실행** — Actions → release-macos → **Run workflow**. 서명·공증·릴리스 없이 universal DMG 를 만들어 실행 결과의 Artifacts(`tote-notes-<버전>-universal-unsigned`)에 올린다. 「산출물 찾기」 단계가 유니버설·버전·식별자·실행 파일 이름·최소 macOS 를 검사한다. 서명이 없으므로 받은 DMG 는 Gatekeeper 가 경고한다 — 빌드가 되는지만 보는 용도다. 워크플로가 기본 브랜치(`main`)에 있어야 수동 실행할 수 있다.
+- **PR** — 릴리스 워크플로나 릴리스 스크립트, `package.json`, `tauri.conf.json` 을 바꾼 PR 은 같은 빌드를 저절로 돈다. 공개하지 않고 비밀도 쓰지 않는다. 포크의 PR 은 건너뛴다.
+- 수동 실행과 PR 은 서명·공증·잡 사이 파일 전달·공개를 타지 않는다. 그 단계를 바꿨으면 다음 태그가 첫 실행이다. 계획과 체크섬은 실행 화면의 요약(Summary)에 남는다.
 - **로컬 빌드(서명 없음)**:
   ```bash
   rustup target add --toolchain "$(mise current rust)" x86_64-apple-darwin   # 한 번만
@@ -159,26 +180,27 @@ git push origin v<버전>       # 태그 하나만 민다(git push --tags 를 �
 
 먼저 Actions 의 실패한 실행 → 빨간 단계를 연다. 단계 이름으로 찾는다.
 
-| 단계 / 메시지                                                                                           | 원인과 할 일                                                                                                                                                                                                                                                                                                                                                            |
-| ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 버전 확인(태그와 네 곳이 같아야 한다) / `버전이 맞지 않는다`                                            | 태그와 `package.json` 이 다르거나 네 곳이 어긋났다. `pnpm version:set <버전>` → 커밋·푸시 → 태그를 지우고 다시 붙인다: `git tag -d v<버전> && git push origin :refs/tags/v<버전> && git tag v<버전> && git push origin v<버전>`                                                                                                                                         |
-| 비밀·공개 키 확인 / `GitHub 비밀이 없다: …`                                                             | 적힌 이름의 비밀을 「GitHub 비밀 등록」 대로 넣고 실행 화면에서 「Re-run all jobs」.                                                                                                                                                                                                                                                                                    |
-| 비밀·공개 키 확인 / `pubkey 가 자리 표시 값이다`                                                        | 「업데이트 서명 키」 의 3(공개 키 커밋)을 한다. 코드가 바뀌었으므로 태그를 다시 붙인다.                                                                                                                                                                                                                                                                                 |
-| Rust 타깃 / `rustup` 실패                                                                               | rustup 이 mise 가 고정한 판의 툴체인이나 두 타깃을 받지 못했다(이 단계 로그의 rustup 오류), 또는 `mise current rust` 가 비었다(그 앞의 `jdx/mise-action` 단계 실패). 받기 실패면 「Re-run all jobs」, mise 단계가 실패했으면 그 로그를 본다.                                                                                                                            |
-| Apple 중간 인증서(Developer ID G2) / 내려받기·`shasum` 실패                                             | Apple 서버에서 받지 못했거나 Apple 이 인증서를 바꿨다. 「Re-run all jobs」 로 다시 해 보고, 해시가 계속 다르면 <https://www.apple.com/certificateauthority/> 의 G2 인증서 SHA-256 을 확인해 워크플로의 값을 고친다.                                                                                                                                                     |
-| 빌드·서명·앱 공증 (universal) / `failed to import keychain certificate` 류                              | `.p12` base64 나 비밀번호가 틀렸다. `.p12` 를 다시 내보내 두 비밀을 다시 넣는다.                                                                                                                                                                                                                                                                                        |
-| 빌드·서명·앱 공증 (universal) / `HTTP status code: 403. A required agreement is missing or has expired` | Apple 개발자 계약이 새로 나왔거나 만료됐다(코드·비밀 문제가 아니다). Account Holder 가 <https://developer.apple.com/account> 에 로그인해 뜨는 계약에 동의한다(App Store Connect 의 「비즈니스」 에도 대기 중인 계약이 있으면 함께). 동의 뒤 몇 분 지나 실행 화면에서 「Re-run all jobs」 — 코드가 그대로이므로 태그는 다시 붙이지 않는다. 2026-11-16 0.7.0 에서 겪었다. |
-| 산출물 찾기 / `유니버설이 아니다`                                                                       | 두 타깃 중 하나로 빌드되지 않았다. 「Rust 타깃」 단계가 두 타깃을 더했는지 본다.                                                                                                                                                                                                                                                                                        |
-| 산출물 찾기 / `앱의 버전 … 이 … 이 아니다` · `식별자 … 가 com.develma.totenotes 가 아니다`              | `tauri.conf.json` 이 버전·식별자를 바꿨다. 버전은 `pnpm version:set`, 식별자는 아래 「바꾸면 안 되는 것」.                                                                                                                                                                                                                                                              |
-| 서명·공증 검사(앱) / `Developer ID 로 서명되지 않았다`                                                  | 인증서가 Developer ID Application 이 아니다(Apple Development 등). 인증서를 「처음부터 만드는 길」 대로 다시 만든다.                                                                                                                                                                                                                                                    |
-| 서명·공증 검사(앱) / `공증되지 않았다`                                                                  | 빌드 로그에서 `skipping app notarization` 을 찾는다 — 공증 자격(`APPLE_API_*`)이 빠졌거나 틀렸다. `xcrun notarytool history …` 로 맥에서 자격을 확인한다.                                                                                                                                                                                                               |
-| 업데이트 묶음 검사 / `키 ID 가 다르다`                                                                  | `TAURI_SIGNING_PRIVATE_KEY` 와 `tauri.conf.json` 의 `pubkey` 가 짝이 아니다. 보관해 둔 짝을 쓴다. **이미 릴리스한 적이 있으면 공개 키를 바꾸지 않는다**(「업데이트 서명 키」 의 경고).                                                                                                                                                                                  |
-| DMG 공증·스테이플 / `DMG 공증 결과: Invalid`                                                            | 바로 위에 Apple 의 공증 로그(JSON)가 찍힌다. `issues` 의 `message` 를 본다.                                                                                                                                                                                                                                                                                             |
-| 릴리스 공개 / `올라간 파일이 다르다` · 업로드 오류                                                      | 릴리스는 **드래프트로 남는다**(공개되지 않음). 「Re-run failed jobs」 — 만든 파일을 다시 받아 그 드래프트에 이어 올린다(넘긴 파일은 7일 남는다. 지났으면 「Re-run all jobs」). 도는 동안 드래프트를 손으로 공개하지 않는다.                                                                                                                                             |
-| 릴리스 공개 / `이미 공개됐다`                                                                           | 공개된 릴리스는 고치지 않는다. 버전을 올려 새로 낸다.                                                                                                                                                                                                                                                                                                                   |
-| 태그 커밋이 main 위인지 확인 / `main 위에 없다`                                                         | 다른 브랜치의 커밋에 태그를 달았거나 `main` 을 밀기 전에 태그를 밀었다. 태그를 지우고 `main` 의 커밋에 다시 단다.                                                                                                                                                                                                                                                       |
-| 앱 / `업데이트하지 못했습니다: … Read-only file system`                                                 | 앱을 DMG 안이나 「다운로드」 폴더에서(격리된 채) 실행했다. 업데이터가 앱 자리를 바꿀 수 없다. 앱을 「응용 프로그램」 폴더로 옮겨 실행한다.                                                                                                                                                                                                                              |
-| 앱 / 「업데이트 확인」 이 아무 말이 없다                                                                | 설정 → 일반 「실행할 때 업데이트 확인」 이 꺼져 있거나, 최신 릴리스에 `latest.json` 이 없다(드래프트는 `releases/latest` 가 아니다). 메뉴 「Tote Notes → 업데이트 확인…」 은 설정과 상관없이 확인하고 결과를 말한다.                                                                                                                                                    |
+| 단계 / 메시지                                                                                             | 원인과 할 일                                                                                                                                                                                                                                                                                                                                |
+| --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 태그 커밋의 ci 통과 확인 / `ci 가 통과하지 않았다`                                                        | 괄호 안이 까닭이다. `failure` 면 고친 커밋을 `main` 에 올려 ci 가 통과한 뒤 태그를 지우고 그 커밋에 다시 단다. `cancelled` 면(뒤이은 push 가 취소했다) 그 ci 실행을 「Re-run all jobs」 로 다시 돌려 통과시킨 뒤 이 실행도 다시 돌린다. `none` 이면 그 커밋이 `main` 으로 push 되지 않았다. 태그는 그대로 두고 `main` 을 민 뒤 다시 돌린다. |
+| 버전 확인(태그와 네 곳이 같아야 한다) / `버전이 맞지 않는다`                                              | 태그와 `package.json` 이 다르거나 네 곳이 어긋났다. `pnpm version:set <버전>` → 커밋·푸시 → 태그를 지우고 다시 붙인다: `git tag -d v<버전> && git push origin :refs/tags/v<버전> && git tag v<버전> && git push origin v<버전>`                                                                                                             |
+| 비밀·공개 키 확인 / `GitHub 비밀이 없다: …`                                                               | 적힌 이름의 비밀을 「GitHub 비밀 등록」 대로 넣고 실행 화면에서 「Re-run all jobs」.                                                                                                                                                                                                                                                        |
+| 비밀·공개 키 확인 / `pubkey 가 자리 표시 값이다`                                                          | 「업데이트 서명 키」 의 3(공개 키 커밋)을 한다. 코드가 바뀌었으므로 태그를 다시 붙인다.                                                                                                                                                                                                                                                     |
+| Rust 타깃 / `rustup` 실패                                                                                 | rustup 이 mise 가 고정한 판의 툴체인이나 두 타깃을 받지 못했다(이 단계 로그의 rustup 오류), 또는 `mise current rust` 가 비었다(그 앞의 `jdx/mise-action` 단계 실패). 받기 실패면 「Re-run all jobs」, mise 단계가 실패했으면 그 로그를 본다.                                                                                                |
+| Apple 중간 인증서(Developer ID G2) / 내려받기·`shasum` 실패                                               | Apple 서버에서 받지 못했거나 Apple 이 인증서를 바꿨다. 「Re-run all jobs」 로 다시 해 보고, 해시가 계속 다르면 <https://www.apple.com/certificateauthority/> 의 G2 인증서 SHA-256 을 확인해 워크플로의 값을 고친다.                                                                                                                         |
+| 빌드·서명·앱 공증 (universal) / `failed to import keychain certificate` 류                                | `.p12` base64 나 비밀번호가 틀렸다. `.p12` 를 다시 내보내 두 비밀을 다시 넣는다.                                                                                                                                                                                                                                                            |
+| 빌드·서명·앱 공증 (universal) / `HTTP status code: 403. A required agreement is missing or has expired`   | Apple 개발자 계약이 새로 나왔거나 만료됐다(코드·비밀 문제가 아니다). Account Holder 가 <https://developer.apple.com/account> 에 로그인해 뜨는 계약에 동의한다(App Store Connect 의 「비즈니스」 에도 대기 중인 계약이 있으면 함께). 동의 뒤 몇 분 지나 실행 화면에서 「Re-run all jobs」 — 코드가 그대로이므로 태그는 다시 붙이지 않는다.   |
+| 산출물 찾기 / `유니버설이 아니다`                                                                         | 두 타깃 중 하나로 빌드되지 않았다. 「Rust 타깃」 단계가 두 타깃을 더했는지 본다.                                                                                                                                                                                                                                                            |
+| 산출물 찾기 / `앱의 버전 … 이 … 이 아니다` · `식별자 … 가 com.develma.totenotes 가 아니다`                | `tauri.conf.json` 이 버전·식별자를 바꿨다. 버전은 `pnpm version:set`, 식별자는 아래 「바꾸면 안 되는 것」.                                                                                                                                                                                                                                  |
+| 서명·공증 검사(앱) / `Developer ID 로 서명되지 않았다`                                                    | 인증서가 Developer ID Application 이 아니다(Apple Development 등). 인증서를 「처음부터 만드는 길」 대로 다시 만든다.                                                                                                                                                                                                                        |
+| 서명·공증 검사(앱) / `공증되지 않았다`                                                                    | 빌드 로그에서 `skipping app notarization` 을 찾는다 — 공증 자격(`APPLE_API_*`)이 빠졌거나 틀렸다. `xcrun notarytool history …` 로 맥에서 자격을 확인한다.                                                                                                                                                                                   |
+| 업데이트 묶음 검사 / `키 ID 가 다르다`                                                                    | `TAURI_SIGNING_PRIVATE_KEY` 와 `tauri.conf.json` 의 `pubkey` 가 짝이 아니다. 보관해 둔 짝을 쓴다. **이미 릴리스한 적이 있으면 공개 키를 바꾸지 않는다**(「업데이트 서명 키」 의 경고).                                                                                                                                                      |
+| DMG 공증·스테이플 / `DMG 공증 결과: Invalid`                                                              | 바로 위에 Apple 의 공증 로그(JSON)가 찍힌다. `issues` 의 `message` 를 본다.                                                                                                                                                                                                                                                                 |
+| 릴리스 공개 / `올라간 파일이 다르다` · 업로드 오류                                                        | 릴리스는 **드래프트로 남는다**(공개되지 않음). 「Re-run failed jobs」 — 만든 파일을 다시 받아 그 드래프트에 이어 올린다(넘긴 파일은 7일 남는다. 지났으면 「Re-run all jobs」). 도는 동안 드래프트를 손으로 공개하지 않는다.                                                                                                                 |
+| 릴리스 공개 / `이미 공개됐다`                                                                             | 공개된 릴리스는 고치지 않는다. 버전을 올려 새로 낸다.                                                                                                                                                                                                                                                                                       |
+| 태그 커밋이 main 위인지 확인 / `main 위에 없다`                                                           | 다른 브랜치의 커밋에 태그를 달았거나 `main` 을 밀기 전에 태그를 밀었다. 태그를 지우고 `main` 의 커밋에 다시 단다.                                                                                                                                                                                                                           |
+| 앱 / `업데이트하지 못했습니다: 앱이 읽기 전용 자리에 있습니다. …`(0.9.0 까지는 `… Read-only file system`) | 앱을 DMG 안이나 「다운로드」 폴더에서(격리된 채) 실행했다. 업데이터가 앱 자리를 바꿀 수 없다. 앱을 「응용 프로그램」 폴더로 옮겨 실행한다. 문구는 `src-tauri/src/app/update.rs` 의 `failure_words` 가 정하고, 플러그인의 원문은 앱의 표준 오류에 남는다.                                                                                    |
+| 앱 / 「업데이트 확인」 이 아무 말이 없다                                                                  | 설정 → 일반 「실행할 때 업데이트 확인」 이 꺼져 있거나, 최신 릴리스에 `latest.json` 이 없다(드래프트는 `releases/latest` 가 아니다). 메뉴 「Tote Notes → 업데이트 확인…」 은 설정과 상관없이 확인하고 결과를 말한다.                                                                                                                        |
 
 공개되기 전에 실패한 실행은 사용자에게 아무 영향이 없다 — 드래프트는 `releases/latest` 가 아니라서 앱이 보지 않는다.
 
