@@ -1008,7 +1008,13 @@ pub async fn install_update(app: AppHandle, on_progress: Channel<UpdateProgress>
         )
         .await;
     updates.end_install(installed.is_ok());
-    installed.map_err(|err| CommandError::new("update-failed", err.to_string()))
+    installed.map_err(|err| {
+        eprintln!(
+            "tote: could not install the update: {}",
+            update::failure_log(&err)
+        );
+        CommandError::new("update-failed", update::install_failure_words(&err))
+    })
 }
 
 /// The update found and how far it is now, for the sidebar's button as it is pressed: another

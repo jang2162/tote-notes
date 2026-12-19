@@ -6,6 +6,7 @@
 //! (`install_update`), and the restart writes every window first (`lifecycle::begin_restart`).
 
 use std::future::Future;
+use std::io::ErrorKind;
 use std::path::Path;
 use std::process::Command;
 use std::sync::Mutex;
@@ -14,7 +15,7 @@ use std::time::Duration;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, EventTarget, Manager};
 use tauri_plugin_dialog::DialogExt;
-use tauri_plugin_updater::{Update, UpdaterExt};
+use tauri_plugin_updater::{Error, Update, UpdaterExt};
 
 use super::{lock, windows, AppCore, RestartBusy};
 
@@ -248,16 +249,79 @@ pub fn try_restart(
     begin().map_err(|RestartBusy| "busy")
 }
 
+/// Where a new version can be had by hand when the update cannot.
+const RELEASES: &str = "https://github.com/jang2162/tote-notes/releases/latest";
+
+/// Why a check or an install failed, and what to do about it. The plugin's own words are English
+/// and name no remedy: they go to the log (`failure_log`).
+pub fn failure_words(err: &Error) -> String {
+    match err {
+        Error::ReleaseNotFound => {
+            format!("업데이트 정보를 찾지 못했습니다. 새 버전은 {RELEASES} 에서 직접 받을 수 있습니다.")
+        }
+        Error::TargetNotFound(_) | Error::TargetsNotFound(_) => {
+            format!("이 맥에 맞는 업데이트 파일이 없습니다. {RELEASES} 에서 확인해 주세요.")
+        }
+        Error::Minisign(_)
+        | Error::Base64(_)
+        | Error::SignatureUtf8(_)
+        | Error::SignedVersionMismatch { .. }
+        | Error::MissingSignedVersion => {
+            "업데이트 파일의 서명이 맞지 않아 설치하지 않았습니다.".into()
+        }
+        Error::Reqwest(_) | Error::Network(_) => {
+            "서버에서 받지 못했습니다. 네트워크 연결을 확인하고 다시 시도해 주세요.".into()
+        }
+        // Run from the DMG, or from 「다운로드」 where macOS runs it in a read-only copy.
+        Error::Io(io) if io.kind() == ErrorKind::ReadOnlyFilesystem => {
+            "앱이 읽기 전용 자리에 있습니다. Tote Notes 를 응용 프로그램 폴더로 옮겨 다시 열어 주세요."
+                .into()
+        }
+        // The plugin asks for an administrator first: this is that question turned down.
+        Error::Io(io) if io.kind() == ErrorKind::PermissionDenied => {
+            "앱을 바꿀 권한을 받지 못했습니다. 다시 시도해 관리자 암호를 입력해 주세요.".into()
+        }
+        Error::Io(io) if io.kind() == ErrorKind::StorageFull => {
+            "디스크에 남은 공간이 모자랍니다. 공간을 비우고 다시 시도해 주세요.".into()
+        }
+        Error::PreviousAppNotRestored(kept) => format!(
+            "쓰던 앱을 제자리에 되돌리지 못했습니다. {} 에 있으니 응용 프로그램 폴더로 옮겨 주세요.",
+            kept.display()
+        ),
+        _ => format!(
+            "다시 시도해 주세요. 계속 실패하면 {RELEASES} 에서 새 버전을 직접 받을 수 있습니다."
+        ),
+    }
+}
+
+/// `failure_words` for an install, with what becomes of the running version.
+pub fn install_failure_words(err: &Error) -> String {
+    let words = failure_words(err);
+    match err {
+        Error::PreviousAppNotRestored(_) => words,
+        _ => format!("{words} 지금 버전은 그대로 쓸 수 있습니다."),
+    }
+}
+
+/// The plugin's own words for the log. A file error can name a path with the person's name in it:
+/// only its kind is kept.
+pub fn failure_log(err: &Error) -> String {
+    match err {
+        Error::Io(io) => format!("file error: {}", io.kind()),
+        Error::PreviousAppNotRestored(_) => "the previous app was not put back".into(),
+        _ => err.to_string(),
+    }
+}
+
 /// Sends the check. A failure is said in words for a manual check; the one at launch keeps
 /// quiet.
-async fn check(app: &AppHandle) -> Result<Option<Update>, String> {
+async fn check(app: &AppHandle) -> Result<Option<Update>, Error> {
     let updater = app
         .updater_builder()
         .timeout(CHECK_TIMEOUT)
         .configure_client(|client| stall_limit(client, STALL_TIMEOUT))
-        .build()
-        .map_err(|err| err.to_string())?;
-    updater.check().await.map_err(|err| err.to_string())
+        .build()?;
+    updater.check().await
 }
 
 /// Who found an update (`AppCore::found_update`): the check at launch only puts up the button;
@@ -300,7 +364,7 @@ pub fn start(app: &AppHandle) {
         let found = tauri::async_runtime::block_on(startup_check(
             async { std::thread::sleep(STARTUP_DELAY) },
             || app.state::<AppCore>().settings().updates.auto_check,
-            || check(&app),
+            || async { check(&app).await.map_err(|err| failure_log(&err)) },
         ));
         match found {
             StartupCheck::Found(update) => {
@@ -337,7 +401,13 @@ pub fn check_now(app: &AppHandle, window: Option<String>) {
                     app.package_info().version
                 ),
             ),
-            Err(err) => tell(&app, format!("업데이트를 확인하지 못했습니다: {err}")),
+            Err(err) => {
+                eprintln!("tote: could not check for updates: {}", failure_log(&err));
+                tell(
+                    &app,
+                    format!("업데이트를 확인하지 못했습니다: {}", failure_words(&err)),
+                );
+            }
         }
     });
 }
@@ -460,6 +530,51 @@ mod tests {
         let err = download(&url, Duration::from_millis(300)).unwrap_err();
         assert!(err.is_timeout(), "{err:?}");
         assert!(started.elapsed() < Duration::from_secs(10));
+        assert!(failure_words(&Error::Reqwest(err)).contains("네트워크"));
+    }
+
+    #[test]
+    fn a_failure_says_what_to_do_and_keeps_the_plugins_words_for_the_log() {
+        let io = |kind: ErrorKind| Error::Io(std::io::Error::new(kind, "/Users/someone/x"));
+        let mismatch = Error::SignedVersionMismatch {
+            signed: "0.1.0".into(),
+            announced: "0.2.0".into(),
+        };
+        for (err, part) in [
+            (Error::ReleaseNotFound, RELEASES),
+            (
+                Error::TargetsNotFound(vec!["darwin".into()]),
+                "이 맥에 맞는",
+            ),
+            (mismatch, "서명이 맞지 않아"),
+            (Error::MissingSignedVersion, "서명이 맞지 않아"),
+            (Error::Network("status: 503".into()), "네트워크"),
+            (
+                io(ErrorKind::ReadOnlyFilesystem),
+                "응용 프로그램 폴더로 옮겨",
+            ),
+            (io(ErrorKind::PermissionDenied), "관리자 암호"),
+            (io(ErrorKind::StorageFull), "공간을 비우고"),
+            (io(ErrorKind::Other), RELEASES),
+        ] {
+            let words = install_failure_words(&err);
+            assert!(words.contains(part), "{err:?}: {words}");
+            assert!(words.ends_with("지금 버전은 그대로 쓸 수 있습니다."));
+            assert!(!words.contains("someone"), "{words}");
+            // Not the plugin's English.
+            assert!(!words.contains(&err.to_string()), "{words}");
+            assert!(!failure_log(&err).contains("someone"));
+        }
+        assert_eq!(
+            failure_log(&Error::ReleaseNotFound),
+            Error::ReleaseNotFound.to_string()
+        );
+        // The app is no longer where it was: the one failure whose path the person needs.
+        let moved = Error::PreviousAppNotRestored("/Users/someone/tote.app".into());
+        let words = install_failure_words(&moved);
+        assert!(words.contains("/Users/someone/tote.app"));
+        assert!(!words.contains("그대로 쓸 수"));
+        assert!(!failure_log(&moved).contains("someone"));
     }
 
     #[test]

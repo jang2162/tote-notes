@@ -176,12 +176,14 @@ test("a restart refused while another window writes can be pressed again", async
 });
 
 test("an install that fails says why and can be retried", async ({ page }) => {
-  await quietErrors(page, "Read-only file system");
+  // The words are Rust's (`install_failure_words`, src-tauri/src/app/update.rs).
+  const why = "앱이 읽기 전용 자리에 있습니다. 지금 버전은 그대로 쓸 수 있습니다.";
+  await quietErrors(page, why);
   await start(page);
-  await page.evaluate(() => window.__tote.backend.failNextInstall("Read-only file system"));
+  await page.evaluate((words) => window.__tote.backend.failNextInstall(words), why);
   await offer(page);
   await page.getByRole("button", { name: "업데이트하고 다시 시작" }).click();
-  await expect(dialog(page)).toContainText("업데이트하지 못했습니다: Read-only file system");
+  await expect(dialog(page)).toContainText(`업데이트하지 못했습니다: ${why}`);
   expect((await updateLog(page))?.restarted).toBe(false);
   await page.getByRole("button", { name: "다시 시도", exact: true }).click();
   await expect.poll(async () => (await updateLog(page))?.restarted).toBe(true);

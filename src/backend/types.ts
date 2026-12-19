@@ -794,7 +794,8 @@ export interface Backend {
   currentUpdate(): Promise<UpdateOffer | null>;
   /** Downloads and installs the update this window was offered, telling `onProgress` how far it
    * is. Only ever after the person said so. The running app stays as it is until
-   * `restartForUpdate`. `update-failed` says why it did not install; it can be tried again. */
+   * `restartForUpdate`. `update-failed` says why it did not install and what to do, in
+   * Korean; it can be tried again. */
   installUpdate(onProgress: (progress: UpdateProgress) => void): Promise<void>;
   /** Writes every window, then starts the installed version. `busy` while another window closes,
    * switches or quits; `not-installed` when nothing was installed in this run. A restart the
