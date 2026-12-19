@@ -83,15 +83,33 @@ node "$ROOT/scripts/verify-updater-sig.ts" "$W/serve/$SERVED" \
   "$W/serve/$SERVED.sig" --pubkey "$(cat "$W/key.pub")" --version "$VERSION"
 
 say "5. latest.json"
-node "$ROOT/scripts/updater-json.ts" --version "$VERSION" \
-  --url "http://127.0.0.1:$PORT/$SERVED" --sig "$W/serve/$SERVED.sig" \
-  --allow-local-http --out "$W/serve/latest.json"
+announce() {
+  node "$ROOT/scripts/updater-json.ts" --version "$VERSION" \
+    --url "http://127.0.0.1:$PORT/$1" --sig "$W/serve/$SERVED.sig" \
+    --allow-local-http --out "$W/serve/$2"
+}
+announce "$SERVED" good.json
+cp "$W/serve/good.json" "$W/serve/latest.json"
 
-say "6. the server"
+say "6. a copy with one byte changed, under the same signature"
+node -e '
+  const { readFileSync, writeFileSync } = require("node:fs");
+  const bytes = readFileSync(process.argv[1]);
+  bytes[bytes.length >> 1] ^= 1;
+  writeFileSync(process.argv[2], bytes);
+' "$W/serve/$SERVED" "$W/serve/Tampered_$SERVED"
+announce "Tampered_$SERVED" tampered.json
+if node "$ROOT/scripts/verify-updater-sig.ts" "$W/serve/Tampered_$SERVED" \
+  "$W/serve/$SERVED.sig" --pubkey "$(cat "$W/key.pub")" --version "$VERSION" 2> "$W/tampered.log"; then
+  echo "the changed bundle passed the signature check" >&2
+  exit 1
+fi
+
+say "7. the server"
 python3 -m http.server "$PORT" --bind 127.0.0.1 --directory "$W/serve" 2> "$W/server.log" &
 echo $! > "$W/server.pid"
 
-say "7. the tote command of the old version"
+say "8. the tote command of the old version"
 ln -s "$W/Applications/$OLD_NAME.app/Contents/Resources/bin/tote" "$W/bin/tote"
 
 cat <<EOF
@@ -103,6 +121,10 @@ Requests reach $W/server.log. The tote command of the installed app, while that 
   $W/bin/tote <file>
 With the app not running, the command starts it through "open -n", which drops TOTE_DATA_DIR:
 it would use the debug data folders (~/.tote-dev). Start it as above first.
+To see the app refuse the changed bundle, announce that one, start the old version and accept:
+  cp "$W/serve/tampered.json" "$W/serve/latest.json"
+It has to say the signature does not match, and the bundle has to stay 0.0.1. Then put it back:
+  cp "$W/serve/good.json" "$W/serve/latest.json"
 When done:
   kill \$(cat "$W/server.pid") && rm -rf "$W"
 EOF
