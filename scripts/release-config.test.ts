@@ -49,6 +49,20 @@ describe("the release config", () => {
     expect(named(/--sig "\$out\/([^"]*)"/)).toBe(`${archive}.sig`);
   });
 
+  it("runs every action at a commit and lets only the publishing job write", () => {
+    const read = (name: string) => readFileSync(join(ROOT, ".github/workflows", name), "utf8");
+    for (const name of ["release-macos.yml", "ci.yml"]) {
+      const uses = [...read(name).matchAll(/uses: (.+)$/gm)].map((m) => m[1]);
+      expect(uses.length).toBeGreaterThan(0);
+      // A tag can be moved to other code, which would get the job's secrets and token.
+      for (const action of uses) expect(action).toMatch(/^[\w./-]+@[0-9a-f]{40} # v\d/);
+    }
+    const [before, publish] = read("release-macos.yml").split(/^ {2}publish:$/m);
+    expect(before).not.toContain("contents: write");
+    expect(publish).toContain("contents: write");
+    expect(publish).not.toContain("actions/checkout");
+  });
+
   it("bundles a DMG under the hardened runtime for macOS 13", () => {
     expect(conf.bundle.targets).toEqual(expect.arrayContaining(["app", "dmg"]));
     expect(conf.bundle.macOS.hardenedRuntime).toBe(true);

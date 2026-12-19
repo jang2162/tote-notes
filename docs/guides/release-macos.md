@@ -111,18 +111,23 @@ pnpm version:set <버전>       # 앞에 v 없이. 예: 0.2.0
 pnpm version:check            # 네 곳이 같은지
 git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock
 git commit -m "build: release <버전>"
-git push
+pnpm install --frozen-lockfile && pnpm test && pnpm test:e2e && cargo test --manifest-path src-tauri/Cargo.toml
+git push                      # 이 커밋의 ci 실행이 초록이 될 때까지 기다린다: gh run watch
 git tag v<버전>               # 태그는 v + 버전과 정확히 같아야 한다
-git push origin v<버전>
+git push origin v<버전>       # 태그 하나만 민다(git push --tags 를 쓰지 않는다)
 ```
 
-첫 릴리스는 `v0.1.0` 이다(지금 버전이 `0.1.0` 이므로 `version:set` 없이 태그만 붙인다).
+**ci 가 초록인 `main` 의 커밋에만 태그를 단다.** 0.9.0 은 ci 가 실패한 커밋에 태그를 달아 릴리스 실행도 같은 이유(`ERR_PNPM_LOCKFILE_CONFIG_MISMATCH`)로 멈췄다. 버전은 `X.Y.Z` 꼴만 받는다 — 워크플로가 모든 태그를 최신으로 공개하므로 시험판(`-beta.1`)도 설치된 앱 전부에 간다.
 
-태그가 올라가면 Actions 의 **release-macos** 가 돈다(20~40분, 공증 대기 포함). 순서와 각 단계에서 멈추는 조건은 워크플로 파일 맨 위 주석에 있다. 성공하면 릴리스가 **바로 공개**되고 파일 넷이 붙는다: `Tote-Notes_<버전>_universal.dmg`, `Tote-Notes_<버전>_universal.app.tar.gz`, `Tote-Notes_<버전>_universal.app.tar.gz.sig`, `latest.json`. 빌드가 만드는 이름은 `Tote Notes_<버전>_universal.dmg` 처럼 공백이 있지만, GitHub 가 올릴 때 공백을 점으로 바꿔(`Tote.Notes_…`) `latest.json` 의 주소와 어긋나므로 워크플로가 하이픈 이름으로 옮겨 올린다(「릴리스 파일 준비」 단계).
+태그가 올라가면 Actions 의 **release-macos** 가 돈다(20~40분, 공증 대기 포함). 순서와 각 단계에서 멈추는 조건은 워크플로 파일 맨 위 주석에 있다. 성공하면 릴리스가 **바로 공개**되고 파일 다섯이 붙는다: `Tote-Notes_<버전>_universal.dmg`, `Tote-Notes_<버전>_universal.app.tar.gz`, `Tote-Notes_<버전>_universal.app.tar.gz.sig`, `latest.json`, 앞 넷의 체크섬 `SHA256SUMS`. 빌드가 만드는 이름은 `Tote Notes_<버전>_universal.dmg` 처럼 공백이 있지만, GitHub 가 올릴 때 공백을 점으로 바꿔(`Tote.Notes_…`) `latest.json` 의 주소와 어긋나므로 워크플로가 하이픈 이름으로 옮겨 올린다(「릴리스 파일 준비」 단계).
+
+## 태그를 보호한다
+
+저장소 주인이 GitHub 에서 한 번 한다: Settings → Rules → Rulesets → New tag ruleset → 대상 `v*` → Restrict creations·updates·deletions → Bypass 는 Repository admin. 워크플로도 태그 커밋이 `main` 위인지 보지만, 그 검사는 태그 커밋의 워크플로가 하므로 검사를 지운 커밋에 태그를 달면 뚫린다.
 
 ## 결과 확인
 
-- 릴리스 페이지에 위 파일 넷이 있고 「Latest」 표시가 붙었는지.
+- 릴리스 페이지에 위 파일 다섯이 있고 「Latest」 표시가 붙었는지.
 - 다른 맥(또는 다른 사용자 계정)에서 DMG 를 브라우저로 받아 열고 Tote Notes 를 「응용 프로그램」 으로 끌어 실행 — **경고 없이** 열려야 한다. 터미널로도 본다:
   ```bash
   spctl --assess --type open --context context:primary-signature -v ~/Downloads/Tote-Notes_<버전>_universal.dmg
@@ -169,7 +174,9 @@ git push origin v<버전>
 | 서명·공증 검사(앱) / `공증되지 않았다`                                                                  | 빌드 로그에서 `skipping app notarization` 을 찾는다 — 공증 자격(`APPLE_API_*`)이 빠졌거나 틀렸다. `xcrun notarytool history …` 로 맥에서 자격을 확인한다.                                                                                                                                                                                                               |
 | 업데이트 묶음 검사 / `키 ID 가 다르다`                                                                  | `TAURI_SIGNING_PRIVATE_KEY` 와 `tauri.conf.json` 의 `pubkey` 가 짝이 아니다. 보관해 둔 짝을 쓴다. **이미 릴리스한 적이 있으면 공개 키를 바꾸지 않는다**(「업데이트 서명 키」 의 경고).                                                                                                                                                                                  |
 | DMG 공증·스테이플 / `DMG 공증 결과: Invalid`                                                            | 바로 위에 Apple 의 공증 로그(JSON)가 찍힌다. `issues` 의 `message` 를 본다.                                                                                                                                                                                                                                                                                             |
-| 릴리스 공개 / `올라간 파일이 다르다` · 업로드 오류                                                      | 릴리스는 **드래프트로 남는다**(공개되지 않음). 릴리스 페이지에서 그 드래프트를 지우고 「Re-run all jobs」. 같은 태그의 릴리스가 있으면 만들기 단계가 실패하므로 지우는 것이 먼저다.                                                                                                                                                                                     |
+| 릴리스 공개 / `올라간 파일이 다르다` · 업로드 오류                                                      | 릴리스는 **드래프트로 남는다**(공개되지 않음). 「Re-run failed jobs」 — 만든 파일을 다시 받아 그 드래프트에 이어 올린다(넘긴 파일은 7일 남는다. 지났으면 「Re-run all jobs」). 도는 동안 드래프트를 손으로 공개하지 않는다.                                                                                                                                             |
+| 릴리스 공개 / `이미 공개됐다`                                                                           | 공개된 릴리스는 고치지 않는다. 버전을 올려 새로 낸다.                                                                                                                                                                                                                                                                                                                   |
+| 태그 커밋이 main 위인지 확인 / `main 위에 없다`                                                         | 다른 브랜치의 커밋에 태그를 달았거나 `main` 을 밀기 전에 태그를 밀었다. 태그를 지우고 `main` 의 커밋에 다시 단다.                                                                                                                                                                                                                                                       |
 | 앱 / `업데이트하지 못했습니다: … Read-only file system`                                                 | 앱을 DMG 안이나 「다운로드」 폴더에서(격리된 채) 실행했다. 업데이터가 앱 자리를 바꿀 수 없다. 앱을 「응용 프로그램」 폴더로 옮겨 실행한다.                                                                                                                                                                                                                              |
 | 앱 / 「업데이트 확인」 이 아무 말이 없다                                                                | 설정 → 일반 「실행할 때 업데이트 확인」 이 꺼져 있거나, 최신 릴리스에 `latest.json` 이 없다(드래프트는 `releases/latest` 가 아니다). 메뉴 「Tote Notes → 업데이트 확인…」 은 설정과 상관없이 확인하고 결과를 말한다.                                                                                                                                                    |
 

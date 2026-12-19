@@ -1,7 +1,8 @@
 # Tote Notes 의 macOS 릴리스. 사람이 할 일(인증서·키·비밀 등록, 버전 올리고 태그)은 docs/guides/release-macos.md
 #
-# v* 태그 푸시: universal 빌드 → Developer ID 서명(hardened runtime) → 앱 공증·스테이플(Tauri 번들러)
-#   → 검사(산출물·서명·공증·업데이트 서명) → DMG 공증·스테이플 → 드래프트 릴리스에 전부 올림 → 공개.
+# v* 태그 푸시: 태그 커밋이 main 위인지·버전이 맞는지 확인 → universal 빌드 → Developer ID 서명(hardened runtime) → 앱 공증·스테이플(Tauri 번들러)
+#   → 검사(산출물·서명·공증·업데이트 서명) → DMG 공증·스테이플 → 체크섬. 여기까지가 잡 macos(저장소 읽기만).
+#   그다음 잡 publish(저장소 쓰기)가 그 파일만 받아 드래프트 릴리스에 전부 올리고 공개한다.
 #   어느 단계든 실패하면 공개까지 가지 않는다(릴리스가 없거나 드래프트로 남는다 — 드래프트는 releases/latest 가 아니다).
 # 수동 실행(workflow_dispatch): 서명·공증·릴리스 없이 universal DMG 만 만들어 워크플로 산출물로 올린다. 비밀이 없어도 된다.
 name: release-macos
@@ -11,6 +12,10 @@ on:
     tags: ["v*"]
   workflow_dispatch:
 
+# 쓰기는 publish 잡에만 준다: 설치·빌드가 도는 러너의 토큰은 릴리스와 태그를 쓸 수 없다
+permissions:
+  contents: read
+
 concurrency:
   group: release-macos-${{ github.ref }}
   cancel-in-progress: false
@@ -19,27 +24,40 @@ jobs:
   macos:
     runs-on: macos-latest
     timeout-minutes: 120
-    permissions:
-      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     env:
       RELEASE: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
       BUNDLE: src-tauri/target/universal-apple-darwin/release/bundle
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # 아래 조상 검사가 이력을 본다
+          fetch-depth: 0
+
+      # 태그만 달면 main 을 거치지 않은 커밋이 서명돼 나갈 수 있다. 이 검사는 그 커밋의 워크플로가 하는 것이라
+      # 태그 ruleset 을 대신하지 못한다(docs/guides/release-macos.md 「태그를 보호한다」)
+      - name: 태그 커밋이 main 위인지 확인
+        if: env.RELEASE == 'true'
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::태그 커밋 $GITHUB_SHA 가 main 위에 없다 (docs/guides/release-macos.md 「실패했을 때」)"; exit 1; }
 
       # node·pnpm·rust 버전은 mise.toml 을 따른다(로컬과 같은 버전). rust 는 RUSTUP_TOOLCHAIN 으로 고정된다
-      - uses: jdx/mise-action@v5
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
       - run: pnpm install --frozen-lockfile
 
       - name: 버전 확인(태그와 네 곳이 같아야 한다)
+        id: version
         run: |
           if [ "$RELEASE" = true ]; then
             pnpm -s version:check "$GITHUB_REF_NAME"
           else
             pnpm -s version:check
           fi
-          echo "VERSION=$(node -p 'require("./package.json").version')" >> "$GITHUB_ENV"
+          version=$(node -p 'require("./package.json").version')
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       # 빌드(20분 남짓) 전에 빠진 것을 이름으로 알린다. 값은 찍지 않는다
       - name: 비밀·공개 키 확인
@@ -72,7 +90,7 @@ jobs:
       - name: Rust 타깃
         run: rustup toolchain install "$(mise current rust)" --profile minimal --no-self-update --target aarch64-apple-darwin,x86_64-apple-darwin
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri -> target
 
@@ -147,8 +165,8 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$APP_PATH"
           info=$(codesign -dv --verbose=4 "$APP_PATH" 2>&1)
           echo "$info" | grep -E '^(Authority|TeamIdentifier|Identifier|CodeDirectory)'
-          echo "$info" | grep -q '^Authority=Developer ID Application:' || { echo "::error::Developer ID 로 서명되지 않았다"; exit 1; }
-          echo "$info" | grep -qE '^CodeDirectory .*flags=0x[0-9a-f]*\(runtime\)' || { echo "::error::hardened runtime 이 켜지지 않았다"; exit 1; }
+          grep -q '^Authority=Developer ID Application:' <<< "$info" || { echo "::error::Developer ID 로 서명되지 않았다"; exit 1; }
+          grep -qE '^CodeDirectory .*flags=0x[0-9a-f]*\(runtime\)' <<< "$info" || { echo "::error::hardened runtime 이 켜지지 않았다"; exit 1; }
           xcrun stapler validate "$APP_PATH"
           spctl --assess --type execute --verbose=4 "$APP_PATH" 2>&1 | tee "$RUNNER_TEMP/spctl-app.txt"
           grep -q 'source=Notarized Developer ID' "$RUNNER_TEMP/spctl-app.txt" || { echo "::error::공증되지 않았다(공증 자격을 확인한다)"; exit 1; }
@@ -203,26 +221,25 @@ jobs:
             --notes "https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME" \
             --out "$out/latest.json"
           cat "$out/latest.json"
+          (cd "$out" && shasum -a 256 -- * > "$RUNNER_TEMP/SHA256SUMS")
+          mv "$RUNNER_TEMP/SHA256SUMS" "$out/SHA256SUMS"
+          cat "$out/SHA256SUMS"
           echo "RELEASE_DIR=$out" >> "$GITHUB_ENV"
 
-      # 드래프트로 전부 올리고, 올라간 목록을 확인한 뒤에만 공개한다
-      - name: 릴리스 공개
+      # publish 잡이 받아 공개할 파일. publish 만 떨어지면 「Re-run failed jobs」 로 빌드 없이 다시 올린다
+      - name: 릴리스 파일 넘기기
         if: env.RELEASE == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Tote Notes $VERSION" --generate-notes "$RELEASE_DIR"/*
-          find "$RELEASE_DIR" -maxdepth 1 -type f -exec basename {} \; | sort > "$RUNNER_TEMP/want.txt"
-          gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' | sort > "$RUNNER_TEMP/got.txt"
-          if ! diff -u "$RUNNER_TEMP/want.txt" "$RUNNER_TEMP/got.txt"; then
-            echo "::error::올라간 파일이 다르다 — 드래프트로 남긴다"
-            exit 1
-          fi
-          gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: ${{ env.RELEASE_DIR }}
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
 
       - name: DMG 올리기 (수동 실행)
         if: env.RELEASE != 'true'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tote-notes-${{ env.VERSION }}-universal-unsigned
           path: ${{ env.DMG_PATH }}
@@ -231,3 +248,43 @@ jobs:
       - name: 임시 키 파일 지우기
         if: always()
         run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8
+
+  # checkout 하지 않는다: 쓰기 토큰이 있는 러너에서 저장소 코드가 돌지 않게 앞 잡의 파일만 받는다
+  publish:
+    needs: macos
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+
+      # 드래프트로 전부 올리고, 올라간 목록을 확인한 뒤에만 공개한다. 앞선 실행이 남긴 드래프트에는 이어 올리고,
+      # 이미 공개된 릴리스에는 손대지 않는다(받은 사람과 바이트가 달라진다)
+      - name: 릴리스 공개
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.macos.outputs.version }}
+        run: |
+          (cd release && sha256sum --check --strict SHA256SUMS)
+          if draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null); then
+            if [ "$draft" != true ]; then
+              echo "::error::$GITHUB_REF_NAME 는 이미 공개됐다 — 버전을 올려 새로 낸다"
+              exit 1
+            fi
+            gh release upload "$GITHUB_REF_NAME" --clobber release/*
+          else
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Tote Notes $VERSION" --generate-notes release/*
+          fi
+          find release -maxdepth 1 -type f -exec basename {} \; | sort > "$RUNNER_TEMP/want.txt"
+          gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' | sort > "$RUNNER_TEMP/got.txt"
+          if ! diff -u "$RUNNER_TEMP/want.txt" "$RUNNER_TEMP/got.txt"; then
+            echo "::error::올라간 파일이 다르다 — 드래프트로 남긴다"
+            exit 1
+          fi
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest

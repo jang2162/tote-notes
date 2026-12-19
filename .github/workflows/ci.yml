@@ -27,12 +27,12 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # node·pnpm·rust 버전은 mise.toml 을 따른다(로컬과 같은 버전). rust 는 RUSTUP_TOOLCHAIN 으로 고정된다
-      - uses: jdx/mise-action@v5
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
-      # prepare 스크립트(ruler apply, lefthook install)도 여기서 돈다. 추적 파일은 바꾸지 않는다
+      # prepare 스크립트(guideline apply, lefthook install)도 여기서 돈다. 추적 파일은 바꾸지 않는다
       - id: install
         run: pnpm install --frozen-lockfile
 
@@ -63,7 +63,7 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: rustup toolchain install "$(mise current rust)" --profile minimal --no-self-update --component rustfmt,clippy
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         with:
           workspaces: src-tauri -> target
@@ -76,7 +76,7 @@ jobs:
       # 싣지 않는다 — 그래서 앞에 pnpm build 를 두지 않는다
       - name: 린트 (clippy)
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
-        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --all-features -- -D warnings
 
       # src-tauri/tests 의 셋(menu_key_equivalents, menu_keypad, traffic_lights_resize)은 시험 하네스 없이
       # 실제 AppKit 메뉴 막대·창을 만든다. macos-latest 러너의 세션은 그것을 허락한다 — 셋 다 끝까지 돌아
@@ -101,7 +101,7 @@ jobs:
       # 실패한 시험이 남긴 것(오류 문맥 등). 러너가 사라지면 로그 말고는 이것만 남는다
       - name: e2e 결과 올리기 (실패했을 때)
         if: ${{ !cancelled() && steps.e2e.outcome == 'failure' }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-test-results
           path: test-results/

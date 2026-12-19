@@ -44,9 +44,11 @@ describe("versionProblems", () => {
     expect(problems[0]).toContain("src-tauri/Cargo.lock");
   });
 
-  it("rejects a package.json version that is not SemVer", () => {
-    write({ pkg: "1.0", conf: "1.0", cargo: "1.0", lock: "1.0" });
-    expect(versionProblems(root).join("\n")).toContain("SemVer");
+  it("rejects a package.json version that is not X.Y.Z", () => {
+    for (const v of ["1.0", "0.2.0-beta.1", "0.2.0+7", "0.02.0"]) {
+      write({ pkg: v, conf: v, cargo: v, lock: v });
+      expect(versionProblems(root, `v${v}`).join("\n"), v).toContain("X.Y.Z");
+    }
   });
 
   it("takes the tag with or without refs/tags/ and refuses one for another version", () => {
@@ -68,9 +70,10 @@ describe("setVersion", () => {
     expect(versionProblems(root)).toEqual([]);
   });
 
-  it("refuses a leading v", () => {
+  it("refuses a leading v, a prerelease, build metadata and a leading zero", () => {
     write();
-    expect(() => setVersion(root, "v0.2.0")).toThrow();
+    for (const v of ["v0.2.0", "0.2.0-beta.1", "0.2.0+7", "0.02.0"])
+      expect(() => setVersion(root, v), v).toThrow();
     expect(versions(root).map((v) => v.version)).toEqual(["0.1.0", "0.1.0", "0.1.0", "0.1.0"]);
   });
 

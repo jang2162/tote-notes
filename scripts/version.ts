@@ -8,7 +8,9 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+/** `X.Y.Z` and nothing else. A prerelease would reach every installed app — the release workflow
+ * publishes each tag as the latest — and `+build` or a leading zero ends up in file names and URLs. */
+const VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 export interface Place {
   file: string;
@@ -54,8 +56,8 @@ export function versionProblems(root: string, tag?: string): string[] {
   const list = versions(root);
   const want = list[0].version;
   const problems: string[] = [];
-  if (!want || !SEMVER.test(want)) {
-    problems.push(`package.json 의 version 이 SemVer 가 아니다: ${want}`);
+  if (!want || !VERSION.test(want)) {
+    problems.push(`package.json 의 version 이 X.Y.Z 꼴이 아니다: ${want}`);
   }
   for (const { file, version } of list.slice(1)) {
     if (version !== want) {
@@ -69,10 +71,10 @@ export function versionProblems(root: string, tag?: string): string[] {
 }
 
 /** Writes `version` into every place. Throws before writing anything when the version is not
- * SemVer (a leading `v` included) or a file no longer has the shape its place expects. */
+ * `X.Y.Z` (a leading `v` included) or a file no longer has the shape its place expects. */
 export function setVersion(root: string, version: string): void {
-  if (!SEMVER.test(version)) {
-    throw new Error(`SemVer 버전을 준다(앞에 v 없이): ${version}`);
+  if (!VERSION.test(version)) {
+    throw new Error(`X.Y.Z 꼴의 버전을 준다(앞에 v 없이): ${version}`);
   }
   const writes: { file: string; text: string }[] = [];
   for (const p of PLACES) {
