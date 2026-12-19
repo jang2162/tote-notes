@@ -10,6 +10,11 @@
     <style>
       :root {
         color-scheme: light dark;
+        accent-color: var(--accent, #2f7d45);
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent, #2f7d45);
+        outline-offset: 1px;
       }
       body {
         margin: 0;
@@ -40,7 +45,7 @@
         max-width: 100%;
       }
       a {
-        color: var(--accent, #06c);
+        color: var(--accent, #2f7d45);
       }
       blockquote {
         margin: 0;

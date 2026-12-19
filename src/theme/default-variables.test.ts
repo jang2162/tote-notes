@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
+import { contrastRatio } from "./contrast";
 import { DEFAULT_VARIABLES, type Appearance } from "./vscode-theme";
 
 const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
@@ -33,6 +34,9 @@ function variables(text: string): Record<string, string> {
  * it there, is noticed too. */
 const SAME = (value: string) => ({ light: value, dark: value });
 const NOT_THEMED: Record<string, { light: string; dark: string }> = {
+  "--accent-hover": SAME("color-mix(in srgb, var(--accent) 90%, #000)"),
+  "--accent-pressed": SAME("color-mix(in srgb, var(--accent) 80%, #000)"),
+  "--control-border": SAME("color-mix(in srgb, var(--muted) 78%, var(--bg))"),
   "--large-text-font": SAME('ui-monospace, "SF Mono", Menlo, "Apple SD Gothic Neo", monospace'),
   "--large-text-size": SAME("14px"),
   "--editor-font": SAME("var(--large-text-font)"),
@@ -75,5 +79,42 @@ describe("styles.css and DEFAULT_VARIABLES", () => {
         );
       expect(differing).toEqual([]);
     });
+  }
+});
+
+/** `color-mix(in srgb, <a> N%, <b>)` of `NOT_THEMED` as a hex colour, its variables from `v`. */
+function mixed(name: string, v: Record<string, string>): string {
+  const parts = /^color-mix\(in srgb, (.+) (\d+)%, (.+)\)$/.exec(NOT_THEMED[name].light)!;
+  const channels = (colour: string) => {
+    const hex = colour.replace(/^var\((--[\w-]+)\)$/, (_, key: string) => v[key]).slice(1);
+    const full = hex.length === 3 ? hex.replace(/./g, "$&$&") : hex;
+    return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16));
+  };
+  const [a, b, share] = [channels(parts[1]), channels(parts[3]), Number(parts[2]) / 100];
+  const mix = a.map((value, i) => Math.round(value * share + b[i] * (1 - share)));
+  return `#${mix.map((value) => value.toString(16).padStart(2, "0")).join("")}`;
+}
+
+describe("the colours made from the theme's", () => {
+  // The pages the bundled Light+ and Dark+ draw (`editor.background`, `editor.foreground`).
+  const pages = {
+    light: { "--bg": "#ffffff", "--fg": "#000000" },
+    dark: { "--bg": "#1e1e1e", "--fg": "#d4d4d4" },
+  };
+  for (const appearance of ["light", "dark"] as Appearance[]) {
+    for (const [page, own] of [
+      ["without a theme", {}],
+      ["with the bundled theme", pages[appearance]],
+    ] as const) {
+      const v: Record<string, string> = { ...DEFAULT_VARIABLES[appearance], ...own };
+      it(`${appearance} ${page}: a filled button's label stays readable under the pointer and pressed`, () => {
+        for (const name of ["--accent-hover", "--accent-pressed"])
+          expect(contrastRatio(v["--accent-fg"], mixed(name, v)), name).toBeGreaterThanOrEqual(4.5);
+      });
+      it(`${appearance} ${page}: a control's edge is at least 3 on what it sits on`, () => {
+        for (const bg of ["--bg", "--sidebar-bg", "--panel-bg", "--input-bg"])
+          expect(contrastRatio(mixed("--control-border", v), v[bg]), bg).toBeGreaterThanOrEqual(3);
+      });
+    }
   }
 });

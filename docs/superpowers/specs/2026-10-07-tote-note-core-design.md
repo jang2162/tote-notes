@@ -317,6 +317,14 @@ macOS 는 제목 표시줄을 내용 위에 겹친다(Overlay). 그래서 사이
 
 고른 테마가 그 모양과 다른 종류여도 된다(다크 모양에 라이트 테마). 확장 테마를 고르면 생긴다. 테마가 주지 않은 CSS 변수는 **모양(OS 모양)이 아니라 테마 종류**의 기본값에서 채운다. 종류는 매니페스트의 `uiTheme`(`vs`·`hc-light` 는 라이트, `vs-dark`·`hc-black` 은 다크), 없거나 모르는 값이면 테마 파일의 `type`(`light`·`hcLight`·`dark`·`hc`), 그것도 없으면 모양이다(`themeKind`, `src/theme/vscode-theme.ts`). 페이지의 `color-scheme`(스크롤 막대·폼 컨트롤)도 테마 종류를 따른다. 모양에서 시작하던 때는 번들 Light+(`editor.background`·`editor.foreground` 만 tote 변수에 닿는다)를 다크 슬롯에 두면 `--fg` 만 검게 바뀌어 띠 입력칸·사이드바 글자가 어두운 바탕 위에서 1.2:1 로 읽히지 않았다(검색 띠 스모크 A-4). 번들 테마 전부를 두 모양에서 그려 글자 대비가 4.5:1 이상인지 단위 시험(`src/theme/manager.test.ts`)이 본다. 뷰어 프레임의 `color-scheme` 은 아직 `light dark`(앱의 모양)이다 — 뷰어는 변수만 받는다.
 
+**강조색은 로고에서 온다**(사용자 요청 2026-12-19 「지금 로고 색에 맞게 기존 색상 시스템도」). 라이트 `--accent` 는 로고의 기본색 `#2f7d45`, 다크는 어두운 배경의 마크 색 `#5bb86a` 다. 값은 `src/styles.css` 와 `DEFAULT_VARIABLES`(`src/theme/vscode-theme.ts`) 두 곳에 같게 있고 시험이 맞춘다. 번들 Light+·Dark+ 는 `button.background` 를 주지 않으므로 이 값이 그대로 그려지고, 그 키가 있는 확장 테마를 고르면 테마의 색이 이긴다.
+
+- 선택 배경(`--active-bg`·`--selection`)은 같은 색조의 옅은 색, 중립색(`--border`·`--muted`·`--sidebar-bg` 등)은 파란 기를 초록 쪽으로 조금 옮긴 것이다.
+- 테마가 정하지 않는 셋은 위 색에서 섞어 만든다: 채운 단추의 올림·누름(`--accent-hover`·`--accent-pressed`), 단추·입력칸·고르개의 테두리(`--control-border`). `--border` 는 영역을 가르는 선에만 쓴다.
+- 초점 테두리와 확인란은 시스템 강조색을 따르지 않고 `--accent` 로 그린다. WebKit 은 `outline-style: auto` 의 색을 `outline-color` 로 바꾸지 못하게 하므로 실선으로 직접 그린다.
+- 글자는 4.5:1 이상, 단추 테두리·초점 테두리는 3:1 이상이다(`src/theme/contrast.test.ts`·`default-variables.test.ts`·`manager.test.ts`). 예외는 선택한 글 위의 신택스 색이다 — 테마의 색이라 바꾸지 않았고, `--selection` 은 전보다 낮아지지 않게 골랐다.
+- 성공을 뜻하는 색은 없다. 초록은 강조색일 뿐이니, 성공 표시가 생기면 색만으로 알리지 않고 아이콘이나 글자를 함께 둔다. 오류(`--danger`)와 검색 결과(노랑·주황)는 그대로다.
+
 모드는 셋이다(사용자 요청 2026-11-02 「테마는 다른 앱 처럼 자동, 다크, 라이트 옵션으로」). 기본은 자동이다.
 
 - **자동**(`auto`): OS 모양을 따른다. 라이트면 기본 라이트 테마, 다크면 기본 다크 테마.

@@ -207,7 +207,7 @@ describe("ThemeManager", () => {
     delete backend.data.extensionFiles["tote.themes/themes/dark.json"];
     await manager.start();
     expect(manager.active.theme).toBeNull();
-    expect(manager.active.variables["--bg"]).toBe("#1e1f22");
+    expect(manager.active.variables["--bg"]).toBe(DEFAULT_VARIABLES.dark["--bg"]);
   });
 });
 
@@ -220,7 +220,7 @@ describe("ThemeManager failures and races", () => {
     error.mockRestore();
     expect(applied).toHaveLength(1);
     expect(manager.active.theme).toBeNull();
-    expect(manager.active.variables["--bg"]).toBe("#1e1f22");
+    expect(manager.active.variables["--bg"]).toBe(DEFAULT_VARIABLES.dark["--bg"]);
   });
 
   it("lets the newer refresh win when an older one finishes later", async () => {
@@ -276,6 +276,12 @@ describe("ThemeManager with the bundled themes", () => {
     ["--muted", "--sidebar-bg", "secondary text in the sidebar"],
     ["--fg", "--bg", "the editor's text"],
     ["--muted", "--bg", "secondary text on the page"],
+    ["--fg", "--active-bg", "the active row's name"],
+    ["--muted", "--active-bg", "secondary text in the active row"],
+    ["--fg", "--selection", "selected text, a picked row's name"],
+    ["--accent", "--bg", "a link, the keys being recorded"],
+    ["--accent-fg", "--accent", "a filled button's label"],
+    ["--danger", "--bg", "an error"],
   ];
 
   const unreadable = (v: Record<string, string>) =>

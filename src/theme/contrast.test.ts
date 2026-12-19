@@ -84,6 +84,11 @@ describe("search bar colours", () => {
     it(`${appearance}: --accent on --input-bg (focus, pressed toggle) is at least 3`, () => {
       expect(contrastRatio(v["--accent"], v["--input-bg"])).toBeGreaterThanOrEqual(3);
     });
+    for (const bg of ["--sidebar-bg", "--active-bg", "--selection"]) {
+      it(`${appearance}: --accent on ${bg} (a row's ring, a tab's line, a check) is at least 3`, () => {
+        expect(contrastRatio(v["--accent"], v[bg])).toBeGreaterThanOrEqual(3);
+      });
+    }
     it(`${appearance}: --search-match-border on --bg is at least 3`, () => {
       expect(contrastRatio(v["--search-match-border"], v["--bg"])).toBeGreaterThanOrEqual(3);
     });

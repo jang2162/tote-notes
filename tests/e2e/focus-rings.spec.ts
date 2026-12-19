@@ -144,3 +144,36 @@ for (const [layout, seed] of [
     expect(await clippedRings(page.locator(".tab-lead"))).toEqual([]);
   });
 }
+
+// Left to the system, the ring and the checkboxes take its accent colour, blue by default. The ring
+// has to be solid: WebKit reports the colour given to an `auto` one, and draws it blue all the same.
+for (const scheme of ["light", "dark"] as const) {
+  test(`the focus ring and the checkboxes are in the accent colour (${scheme})`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await start(page);
+    const panel = await eachSection(page);
+    const drawn = await panel
+      .locator("input[type=checkbox]")
+      .first()
+      .evaluate((box) => {
+        const probe = document.body.appendChild(document.createElement("i"));
+        probe.style.color = "var(--accent)";
+        const accent = getComputedStyle(probe).color;
+        probe.remove();
+        (box as HTMLElement).focus({ focusVisible: true } as FocusOptions);
+        const style = getComputedStyle(box);
+        return {
+          accent,
+          ring: `${style.outlineStyle} ${style.outlineColor}`,
+          box: style.accentColor,
+        };
+      });
+    expect(drawn).toEqual({
+      accent: drawn.accent,
+      ring: `solid ${drawn.accent}`,
+      box: drawn.accent,
+    });
+  });
+}
