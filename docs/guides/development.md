@@ -134,9 +134,7 @@ pre-push 는 rustfmt, `cargo clippy --all-targets`, `tsc`, vitest 전체를 돈�
   - `src-tauri/tests` 의 시험 셋(`menu_key_equivalents`·`menu_keypad`·`traffic_lights_resize`)은 실제 AppKit 메뉴 막대와 창을 만든다. `macos-latest` 러너의 세션은 그것을 허락한다. 시험 하네스가 없어 `test result` 줄을 내지 않으므로, 통과는 로그의 `Running tests/<이름>.rs` 다음 줄 `<이름>: ok`(모든 단언 뒤에 찍는다)로 본다. 러너 이미지가 바뀐 뒤 이 셋만 떨어지면 코드보다 러너의 세션(창을 만들 수 있는가)을 먼저 본다.
   - CI 는 비밀을 쓰지 않고 저장소를 읽기만 한다. 서명·공증·릴리스는 `release-macos.yml` 이 한다(`docs/guides/release-macos.md`).
 
-## 파일을 되돌리면 post-checkout 훅이 돈다
-
-되돌리기 실증으로 `git restore`·`git checkout -- <파일>` 을 하면 post-checkout 훅(`pnpm install`·`ruler apply`)이 매번 돈다. 생성물만 다시 만들고 추적 파일은 바꾸지 않으므로 그대로 둔다.
+## 되돌리기 실증은 커밋한 뒤에 한다
 
 되돌리기 실증은 고친 것을 **커밋한 뒤에** 한다. `git checkout -- <파일>` 은 되돌린 줄과 함께 아직 커밋하지 않은 수정도 지운다.
 

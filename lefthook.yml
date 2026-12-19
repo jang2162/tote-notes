@@ -26,27 +26,35 @@ pre-push:
     - name: rustfmt-check
       run: "cargo fmt --manifest-path src-tauri/Cargo.toml --check"
     - name: clippy
-      run: "cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings"
+      run: "cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --all-features -- -D warnings"
     - name: typecheck
       run: "pnpm exec tsc --noEmit"
     # 여러 시험이 함께 읽는 파일(styles.css, tauri.conf.json 등)을 고친 커밋이 다른 영역의 시험을 깨뜨려도 여기서 잡는다.
     - name: vitest
       run: "pnpm exec vitest run"
 
-# 순차 실행이다 — 런타임이 맞은 뒤에 설치가 돌아야 한다.
+# 순차 실행이다 — 런타임이 맞은 뒤에 설치가 돌아야 한다. 런타임 설치가 떨어지면 의존성 설치는 건너뛴다(piped).
+# git 은 파일을 되돌릴 때(`git checkout -- <파일>`, 셋째 인자 0)도 부른다: 브랜치 체크아웃(1)에만 돈다.
 post-checkout:
-  # post-merge·post-rewrite 와 공유한다.
-  jobs: &install
+  piped: true
+  jobs:
     - name: runtime
       # 새 워크트리는 새 경로라 mise.toml 신뢰가 이어지지 않는다. trust 없이 install 이 실패하면
       # git worktree add 와 그것을 감싼 도구(Orca 등)가 워크트리를 만들고도 실패로 끝난다.
+      run: "[ '{3}' = 1 ] || exit 0; if command -v mise >/dev/null; then mise trust --quiet && mise install; else echo 'mise 가 없어 런타임 버전을 맞추지 못했다'; fi"
+    - name: deps
+      run: "[ '{3}' = 1 ] || exit 0; pnpm install"
+
+# merge·pull 과 rebase 는 post-checkout 이 돌지 않는다. 받은 커밋이 의존성이나 패치를 바꿨을 수 있다.
+# post-checkout 의 잡을 함께 쓰지 않는다: 이 두 훅에는 셋째 인자가 없어 그 가드가 설치를 늘 건너뛴다.
+post-merge:
+  piped: true
+  jobs: &after-update
+    - name: runtime
       run: "if command -v mise >/dev/null; then mise trust --quiet && mise install; else echo 'mise 가 없어 런타임 버전을 맞추지 못했다'; fi"
     - name: deps
       run: "pnpm install"
 
-# merge·pull 과 rebase 는 post-checkout 이 돌지 않는다. 받은 커밋이 의존성이나 패치를 바꿨을 수 있다.
-post-merge:
-  jobs: *install
-
 post-rewrite:
-  jobs: *install
+  piped: true
+  jobs: *after-update
