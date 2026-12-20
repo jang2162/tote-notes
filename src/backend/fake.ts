@@ -133,6 +133,9 @@ export interface FakeData {
   /** Where each folder dialog was asked to open (`pickFolder`), `null` for nowhere. */
   folderStarts: (string | null)[];
   clock: number;
+  /** How many times each window has saved this data, with a hub: what a window told of a change
+   * waits for (`FakeHub.listen`). */
+  saves?: Record<string, number>;
   /** `readMemo` calls per memo ID — lets tests check that a restore loads lazily. */
   reads: Record<string, number>;
   /** `writeMemo` calls that wrote, per memo ID — lets tests check that no save went out. */
@@ -602,7 +605,10 @@ export class FakeBackend implements Backend {
     if (!hub) return;
     hub.register(this.data);
     this.commit();
-    hub.listen((event) => this.heard(event));
+    hub.listen(
+      () => this.data,
+      (event) => this.heard(event),
+    );
   }
 
   static fromSessionStorage(): FakeBackend {
@@ -1230,6 +1236,7 @@ export class FakeBackend implements Backend {
   async claimTabs(tabs: TabRef[], reveal: boolean) {
     this.refuseWhileSwitching();
     const places = (this.data.places ??= {});
+    const reveals: (() => void)[] = [];
     const claims = tabs.map((tab) => {
       const owner = places[placeKey(tab)];
       if (owner === undefined || owner === this.label) {
@@ -1238,11 +1245,12 @@ export class FakeBackend implements Backend {
       }
       if (reveal) {
         (this.data.reveals ??= []).push({ label: owner, tab });
-        this.hub?.reveal(this.data, owner, tab);
+        if (this.hub) reveals.push(this.hub.reveal(this.data, owner, tab));
       }
       return false;
     });
     this.commit();
+    for (const tell of reveals) tell();
     return claims;
   }
 
@@ -1283,8 +1291,10 @@ export class FakeBackend implements Backend {
       throw new BackendError("io", `${this.label} does not hold the tab`);
     const target = at && this.dropTarget(at);
     if (at && target && this.hub) {
-      this.hub.moveTo(this.data, target.label, tab, ref, at.x - target.x, at.y - target.y);
+      const [x, y] = [at.x - target.x, at.y - target.y];
+      const handOver = this.hub.moveTo(this.data, target.label, tab, ref, x, y);
       this.commit();
+      handOver();
       return "moved";
     }
     (this.data.tornOff ??= []).push(
@@ -2333,6 +2343,7 @@ export class FakeBackend implements Backend {
   }
 
   private commit(): void {
+    this.hub?.saving(this.current);
     this.stored = JSON.stringify(this.current);
     this.storage.save(this.stored);
   }

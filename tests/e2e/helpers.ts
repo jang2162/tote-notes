@@ -7,6 +7,7 @@ import {
   fakeMemo,
   type FakeData,
 } from "../../src/backend/fake";
+import { LOST_SAVE } from "../../src/backend/fake-hub";
 import type { OutsideChange } from "../../src/backend/types";
 import {
   isSessionPane,
@@ -44,6 +45,12 @@ export async function startWindows(
     },
     [FAKE_STORAGE_KEY, seed] as const,
   );
+  // A window told of a change it never saw has missed it: the test fails over that by name, not
+  // over whatever the window did not show.
+  context.on("weberror", (error) => {
+    const { message } = error.error();
+    if (message.includes(LOST_SAVE)) expect.soft(message).toBe("");
+  });
   return openWindow(context, "ws-1");
 }
 

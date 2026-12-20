@@ -26,6 +26,42 @@ export type HubEvent =
 interface HubMessage {
   to: string[];
   event: HubEvent;
+  /** The window that sent it, and how many times that window had saved by then. */
+  from: string;
+  saves: number;
+}
+
+/** How long a notice waits for its sender's save, in ms. Below the 5 s an assertion waits, so the
+ * error is out before the test gives up. */
+const ARRIVAL_LIMIT_MS = 3000;
+
+/** What the error of a save that never came starts with: `startWindows` (tests/e2e/helpers.ts)
+ * fails the test over it. */
+export const LOST_SAVE = "fake hub: a save never came:";
+
+/** Asks `done` until it says yes; false once `limitMs` have passed. A test may hold the page's clock
+ * (`page.clock`), which holds timers, `performance` and event times with it: the turns are a
+ * `MessageChannel`'s, and the time is the one the engine stamps on a new `File`. */
+export function until(done: () => boolean, limitMs: number): Promise<boolean> {
+  const now = () => new File([], "").lastModified;
+  const end = now() + limitMs;
+  const { port1, port2 } = new MessageChannel();
+  return new Promise((resolve) => {
+    port1.onmessage = () => {
+      const yes = done();
+      if (!yes && now() < end) return port2.postMessage(null);
+      port1.close();
+      resolve(yes);
+    };
+    port2.postMessage(null);
+  });
+}
+
+/** Throws `error` outside the caller, as an error of the page. */
+function throwInPage(error: unknown): void {
+  queueMicrotask(() => {
+    throw error;
+  });
 }
 
 /** The windows part of `FakeData`. */
@@ -47,18 +83,53 @@ const placeKey = (tab: TabRef) => (tab.kind === "memo" ? `memo:${tab.id}` : `ext
 
 export class FakeHub {
   private readonly channel = new BroadcastChannel(HUB_CHANNEL);
+  /** How many times this window has saved the data. */
+  private saves = 0;
 
   constructor(readonly label: string) {}
 
-  /** Hands the events sent to this window to `handler`. */
-  listen(handler: (event: HubEvent) => void): void {
-    this.channel.onmessage = (message: MessageEvent<HubMessage>) => {
-      if (message.data.to.includes(this.label)) handler(message.data.event);
+  /** Hands the events sent to this window to `handler`, in the order they came, each once `data`
+   * shows what its sender had saved. The native side tells a window only after the change is in
+   * the one place every window reads; here the notice and the data travel apart, and the notice can
+   * be first by a few ms — a window reading then would keep the old data, told nothing more. A save
+   * that never comes (another page saved an older copy over it) drops the event and throws. */
+  listen(data: () => FakeData, handler: (event: HubEvent) => void): void {
+    const waiting: HubMessage[] = [];
+    const handOut = async () => {
+      for (; waiting.length; waiting.shift()) {
+        const { event, from, saves } = waiting[0];
+        const saved = () => (data().saves?.[from] ?? 0) >= saves;
+        try {
+          if (saved() || (await until(saved, ARRIVAL_LIMIT_MS))) handler(event);
+          else
+            throw new Error(`${LOST_SAVE} ${from}'s ${saves}, told ${this.label} "${event.type}"`);
+        } catch (error) {
+          throwInPage(error);
+        }
+      }
+    };
+    this.channel.onmessage = ({ data: message }: MessageEvent<HubMessage>) => {
+      if (!message.to.includes(this.label)) return;
+      waiting.push(message);
+      if (waiting.length === 1) void handOut();
     };
   }
 
+  /** Tells the windows `to`. What it tells of is saved first: they wait for this window's saves so
+   * far. */
   send(to: string[], event: HubEvent): void {
-    if (to.length) this.channel.postMessage({ to, event } satisfies HubMessage);
+    if (to.length)
+      this.channel.postMessage({
+        to,
+        event,
+        from: this.label,
+        saves: this.saves,
+      } satisfies HubMessage);
+  }
+
+  /** `data` is about to be saved by this window. */
+  saving(data: FakeData): void {
+    (data.saves ??= {})[this.label] = ++this.saves;
   }
 
   /** The page has started. A window the hub knows — made by `adopt` or `openFresh`, or a page
@@ -67,6 +138,7 @@ export class FakeHub {
    * saved window, each under its own label: the ones whose pages have not started yet wait in
    * `reopening`. */
   register(data: FakeData): void {
+    this.saves = data.saves?.[this.label] ?? 0;
     const hub = state(data);
     hub.labels = Math.max(hub.labels, labelNumber(this.label));
     if (hub.windows.some((window) => window.label === this.label)) return;
@@ -100,19 +172,20 @@ export class FakeHub {
     writeSession(data);
   }
 
-  /** Another window holds `tab`: the native side brings it forward and has it show the tab. */
-  reveal(data: FakeData, owner: string, tab: TabRef): void {
+  /** Another window holds `tab`: the native side brings it forward and has it show the tab.
+   * Returns what tells that window, to call once `data` is saved. */
+  reveal(data: FakeData, owner: string, tab: TabRef): () => void {
     state(data).focused = owner;
-    this.send([owner], { type: "reveal", tab });
+    return () => this.send([owner], { type: "reveal", tab });
   }
 
   /** This window's tab `ref` (`tab`, its session entry as JSON) was let go over window `to` of
    * this workspace at (`x`, `y`) in it: the place is that window's, and the native side brings it
-   * forward and hands it the tab. */
-  moveTo(data: FakeData, to: string, tab: string, ref: TabRef, x: number, y: number): void {
+   * forward and hands it the tab. Returns what hands it over, to call once `data` is saved. */
+  moveTo(data: FakeData, to: string, tab: string, ref: TabRef, x: number, y: number): () => void {
     (data.places ??= {})[placeKey(ref)] = to;
     state(data).focused = to;
-    this.send([to], { type: "adopt", tab, x, y });
+    return () => this.send([to], { type: "adopt", tab, x, y });
   }
 
   /** ⌥⌘N: a new, empty window. Returns its label. */
