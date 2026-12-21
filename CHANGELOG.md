@@ -4,6 +4,8 @@ What changed for people who use Tote Notes. Dates are those of the GitHub releas
 
 ## Unreleased
 
+## 0.10.0 - 2026-12-21
+
 ### Added
 
 - A failed update says why it failed and what to do, in Korean, instead of showing the system's message.
