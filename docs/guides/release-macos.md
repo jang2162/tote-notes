@@ -2,11 +2,11 @@
 
 Tote Notes(저장소·셸 명령 이름은 `tote`)를 Developer ID 로 서명하고 Apple 공증을 받아 GitHub 릴리스(`jang2162/tote-notes`)로 내보내는 방법이다. **태그 하나를 올리면 나머지는 GitHub Actions(`.github/workflows/release-macos.yml`)가 한다.** 사람이 할 일은 처음 한 번의 준비와 릴리스마다의 버전·태그다.
 
-| 한 번만                                                                 | 릴리스마다                     |
-| ----------------------------------------------------------------------- | ------------------------------ |
-| Apple 자격(Developer ID 인증서 `.p12`, 공증용 App Store Connect API 키) | 버전 올리기 → 커밋 → 태그 푸시 |
-| tote 전용 업데이트 서명 키 → 공개 키를 커밋                             | 결과 확인                      |
-| GitHub 비밀 7개 등록                                                    |                                |
+| 한 번만                                                                 | 릴리스마다                                 |
+| ----------------------------------------------------------------------- | ------------------------------------------ |
+| Apple 자격(Developer ID 인증서 `.p12`, 공증용 App Store Connect API 키) | 버전 올리기 → 커밋 → 시험 실행 → 태그 푸시 |
+| tote 전용 업데이트 서명 키 → 공개 키를 커밋                             | 결과 확인                                  |
+| GitHub 비밀 7개 등록                                                    |                                            |
 
 > ⚠ 비밀 파일(`.p12`, `.p8`, 업데이트 키)과 비밀번호를 저장소 폴더 안에 두지 않는다. 아래 명령은 모두 저장소 밖 `~/macos-app-release/` 에서 한다. keyring-notes 와 함께 쓰는 보관 폴더라 Apple 자격(`DeveloperID.p12`, `AuthKey_<키ID>.p8` 와 그 base64 파일)이 이미 들어 있다.
 >
@@ -130,11 +130,16 @@ git commit -m "build: release <버전>"
 pnpm install --frozen-lockfile && pnpm test && pnpm test:e2e && cargo test --manifest-path src-tauri/Cargo.toml
 git push                      # 이 커밋의 ci 실행이 초록이 될 때까지 기다린다
 gh run list --workflow ci.yml --commit "$(git rev-parse HEAD)"   # completed success 여야 한다
+gh workflow run release-macos.yml --ref main   # 시험 실행(dry-run): 서명·공증·공개 없이 빌드와 산출물 검사만 한다
+gh run list --workflow release-macos.yml --event workflow_dispatch --commit "$(git rev-parse HEAD)"   # 실행 ID. 잠시 뒤에 나온다
+gh run watch <실행 ID> --exit-status         # 통과해야 태그를 만든다
 git tag v<버전>               # 태그는 v + 버전과 정확히 같아야 한다
 git push origin v<버전>       # 태그 하나만 민다(git push --tags 를 쓰지 않는다)
 ```
 
 **ci 가 초록인 `main` 의 커밋에만 태그를 단다.** 릴리스 워크플로의 첫 잡 `gate` 가 태그 커밋의 ci 결론을 GitHub 에 묻고, 성공이 아니면 빌드하지 않는다. ci 가 아직 도는 중이면 끝날 때까지 기다린다. ci 의 시험은 릴리스 워크플로에서 다시 돌지 않으므로, 이 검사가 없으면 시험이 떨어진 커밋이 그대로 서명돼 나간다. 버전은 `X.Y.Z` 꼴만 받는다 — 워크플로가 모든 태그를 최신으로 공개하므로 시험판(`-beta.1`)도 설치된 앱 전부에 간다.
+
+**태그를 만들기 전에 같은 커밋에서 시험 실행을 한 번 통과시킨다.** 릴리스 커밋은 PR 없이 `main` 에 직접 push 하므로 PR 에서 저절로 도는 시험 실행을 타지 않는다. 시험 실행은 `main` 의 맨 끝 커밋을 빌드한다. `--commit` 으로 찾은 실행이 없으면 다른 커밋이 돈 것이다. 떨어지면 태그를 만들지 않고, 고친 커밋을 `main` 에 올려 ci 부터 다시 본다. 무엇을 보고 무엇을 보지 않는지는 「비밀 없이 흐름만 시험하기」 절.
 
 태그가 올라가면 Actions 의 **release-macos** 가 돈다(20~40분, 공증 대기 포함). 순서와 각 단계에서 멈추는 조건은 워크플로 파일 맨 위 주석에 있다. 성공하면 릴리스가 **바로 공개**되고 파일 다섯이 붙는다: `Tote-Notes_<버전>_universal.dmg`, `Tote-Notes_<버전>_universal.app.tar.gz`, `Tote-Notes_<버전>_universal.app.tar.gz.sig`, `latest.json`, 앞 넷의 체크섬 `SHA256SUMS`. 빌드가 만드는 이름은 `Tote Notes_<버전>_universal.dmg` 처럼 공백이 있지만, GitHub 가 올릴 때 공백을 점으로 바꿔(`Tote.Notes_…`) `latest.json` 의 주소와 어긋나므로 워크플로가 하이픈 이름으로 옮겨 올린다(「릴리스 파일 준비」 단계).
 
