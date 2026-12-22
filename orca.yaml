@@ -8,5 +8,5 @@ scripts:
     mise trust --quiet
     mise install
     mise exec -- pnpm install
-    mise exec -- npx -y @colbymchenry/codegraph init || echo "codegraph init 실패: 인덱스 없이 진행"
+    mise exec -- pnpm dlx @colbymchenry/codegraph init || echo "codegraph init 실패: 인덱스 없이 진행"
 setupAgentStartupPolicy: wait-for-setup
