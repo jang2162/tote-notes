@@ -13,6 +13,7 @@
         "rules/base",
         "rules/base/orca",
         "rules/browser",
+        "rules/develma-ui",
         "rules/github-release",
         "rules/github-release/macos",
         "rules/github-release/macos/tauri",
