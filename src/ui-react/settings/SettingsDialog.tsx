@@ -75,6 +75,10 @@ function Sections({
   const [section, setSection] = useState<SettingsSection>(options.section ?? "general");
   const root = useTyped(loaded?.settings.workspaceRoot ?? "");
 
+  // Opened at a section (「워크스페이스 관리…」): that one is the last seen, as if picked.
+  const [opened] = useState(section);
+  useEffect(() => onSection?.(opened), [onSection, opened]);
+
   // The keys start on the section's tab, as they always have: the arrows are then the sections'.
   const box = useRef<HTMLDivElement>(null);
   // A frame later: the part draws its tabs in a second pass, and the dialog takes the keys first.
