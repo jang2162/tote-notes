@@ -1225,3 +1225,37 @@ test("a font size under the smallest is brought up to it, 0 included", async ({ 
       .toBe(11);
   }
 });
+
+// The dialogs' text fields fill the row (`.modal input`); a box or a radio stretched with them
+// squeezes the words beside it.
+for (const width of [1440, 760]) {
+  test(`an extension's row and the precedence keep their words on one line (${width}px)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await start(page, {
+      userExtensions: [
+        {
+          id: "someone.night",
+          version: "1.0.0",
+          displayName: "Night Theme",
+          source: "user",
+          enabled: true,
+          path: "/x",
+        },
+      ],
+    });
+    const panel = await openSection(page, "확장");
+    const row = panel.locator(".extension-row.user");
+    const lines = (el: HTMLElement | SVGElement) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+    };
+    expect(await row.getByRole("button", { name: "제거" }).evaluate(lines)).toBe(1);
+    expect(await row.locator(".extension-name").evaluate(lines)).toBe(1);
+    for (const box of [row.getByRole("checkbox"), ...(await panel.getByRole("radio").all())]) {
+      expect((await box.boundingBox())!.width).toBeLessThan(24);
+    }
+  });
+}

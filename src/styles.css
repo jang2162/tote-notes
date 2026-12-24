@@ -1400,6 +1400,11 @@ button.danger {
   font: inherit;
 }
 
+/* The width above is for fields to type in: a box stretched with them squeezes the words beside it. */
+.modal input:is([type="checkbox"], [type="radio"]) {
+  width: auto;
+}
+
 .modal-buttons {
   display: flex;
   justify-content: flex-end;

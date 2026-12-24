@@ -4,6 +4,10 @@ What changed for people who use Tote Notes. Dates are those of the GitHub releas
 
 ## Unreleased
 
+### Fixed
+
+- An installed extension's name and its remove button in the settings stay on one line, and the choice of which extension wins sits beside its button.
+
 ## 0.10.0 - 2026-12-21
 
 ### Added
