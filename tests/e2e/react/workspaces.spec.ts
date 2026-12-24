@@ -48,17 +48,21 @@ test("a row is moved with the keys, and the order is saved", async ({ page }) =>
     .getByRole("button", { name: /가계부/ })
     .first()
     .focus();
+  // Each place it can land is named; the first offered is the one above its own.
+  const place = (name: string) => dialog.getByRole("button", { name, exact: true });
   await page.keyboard.press("Enter");
+  await expect(place("업무 및 개인 사이에 삽입")).toBeFocused();
   await page.keyboard.press("ArrowUp");
-  await page.keyboard.press("ArrowUp");
+  await expect(place("업무 이전에 삽입")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect.poll(() => names(dialog)).toEqual(["가계부", "업무", "개인"]);
   await expect
-    .poll(async () => (await saved(page)).every((each) => each.order !== undefined))
-    .toBe(true);
-  const order = (await saved(page)).sort((a, b) => a.order! - b.order!).map((each) => each.name);
-  expect(order).not.toEqual(["업무", "개인", "가계부"]);
-  await expect.poll(() => names(dialog)).toEqual(order);
+    .poll(async () => (await saved(page)).map((each) => [each.name, each.order]).sort())
+    .toEqual([
+      ["가계부", 0],
+      ["개인", 2],
+      ["업무", 1],
+    ]);
 });
 
 test("a row is dragged by its grip", async ({ page }) => {

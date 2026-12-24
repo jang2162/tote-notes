@@ -14,22 +14,25 @@ export function useSettings(): { store: SettingsStore; state: SettingsState } {
   return { store, state: useStore(store) };
 }
 
-/** `saved`, or the value picked since until the settings are read again or its save fails: a switch
- * turns as it is pressed, not once the backend has answered. */
+/** `saved`, or the value picked since: a switch turns as it is pressed, not once the backend has
+ * answered, and a read of the settings from before its save does not turn it back. Held until the
+ * settings are read again after the save, or the save fails. */
 export function usePicked<T>(
   saved: T,
   save: (value: T) => Promise<boolean>,
 ): [T, (value: T) => void] {
-  const { loaded } = useSettings().state;
-  const [picked, setPicked] = useState<{ value: T; from: unknown } | null>(null);
+  const { store, state } = useSettings();
+  /** `at`: the settings on show as the save went through; undefined until it has. */
+  const [picked, setPicked] = useState<{ value: T; at?: SettingsState["loaded"] } | null>(null);
   const pick = (value: T) => {
-    const mine = { value, from: loaded };
+    const mine = { value };
     setPicked(mine);
-    void save(value).then((ok) => {
-      if (!ok) setPicked((now) => (now === mine ? null : now));
-    });
+    void save(value).then((ok) =>
+      setPicked((now) => (now !== mine ? now : ok ? { value, at: store.get().loaded } : null)),
+    );
   };
-  return [picked && picked.from === loaded ? picked.value : saved, pick];
+  const held = picked && (picked.at === undefined || picked.at === state.loaded);
+  return [held ? picked.value : saved, pick];
 }
 
 export function SwitchRow({
