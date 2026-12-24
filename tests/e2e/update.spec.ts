@@ -262,3 +262,37 @@ test("accepting after another window began downloading says it is downloading th
   await expect(page.getByRole("button", { name: "다시 시도" })).toHaveCount(0);
   expect((await updateLog(page))?.installCalls ?? 0).toBe(0);
 });
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`the buttons look off while it downloads (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await start(page);
+    await page.evaluate(() => window.__tote.backend.holdInstall());
+    await offer(page);
+    const accept = dialog(page).getByRole("button", { name: "업데이트하고 다시 시작" });
+    const look = () =>
+      accept.evaluate((el) => {
+        const probe = document.body.appendChild(document.createElement("i"));
+        const colour = (name: string) => {
+          probe.style.color = `var(${name})`;
+          return getComputedStyle(probe).color;
+        };
+        const { color, backgroundColor } = getComputedStyle(el);
+        const names = { accent: colour("--accent"), bg: colour("--bg"), muted: colour("--muted") };
+        probe.remove();
+        return {
+          filled: backgroundColor === names.accent,
+          plain: backgroundColor === names.bg,
+          muted: color === names.muted,
+        };
+      });
+    expect(await look()).toEqual({ filled: true, plain: false, muted: false });
+    await accept.click();
+    await expect(accept).toBeDisabled();
+    const off = { filled: false, plain: true, muted: true };
+    await expect.poll(look).toEqual(off);
+    // The pointer is still over it: no hover colour comes back.
+    await accept.hover({ force: true });
+    await expect.poll(look).toEqual(off);
+  });
+}
