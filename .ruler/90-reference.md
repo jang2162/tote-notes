@@ -33,6 +33,7 @@
 | tote-notes 전역 단축키 빠른 메모·메뉴 막대 아이콘을 고치거나 그 설계를 바꿀 때                                                                             | `docs/superpowers/specs/2026-11-14-tote-notes-global-quick-note-design.md`                |
 | tote-notes 2026-11-13 점검 수정의 이월 항목·사람 확인·알려진 불안정 시험을 보거나, 그 다음 계획을 쓸 때                                                    | `docs/superpowers/reports/2026-11-13-tote-notes-audit-fixes-report.md`                    |
 | tote-notes 2026-11-14 기능 묶음의 이월 항목·사람 확인·알려진 불안정 시험을 보거나, 그 다음 계획을 쓸 때                                                    | `docs/superpowers/reports/2026-11-14-tote-notes-features-report.md`                       |
+| tote-notes 화면을 React 와 `@develma/ui` 로 옮기거나, 시험판(`src/ui-react`, `tote.react-parts`)과 테마를 `--ui-*` 에 잇는 것을 고치거나 그 설계를 바꿀 때 | `docs/superpowers/specs/2026-12-24-tote-notes-react-ui-design.md`                         |
 | macOS 앱을 릴리스하거나 릴리스 워크플로·업데이트 키·서명 비밀을 다룰 때                                                                                    | `docs/guides/release-macos.md`                                                            |
 | 테스트를 쓰거나 돌릴 때, 디버그 앱을 띄울 때, 새 워크트리에서 훅·툴체인이 실패할 때, CI 워크플로(`.github/workflows/ci.yml`)를 고치거나 CI 가 떨어졌을 때  | `docs/guides/development.md`                                                              |
 | README·사용자 문서(`docs/manual/`)·CHANGELOG 를 고치거나, 사용자에게 보이는 기능·설정·단축키·`tote` 명령·오류 문구를 바꿀 때                               | `docs/guides/development.md` 「사용자에게 보이는 것을 바꾸면 …」 절                       |
