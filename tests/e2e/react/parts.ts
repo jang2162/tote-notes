@@ -10,6 +10,16 @@ export const test = base.extend<{ parts: ReactPart[] }>({
     const localStorage = [{ name: "tote.react-parts", value: parts.join(",") }];
     await use({ cookies: [], origins: [{ origin: baseURL!, localStorage }] });
   },
+  // What React says of a mistake in these parts, it says on the console alone.
+  page: async ({ page }, use) => {
+    const said: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error" && /useEffect|React|component|hook/i.test(message.text()))
+        said.push(message.text());
+    });
+    await use(page);
+    expect(said).toEqual([]);
+  },
 });
 
 export { expect };

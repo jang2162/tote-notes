@@ -77,7 +77,9 @@ function Sections({
 
   // Opened at a section (「워크스페이스 관리…」): that one is the last seen, as if picked.
   const [opened] = useState(section);
-  useEffect(() => onSection?.(opened), [onSection, opened]);
+  useEffect(() => {
+    onSection?.(opened);
+  }, [onSection, opened]);
 
   // The keys start on the section's tab, as they always have: the arrows are then the sections'.
   const box = useRef<HTMLDivElement>(null);
