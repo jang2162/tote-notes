@@ -1,4 +1,4 @@
-import { DocTabList, SystemIcon, Tabs } from "@develma/ui";
+import { Badge, DocTabList, SystemIcon, Tabs } from "@develma/ui";
 import { flushSync } from "react-dom";
 import { createRoot, type Root as ReactRoot } from "react-dom/client";
 
@@ -46,7 +46,13 @@ function Strip({
             <SystemIcon name="externalLink" />
           ) : null
         }
-        getBadge={(tab) => (tab.failed ? "저장 실패" : tab.trashed ? "휴지통" : null)}
+        getBadge={(tab) =>
+          tab.failed ? (
+            <Badge color="danger">저장 실패</Badge>
+          ) : tab.trashed ? (
+            <Badge>휴지통</Badge>
+          ) : null
+        }
         onClose={(tab) => actions.close(tab.id)}
         onContextMenu={(tab, event) => {
           // The webview's own menu (Reload, Inspect Element) is no use on a tab.

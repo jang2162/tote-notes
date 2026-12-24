@@ -110,7 +110,7 @@ test("fixed keys and global ones are refused, an editor key is saved with a warn
   expect(await savedMap(page)).toEqual({});
   await record(dialog, "새 메모", "Meta+/");
   await expect.poll(() => savedMap(page)).toEqual({ "new-memo": "CmdOrCtrl+/" });
-  await expect(dialog.getByText("파일 · 편집기의 toggleComment 을 가립니다")).toBeVisible();
+  await expect(dialog.getByText("편집기의 toggleComment 을 가립니다")).toBeVisible();
 });
 
 test("the keys come back however a recording ends", async ({ page }) => {

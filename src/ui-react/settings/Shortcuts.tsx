@@ -50,11 +50,10 @@ function Row({
   const { recording } = useStore(store);
   const key = rowKey(scope, command.id);
   const changed = isChanged(command);
-  const place = "menu" in command ? command.menu : "다른 앱에서도";
   return (
     <SettingsRow
       label={command.label}
-      description={note?.tone === "warning" ? `${place} · ${note.text}` : place}
+      description={note?.tone === "warning" ? note.text : undefined}
       status={changed ? "changed" : undefined}
       statusLabel={`기본값 ${shown(command.default)}`}
       // The default may be another command's by now: it goes the way a recorded key does.
@@ -95,6 +94,8 @@ export function Shortcuts({ store }: { store: ShortcutStore }) {
     matches(query, label, keys === null ? null : formatAccelerator(keys));
 
   const commands = table?.commands.filter((each) => hit(each.label, each.current)) ?? [];
+  // The menus the commands are in, in menu order.
+  const menus = [...new Set(commands.map((each) => each.menu))];
   const globals = global?.commands.filter((each) => hit(each.label, each.current)) ?? [];
   const fixed = table?.fixed.filter((each) => hit(each.name, each.accelerator)) ?? [];
 
@@ -130,7 +131,10 @@ export function Shortcuts({ store }: { store: ShortcutStore }) {
         </Alert>
       ) : null}
       {globals.length > 0 ? (
-        <SettingsGroup title={<h2 className="tn-heading">전역</h2>}>
+        <SettingsGroup
+          title={<h2 className="tn-heading">전역</h2>}
+          description="다른 앱이 앞에 있어도 듣습니다."
+        >
           {globals.map((command) => (
             <Row
               key={command.id}
@@ -142,19 +146,21 @@ export function Shortcuts({ store }: { store: ShortcutStore }) {
           ))}
         </SettingsGroup>
       ) : null}
-      {commands.length > 0 ? (
-        <SettingsGroup title={<h2 className="tn-heading">명령</h2>}>
-          {commands.map((command) => (
-            <Row
-              key={command.id}
-              scope="app"
-              note={store.noteOf(command)}
-              take={(keys) => store.take(command.id, keys)}
-              {...{ store, command }}
-            />
-          ))}
+      {menus.map((menu) => (
+        <SettingsGroup key={menu} title={<h2 className="tn-heading">{menu}</h2>}>
+          {commands
+            .filter((command) => command.menu === menu)
+            .map((command) => (
+              <Row
+                key={command.id}
+                scope="app"
+                note={store.noteOf(command)}
+                take={(keys) => store.take(command.id, keys)}
+                {...{ store, command }}
+              />
+            ))}
         </SettingsGroup>
-      ) : null}
+      ))}
       {fixed.length > 0 ? (
         <SettingsGroup title={<h2 className="tn-heading">고정</h2>}>
           {fixed.map(({ name, accelerator }) => (
