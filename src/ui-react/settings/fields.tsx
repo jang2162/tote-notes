@@ -144,7 +144,10 @@ export function NumberField({
     if (!Number.isFinite(typed) || (below === "revert" && typed < min))
       return field.type(field.synced());
     const value = String(Math.min(max, Math.max(min, typed)));
-    if (value === field.synced()) return field.type(value);
+    if (value === field.synced()) {
+      store.clear(name);
+      return field.type(value);
+    }
     field.send(value, () => store.save(name, patch(Number(value))));
   };
   return (

@@ -6,6 +6,7 @@ import type {
   SettingsPatch,
   WorkspaceRoots,
 } from "../../backend/types";
+import { TRASH_DAYS_DEFAULT } from "../../backend/types";
 import { Store } from "../store";
 
 /** The rows of the settings screen a failure can be said under. */
@@ -14,6 +15,10 @@ export type RowId = string;
 export interface SettingsState {
   /** Null until the first read. */
   loaded: { settings: Settings; registry: ExtensionRegistry; roots: WorkspaceRoots } | null;
+  /** The trash's days as last saved or sent: what 「휴지통 자동 비우기」 goes back to when it is on
+   * again. Kept here, not in the section: a look at another one must not make it the default, which
+   * would purge memos the person meant to keep. */
+  trashDays: number;
   /** Why the settings could not be read. */
   problem: string | null;
   /** Why the last change of a row did not go through, by row. */
@@ -25,7 +30,7 @@ export class SettingsStore extends Store<SettingsState> {
   private reads = 0;
 
   constructor(private readonly backend: Backend) {
-    super({ loaded: null, problem: null, errors: {} });
+    super({ loaded: null, trashDays: TRASH_DAYS_DEFAULT, problem: null, errors: {} });
   }
 
   async read(): Promise<void> {
@@ -36,7 +41,9 @@ export class SettingsStore extends Store<SettingsState> {
         this.backend.extensionRegistry(),
         this.backend.workspaceRoots(),
       ]);
-      if (mine === this.reads) this.set({ loaded: { settings, registry, roots }, problem: null });
+      if (mine !== this.reads) return;
+      const trashDays = settings.trash.retentionDays ?? this.get().trashDays;
+      this.set({ loaded: { settings, registry, roots }, trashDays, problem: null });
     } catch (error) {
       if (mine === this.reads) this.set({ problem: describeError(error) });
     }
@@ -66,7 +73,12 @@ export class SettingsStore extends Store<SettingsState> {
 
   /** Saves only the field changed here: a switch flipped a moment ago, or another window's settings
    * screen saving its own field, stays as the backend has it. */
-  save(row: RowId, patch: SettingsPatch): Promise<boolean> {
-    return this.attempt(row, () => this.backend.patchSettings(patch));
+  async save(row: RowId, patch: SettingsPatch): Promise<boolean> {
+    const before = this.get().trashDays;
+    const days = patch.trashRetentionDays;
+    if (typeof days === "number") this.set({ trashDays: days });
+    const ok = await this.attempt(row, () => this.backend.patchSettings(patch));
+    if (!ok && this.get().trashDays === days) this.set({ trashDays: before });
+    return ok;
   }
 }

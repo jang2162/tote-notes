@@ -46,14 +46,14 @@ export class WorkspaceStore extends Store<WorkspaceState> {
 
   /** Runs `change` and reads the list again, whichever way it went. */
   async change(change: () => Promise<unknown>): Promise<void> {
-    let problem: string | null = null;
     try {
       await change();
+      this.set({ problem: null });
     } catch (error) {
-      problem = describeError(error);
+      await this.load();
+      return this.set({ problem: describeError(error) });
     }
     await this.load();
-    this.set({ problem });
   }
 
   /** Saves the rows as they are drawn now. A save that fails says why and shows what is saved. */

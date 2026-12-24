@@ -1,10 +1,9 @@
 import { Button, SettingsGroup, SettingsRow, TextInput } from "@develma/ui";
 
-import { TRASH_DAYS_DEFAULT, TRASH_DAYS_MAX, TRASH_DAYS_MIN } from "../../backend/types";
+import { TRASH_DAYS_MAX, TRASH_DAYS_MIN } from "../../backend/types";
 import type { Backend } from "../../backend/types";
 import { isSubmitEnter } from "../../ui/dialogs";
 import { NumberField, SwitchRow, useSettings, useTyped } from "./fields";
-import { useState } from "react";
 
 type Root = ReturnType<typeof useTyped>;
 
@@ -21,9 +20,6 @@ export function General({ backend, root }: { backend: Backend; root: Root }) {
       if (folder) root.type(folder);
     });
   const days = settings.trash.retentionDays;
-  // Off, the field keeps the days it shows, for when it is on again.
-  const [kept, setKept] = useState(days ?? TRASH_DAYS_DEFAULT);
-  if (days !== null && days !== kept) setKept(days);
   return (
     <>
       <SettingsGroup title={<h2 className="tn-heading">메모를 두는 곳</h2>}>
@@ -68,7 +64,7 @@ export function General({ backend, root }: { backend: Backend; root: Root }) {
           name="trashAuto"
           label="휴지통 자동 비우기"
           saved={days !== null}
-          patch={(on) => ({ trashRetentionDays: on ? kept : null })}
+          patch={(on) => ({ trashRetentionDays: on ? store.get().trashDays : null })}
         />
         <SettingsRow
           label="메모를 영구 삭제할 때까지"
@@ -77,7 +73,7 @@ export function General({ backend, root }: { backend: Backend; root: Root }) {
         >
           <NumberField
             name="trashRetentionDays"
-            saved={kept}
+            saved={state.trashDays}
             min={TRASH_DAYS_MIN}
             max={TRASH_DAYS_MAX}
             below="revert"

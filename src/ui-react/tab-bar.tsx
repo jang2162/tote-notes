@@ -71,7 +71,6 @@ function Strip({
  * out a tab's press and its box; 0.9.0 does not. */
 export class ReactTabBar extends TabBar {
   private readonly root: ReactRoot;
-  private asked = false;
 
   constructor(actions: TabBarActions) {
     super(actions);
@@ -81,10 +80,6 @@ export class ReactTabBar extends TabBar {
     // the editor and out of a syllable being composed there.
     for (const type of ["pointerdown", "mousedown", "click"] as const)
       this.el.addEventListener(type, (event) => this.press(event), { capture: true });
-    for (const type of ["keydown", "keyup", "click"] as const) {
-      this.el.addEventListener(type, () => (this.asked = true), { capture: true });
-      this.el.addEventListener(type, () => (this.asked = false));
-    }
     this.root = createRoot(holder);
   }
 
@@ -104,7 +99,7 @@ export class ReactTabBar extends TabBar {
     flushSync(() =>
       this.root.render(
         <Root className="tn-tabbar-scope">
-          <Strip tabs={tabs} actions={this.actions} asked={() => this.asked} />
+          <Strip tabs={tabs} actions={this.actions} asked={() => this.asked()} />
         </Root>,
       ),
     );
@@ -129,6 +124,12 @@ export class ReactTabBar extends TabBar {
 
   protected override idOf(el: HTMLElement): string | undefined {
     return el.querySelector<HTMLElement>("[role=tab]")?.dataset.key;
+  }
+
+  /** Whether what runs now is the answer to a key or a press in this bar. */
+  private asked(): boolean {
+    const event = window.event;
+    return !!event && event.target instanceof Node && this.el.contains(event.target);
   }
 
   /** A press of the mouse on a tab is the app's: it picks the tab at once and may drag it. One no

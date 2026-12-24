@@ -52,6 +52,7 @@ test("a row is moved with the keys, and the order is saved", async ({ page }) =>
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
+  await expect.poll(() => names(dialog)).toEqual(["가계부", "업무", "개인"]);
   await expect
     .poll(async () => (await saved(page)).every((each) => each.order !== undefined))
     .toBe(true);

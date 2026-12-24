@@ -5,11 +5,12 @@ import type { ActiveTheme } from "../theme/manager";
 import { DEFAULT_VARIABLES, type Appearance } from "../theme/vscode-theme";
 
 /** The `--ui-*` colours for the 22 variables the installed theme gave (`themeVariables`): its
- * background, text, accent, side and widget backgrounds and borders are the theme's as they are.
+ * background, text, accent, side background and borders are the theme's as they are.
  * The rest is made from them, not taken: in most themes the muted text, the error text and the
  * selection background, as they are, fall under the contrast the parts ask for (react design spec
- * 「테마」). A side or widget background the theme's text cannot be read on is left out too: it is
- * for a text of its own (`sideBar.foreground`), which tote does not read. */
+ * 「테마」). A side background the theme's text cannot be read on is left out too: it is for a text of
+ * its own (`sideBar.foreground`), which tote does not read. What floats over the page is not given
+ * `--panel-bg`: tote's own dialogs lie on `--bg`. */
 export function uiTheme(
   variables: Record<string, string>,
   kind: Appearance,
@@ -27,17 +28,13 @@ export function uiTheme(
   const fg = read("--fg", bg);
   const accent = read("--accent", bg);
   const onAccent = read("--accent-fg", accent);
-  const surface = (name: string) => {
-    const color = read(name, bg);
-    return contrastRatio(fg, color) < 3 ? undefined : color;
-  };
+  const side = read("--sidebar-bg", bg);
   const input: ThemeInput = {
     mode: kind,
     bg,
     fg,
     accent,
-    sunken: surface("--sidebar-bg"),
-    popover: surface("--panel-bg"),
+    sunken: contrastRatio(fg, side) < 3 ? undefined : side,
     border: read("--border", bg),
     danger: read("--danger", bg),
   };

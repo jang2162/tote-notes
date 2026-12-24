@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { defaultFakeData, fakeMemo } from "../../../src/backend/fake";
-import { menu, nextWindow, openShopping, start, startWindows } from "../helpers";
+import { menu, nextWindow, openShopping, quietErrors, start, startWindows } from "../helpers";
 import {
   cssVariable,
   expect,
@@ -258,6 +258,101 @@ test("the trash's days: 0 goes back rather than up to 1, and off keeps them for 
       { trashRetentionDays: null },
       { trashRetentionDays: 30 },
     ]);
+});
+
+test("the days go on counting after a look at another section, or a switch flipped at once", async ({
+  page,
+}) => {
+  await start(page, {
+    settings: { ...defaultFakeData().settings, trash: { retentionDays: 300 } },
+  });
+  const patches = await trackPatches(page);
+  await menu(page, "settings");
+  const dialog = settingsDialog(page);
+  const auto = switchBox(dialog, "휴지통 자동 비우기");
+  await auto.click();
+  await section(dialog, "모양");
+  await section(dialog, "일반");
+  await expect(dialog.getByRole("switch", { name: "휴지통 자동 비우기" })).not.toBeChecked();
+  await auto.click();
+  await expect.poll(patches).toEqual([{ trashRetentionDays: null }, { trashRetentionDays: 300 }]);
+  // The backend is slow: the switch is off before the days typed were ever read back.
+  await page.evaluate(() => {
+    const backend = window.__tote.backend;
+    const save = backend.patchSettings.bind(backend);
+    backend.patchSettings = async (patch) => {
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      return save(patch);
+    };
+  });
+  await dialog.getByRole("spinbutton", { name: "메모를 영구 삭제할 때까지" }).fill("90");
+  await auto.click();
+  await auto.click();
+  await expect
+    .poll(async () => (await patches()).slice(2))
+    .toEqual([
+      { trashRetentionDays: 90 },
+      { trashRetentionDays: null },
+      { trashRetentionDays: 90 },
+    ]);
+});
+
+test("a value typed is saved when another section is pressed", async ({ page }) => {
+  await start(page);
+  const patches = await trackPatches(page);
+  const dialog = await openSection(page, "모양");
+  await dialog.getByRole("spinbutton", { name: "글꼴 크기" }).fill("18");
+  await section(dialog, "일반");
+  await dialog.getByRole("spinbutton", { name: "메모를 영구 삭제할 때까지" }).fill("45");
+  await section(dialog, "모양");
+  await dialog.getByRole("textbox", { name: "글꼴" }).fill("Menlo");
+  await section(dialog, "확장");
+  await expect
+    .poll(patches)
+    .toEqual([{ editorFontSize: 18 }, { trashRetentionDays: 45 }, { editorFontFamily: "Menlo" }]);
+});
+
+test("the Esc that cancels a Korean syllable does not close the screen", async ({ page }) => {
+  await start(page);
+  await menu(page, "settings");
+  const root = settingsDialog(page).getByRole("textbox", { name: "워크스페이스 루트" });
+  await root.fill("~/한");
+  await root.evaluate((input) =>
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Escape",
+        keyCode: 229,
+        bubbles: true,
+        cancelable: true,
+      }),
+    ),
+  );
+  await expect(root).toHaveValue("~/한");
+  await page.keyboard.press("Escape");
+  await expect(settingsDialog(page)).toHaveCount(0);
+});
+
+test("a screen React cannot draw is the plain one, and the window is not left locked", async ({
+  page,
+}) => {
+  await quietErrors(page, "React settings screen", "undefined");
+  await openShopping(page);
+  await page.evaluate(() => {
+    const backend = window.__tote.backend;
+    const read = backend.settings.bind(backend);
+    let broken = true;
+    backend.settings = async () => {
+      const { updates, ...rest } = await read();
+      const settings = broken ? rest : { ...rest, updates };
+      broken = false;
+      return settings as Awaited<ReturnType<typeof read>>;
+    };
+  });
+  await menu(page, "settings");
+  await expect(page.locator(".modal.settings")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await menu(page, "new-memo");
+  await expect(page.getByRole("tablist", { name: "열린 문서" }).getByRole("tab")).toHaveCount(2);
 });
 
 test("another window's change is shown, and its fields are not sent back", async ({ context }) => {

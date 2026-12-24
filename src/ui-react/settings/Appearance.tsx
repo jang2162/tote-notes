@@ -17,7 +17,7 @@ function FontFamily({ saved }: { saved: string }) {
   const field = useTyped(saved);
   const commit = () => {
     const font = field.value.trim();
-    if (font === field.synced()) return;
+    if (font === field.synced()) return store.clear("editorFontFamily");
     field.send(font, () => store.save("editorFontFamily", { editorFontFamily: font }));
   };
   return (
