@@ -8,7 +8,7 @@ import type { Registry } from "../extensions/registry";
 import type { ThemeManager } from "../theme/manager";
 import { h } from "../ui/dom";
 import type { StatusBar } from "../ui/status-bar";
-import { TabBar, type TabDrag } from "../ui/tab-bar";
+import type { TabBar, TabBarActions, TabDrag } from "../ui/tab-bar";
 import { dragsWindow } from "../ui/window-drag";
 import { colorCode, type CodeHighlighter } from "../viewer/code-colors";
 import { ViewerHost, type PreviewRequests } from "../viewer/host";
@@ -100,6 +100,8 @@ export interface PaneHost {
    * running, so two viewers in one window must not reuse a number. */
   nextTextSearch(): number;
   closeTab(tabId: string): Promise<void>;
+  /** A tab bar for a pane (`Screens`). */
+  tabBar(actions: TabBarActions): TabBar;
   /** Tab `tabId` of a pane has started to be dragged: the window says where it may go. */
   dragTab(tabId: string): TabDrag;
   /** Tab `tabId` of a pane was right-clicked: its context menu. */
@@ -123,18 +125,12 @@ export class Pane {
   readonly view = new EditorView();
   readonly tabs = new Tabs();
   readonly surface = new Surface(this.view);
-  readonly tabBar = new TabBar({
-    select: (id) => void this.activateTab(id),
-    close: (id) => void this.host.closeTab(id),
-    drag: (id) => this.host.dragTab(id),
-    menu: (id) => void this.host.tabMenu(id),
-    newTab: () => void this.host.newMemoIn(this, "end"),
-  });
+  readonly tabBar: TabBar;
   /** The pane's top row: the tab bar, and in front of it the lead when this is the top left pane
    * (`attachLead`), whatever the sidebar's state; the lead shows only while it is collapsed. */
-  readonly head: HTMLElement = h("div", { class: "pane-head" }, this.tabBar.el);
+  readonly head: HTMLElement;
   /** Focusable, to take the keys while it shows no editor (`takeKeys`). */
-  readonly el: HTMLElement = h("div", { class: "pane", tabIndex: -1 }, this.head, this.surface.el);
+  readonly el: HTMLElement;
   /** A search result's line in a memo the large text viewer shows, for the viewer to go to once
    * it is open: it opens on its own time, after the click is handled. */
   pendingLine: { memoId: string; line: number } | null = null;
@@ -149,12 +145,22 @@ export class Pane {
     readonly id: string,
     private readonly host: PaneHost,
   ) {
+    // Not field initializers: those run before `host` is assigned.
+    this.tabBar = host.tabBar({
+      select: (tab) => void this.activateTab(tab),
+      close: (tab) => void this.host.closeTab(tab),
+      drag: (tab) => this.host.dragTab(tab),
+      menu: (tab) => void this.host.tabMenu(tab),
+      newTab: () => void this.host.newMemoIn(this, "end"),
+    });
+    this.head = h("div", { class: "pane-head" }, this.tabBar.el);
+    this.el = h("div", { class: "pane", tabIndex: -1 }, this.head, this.surface.el);
     this.view.scrollDOM.addEventListener("scroll", () => this.host.saveSessionSoon(), {
       passive: true,
     });
     // The bar's own free space, as its `dblclick` reads it; the tabs drag themselves.
     dragsWindow(this.tabBar.el, {
-      isFree: (target) => target === this.tabBar.el,
+      isFree: (target) => this.tabBar.isFree(target),
       canDrag: () => this.host.canDragWindow(this),
       start: () => this.host.dragWindow(),
     });

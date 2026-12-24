@@ -4,6 +4,9 @@ import { h } from "./dom";
 /** The modals open now, the last one on top — the keys are its alone — each with what had the
  * focus as it opened. */
 const openModals: { backdrop: HTMLElement; opener: Element | null }[] = [];
+/** The dialogs React draws (`holdWindow`), the last one on top, under any of `openModals`. Each
+ * takes the keys when a modal over it closes with nothing to give them back to. */
+const guests: { takeKeys(): void }[] = [];
 /** What a modal put out of reach, to give back; what was inert already (a collapsed sidebar)
  * is not in it and stays inert. */
 const heldOff = new Set<HTMLElement>();
@@ -21,7 +24,22 @@ export function giveKeysHomeWith(home: () => void): void {
 /** Whether a dialog has the window: until it is answered, nothing behind it takes a key, a click
  * or a menu command. */
 export function modalOpen(): boolean {
-  return openModals.length > 0;
+  return openModals.length > 0 || guests.length > 0;
+}
+
+/** A dialog drawn by a React part has the window from now (`modalOpen`), until the returned function
+ * is called, once it is off the page: the keys go back to where they were, as a modal's do. What is
+ * behind it the dialog makes inert itself. */
+export function holdWindow(guest: { takeKeys(): void }): () => void {
+  const opener = document.activeElement;
+  guests.push(guest);
+  return () => {
+    guests.splice(guests.indexOf(guest), 1);
+    // A modal opened over it keeps the keys, and gives them back to where these would have gone.
+    const over = openModals.find((each) => !each.opener?.isConnected);
+    if (over) over.opener = opener;
+    if (openModals.length === 0) giveKeysBack(opener);
+  };
 }
 
 /** Everything in the window but the top modal is inert — the page, and a modal under another. */
@@ -46,7 +64,7 @@ function giveKeysBack(opener: Element | null): void {
     if (document.activeElement === opener) return;
   }
   const under = openModals[openModals.length - 1]?.backdrop;
-  if (!under) return keysHome?.();
+  if (!under) return guests.length > 0 ? guests[guests.length - 1].takeKeys() : keysHome?.();
   const dialog = under.firstElementChild;
   if (!(dialog instanceof HTMLElement)) return;
   const first = stops(dialog)[0];
@@ -79,6 +97,8 @@ export function modal<T>(
 ): Promise<T | null> {
   return new Promise((resolve) => {
     const backdrop = h("div", { class: "modal-backdrop" });
+    // Over a React dialog it is not to be made inert, nor the keys taken back from it.
+    if (guests.length > 0) backdrop.dataset.reactAriaTopLayer = "true";
     const self = { backdrop, opener: document.activeElement };
     const onTop = () => openModals[openModals.length - 1] === self;
     const close = (value: T | null) => {

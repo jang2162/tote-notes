@@ -1,0 +1,186 @@
+/* Where the React parts put things: widths, gaps and places only. How a part looks is
+ * `@develma/ui`'s; the colours of what is drawn here are its variables. */
+@layer components {
+  .tn-settings {
+    width: min(760px, 90vw);
+    max-width: none;
+    height: min(600px, 85vh);
+  }
+
+  /* The dialog's body takes the height the box has left; its sections scroll, not it. */
+  .tn-settings [role="dialog"] {
+    height: 100%;
+  }
+
+  .tn-sections,
+  .tn-tabs {
+    height: 100%;
+    min-height: 0;
+  }
+
+  .tn-tab-list {
+    flex: none;
+  }
+
+  .tn-tabs[data-orientation="vertical"] > .tn-tab-list {
+    width: 128px;
+  }
+
+  .tn-tabs[data-orientation="vertical"] .tn-tab {
+    justify-content: flex-start;
+  }
+
+  /* The room keeps a control's focus ring from being cut at the edges. */
+  .tn-panel {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 16px;
+    box-sizing: border-box;
+    min-width: 0;
+    height: 100%;
+    min-height: 0;
+    padding: 4px;
+    overflow: auto;
+    scroll-padding: 4px;
+  }
+
+  .tn-panel > * {
+    flex: none;
+  }
+
+  .tn-heading {
+    margin: 0;
+    font: inherit;
+  }
+
+  .tn-note {
+    margin: 0;
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sub);
+  }
+
+  /* Read out, not drawn. */
+  .tn-unseen {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .tn-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .tn-search {
+    flex: 1;
+    min-width: 160px;
+  }
+
+  .tn-root {
+    width: 220px;
+    min-width: 0;
+  }
+
+  .tn-font {
+    width: 200px;
+  }
+
+  .tn-number {
+    width: 96px;
+  }
+
+  /* As wide as the words it shows while it listens (the part's own least width), in every row. */
+  .tn-keys {
+    width: 200px;
+  }
+
+  .tn-clash {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .tn-problems {
+    margin: 0;
+    padding-left: 16px;
+  }
+
+  .tn-workspace {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+
+  .tn-workspace-name {
+    flex: 1;
+    min-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@layer components {
+  /* The window's top line: the strip stands on its line, as high as the traffic lights' row. */
+  .tn-tabbar {
+    display: flex;
+    flex: 1;
+    align-self: stretch;
+    align-items: flex-end;
+    min-width: 0;
+    background: var(--ui-sunken);
+    box-shadow: inset 0 -1px 0 var(--ui-border);
+    user-select: none;
+  }
+
+  .tn-tabbar-root,
+  .tn-tabbar-scope {
+    flex: 1;
+    min-width: 0;
+    background: none;
+  }
+
+  .tn-strip [role="presentation"] {
+    transition: transform 150ms ease;
+  }
+
+  /* The dragged tab follows the pointer as it is, over the tabs it passes. */
+  .tn-strip [role="presentation"].dragging {
+    z-index: 1;
+    background: var(--ui-bg);
+    transition: none;
+  }
+
+  .tn-strip [role="presentation"].dragging-out {
+    opacity: 0.4;
+  }
+
+  .tn-tabbar.drop-into {
+    box-shadow: inset 0 -2px 0 var(--ui-focus);
+  }
+
+  /* With panes side by side, the line on top says which one has the keys. */
+  .panes.split .pane.focused .tn-tabbar {
+    box-shadow:
+      inset 0 2px 0 var(--ui-accent),
+      inset 0 -1px 0 var(--ui-border);
+  }
+
+  .tn-hint {
+    white-space: pre-line;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tn-strip [role="presentation"] {
+      transition: none;
+    }
+  }
+}

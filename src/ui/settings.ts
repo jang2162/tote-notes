@@ -21,7 +21,7 @@ import { choiceOf, themeOptions, type ThemeOption } from "./theme-options";
 import { workspacesSection } from "./workspace-settings";
 
 /** The indent picker's choices (editor basics spec 「들여쓰기」). */
-const INDENT_OPTIONS: [EditorIndent, string][] = [
+export const INDENT_OPTIONS: [EditorIndent, string][] = [
   ["spaces-2", "공백 2"],
   ["spaces-4", "공백 4"],
   ["tab", "탭"],
@@ -29,7 +29,7 @@ const INDENT_OPTIONS: [EditorIndent, string][] = [
 
 export type SettingsSection = "general" | "workspaces" | "appearance" | "shortcuts" | "extensions";
 
-const SECTIONS: [SettingsSection, string][] = [
+export const SECTIONS: [SettingsSection, string][] = [
   ["general", "일반"],
   ["workspaces", "워크스페이스"],
   ["appearance", "모양"],

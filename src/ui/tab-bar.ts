@@ -97,34 +97,55 @@ export interface TabDrag {
   cancel(): void;
 }
 
+export interface TabBarActions {
+  select(id: string): void;
+  close(id: string): void;
+  /** Tab `id` has started to be dragged. */
+  drag(id: string): TabDrag;
+  /** Tab `id` was right-clicked: its context menu. */
+  menu(id: string): void;
+  /** The bar itself, not a tab, was double clicked. */
+  newTab(): void;
+}
+
 export class TabBar {
-  readonly el = h("div", { class: "tabbar", role: "tablist" });
+  readonly el = this.makeBar();
   /** The tabs as last drawn, by id: one that would be drawn the same keeps its element. */
   private drawn = new Map<string, { look: string; el: HTMLElement }>();
   /** The tab dragged away from this bar, dimmed while it is (`markOut`). */
-  private out: string | null = null;
+  protected out: string | null = null;
   /** The tab of this bar being dragged and how far right of its left edge it was pressed: over this
    * bar it follows the pointer from there. */
   private held: { id: string; grab: number } | null = null;
   /** The preview shown (`preview`), shown again as the bar is drawn again. */
-  private shown: TabPreview | null = null;
+  protected shown: TabPreview | null = null;
 
-  constructor(
-    private readonly actions: {
-      select(id: string): void;
-      close(id: string): void;
-      /** Tab `id` has started to be dragged. */
-      drag(id: string): TabDrag;
-      /** Tab `id` was right-clicked: its context menu. */
-      menu(id: string): void;
-      /** The bar itself, not a tab, was double clicked. */
-      newTab(): void;
-    },
-  ) {
+  constructor(protected readonly actions: TabBarActions) {
     // Only the bar's own free space: a tab or its close button is the event's target there.
     this.el.addEventListener("dblclick", (event) => {
-      if (event.target === this.el) this.actions.newTab();
+      if (this.isFree(event.target as Element)) this.actions.newTab();
     });
+  }
+
+  protected makeBar(): HTMLElement {
+    return h("div", { class: "tabbar", role: "tablist" });
+  }
+
+  /** The bar is gone from the page for good. */
+  destroy(): void {}
+
+  /** Whether `target` is the bar's own free space, not a tab or its close button. */
+  isFree(target: Element): boolean {
+    return target === this.el;
+  }
+
+  /** What scrolls the tabs sideways, and their offset parent. */
+  protected get strip(): HTMLElement {
+    return this.el;
+  }
+
+  protected idOf(el: HTMLElement): string | undefined {
+    return el.dataset.id;
   }
 
   /** Draws the bar for `tabs`. It is drawn again whenever anything about a tab may have changed —
@@ -140,6 +161,11 @@ export class TabBar {
     this.drawn = drawn;
     const els = [...drawn.values()].map(({ el }) => el);
     placeChildren(this.el, els);
+    this.settle(els);
+  }
+
+  /** The tabs `els` as just drawn, put where the draw lays them out. */
+  protected settle(els: HTMLElement[]): void {
     // A draw is not a slide. A tab kept from the last draw still has the style a preview gave it —
     // moved aside, or held at the pointer — and would slide (`.tab`'s transition) from there to
     // where this draw lays it out: a tab just dropped would come in from beside its place. So the
@@ -148,11 +174,15 @@ export class TabBar {
     // Before the preview: the active tab is scrolled to where it is laid out, not where it is
     // shown — and a tab kept from the last draw is still where the preview moved it.
     if (this.shown) for (const el of els) el.style.transform = "";
-    this.el.querySelector(".tab.active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    this.reveal();
     if (this.shown) this.show();
     // Read, so the styles are taken as they are now — with no slide — before the transition is back.
     void this.el.offsetWidth;
     for (const el of els) el.style.transition = "";
+  }
+
+  protected reveal(): void {
+    this.el.querySelector(".tab.active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 
   /** Shows the tabs as they would be with `drag` let go over this bar (`arrange`): only how they
@@ -170,21 +200,22 @@ export class TabBar {
    * that away. It stays dimmed as the bar is drawn again. */
   markOut(id: string | null): void {
     this.out = id;
-    for (const el of this.tabEls()) el.classList.toggle("dragging-out", el.dataset.id === id);
+    for (const el of this.tabEls()) el.classList.toggle("dragging-out", this.idOf(el) === id);
   }
 
   /** How wide tab `id` is laid out; 0 when it is not in this bar. */
   widthOf(id: string): number {
-    return this.tabEls().find((el) => el.dataset.id === id)?.offsetWidth ?? 0;
+    return this.tabEls().find((el) => this.idOf(el) === id)?.offsetWidth ?? 0;
   }
 
-  private tabEls(): HTMLElement[] {
+  protected tabEls(): HTMLElement[] {
     return [...this.el.querySelectorAll<HTMLElement>(".tab")];
   }
 
   /** Client `x` in the bar's content's coordinates, those of `TabBox`. */
   private contentX(x: number): number {
-    return x - this.el.getBoundingClientRect().left - this.el.clientLeft + this.el.scrollLeft;
+    const { strip } = this;
+    return x - strip.getBoundingClientRect().left - strip.clientLeft + strip.scrollLeft;
   }
 
   /** `arrange` for `drag` over this bar as it is laid out now. Tab `id` is this bar's own when it is
@@ -194,7 +225,7 @@ export class TabBar {
     // The bar is their offset parent (styles.css): offsets are in its content, transforms left out.
     const tabs = els.map((el) => ({ left: el.offsetLeft, width: el.offsetWidth }));
     const at = this.contentX(drag.x);
-    const from = els.findIndex((el) => el.dataset.id === drag.id);
+    const from = els.findIndex((el) => this.idOf(el) === drag.id);
     if (from < 0)
       return { from: null, ...arrange(tabs, { from: null, middle: at, width: drag.width }) };
     const grab = this.held?.id === drag.id ? this.held.grab : tabs[from].width / 2;
@@ -285,7 +316,7 @@ export class TabBar {
   /** Follows a press on tab `id` (`pressed`) until it is let go. Pointer events rather than HTML5 drag and
    * drop: the spike could not confirm the latter between tab bars in the app's webview. The tab's
    * element is drawn again as it is selected, so the listeners are the window's. */
-  private follow(id: string, down: PointerEvent, pressed: HTMLElement): void {
+  protected follow(id: string, down: PointerEvent, pressed: HTMLElement): void {
     let drag: TabDrag | null = null;
     const listening = new AbortController();
     // Measured now: selecting the tab may scroll the bar before the drag starts.

@@ -80,7 +80,8 @@ import { isMemoSort, SORT_ITEMS } from "../ui/memo-order";
 import { quickOpen } from "../ui/quick-open";
 import { commandItems } from "../ui/quick-open-match";
 import { SearchPanel } from "../ui/search-panel";
-import { openSettings, type SettingsSection } from "../ui/settings";
+import { PLAIN_SCREENS, type Screens } from "../ui/screens";
+import type { SettingsSection } from "../ui/settings";
 import { SettingsButton } from "../ui/settings-button";
 import { UpdateButton } from "../ui/update-button";
 import { openUpdateDialog } from "../ui/update-dialog";
@@ -90,7 +91,7 @@ import { dragsWindow } from "../ui/window-drag";
 import { StatusBar } from "../ui/status-bar";
 import { TrashButton } from "../ui/trash-button";
 import { TrashList } from "../ui/trash-list";
-import type { TabDrag } from "../ui/tab-bar";
+import type { TabBar, TabBarActions, TabDrag } from "../ui/tab-bar";
 import { openVersions } from "../ui/versions";
 import {
   switcherItems,
@@ -488,6 +489,7 @@ export class AppController implements DocHost, PaneHost {
   constructor(
     root: HTMLElement,
     readonly backend: Backend,
+    private readonly screens: Screens = PLAIN_SCREENS,
   ) {
     // Not a field initializer: those run before the `backend` parameter property is assigned.
     this.theme = new ThemeManager(backend, () => this.registry);
@@ -768,6 +770,7 @@ export class AppController implements DocHost, PaneHost {
     this.extensionSet = extensionSignature(this.registry);
     this.backend.onConfigChanged(() => void this.onConfigChanged());
     this.theme.onChange((active) => {
+      this.screens.onTheme?.(active);
       if (active.theme) void this.highlight.setTheme(tokenTheme(active.theme));
       for (const pane of this.panes) pane.setViewerTheme(active.variables);
     });
@@ -1645,6 +1648,10 @@ export class AppController implements DocHost, PaneHost {
     }
   }
 
+  tabBar(actions: TabBarActions): TabBar {
+    return this.screens.tabBar(actions);
+  }
+
   dragTab(tabId: string): TabDrag {
     let dimmed: Pane | null = null;
     let previewed: Pane | null = null;
@@ -1894,6 +1901,7 @@ export class AppController implements DocHost, PaneHost {
     pane.el.remove();
     pane.closePanel();
     pane.view.destroy();
+    pane.tabBar.destroy();
     this.arrange(removeLeaf(this.layout, pane.id));
     if (this.focused === pane) this.setFocused(heir ?? this.panes[0]);
     if (keysOnLead) this.expandButton.el.focus();
@@ -2599,7 +2607,7 @@ export class AppController implements DocHost, PaneHost {
     // One screen at a time, whoever asks: a second ⌘, behind it is `onMenu`'s to drop.
     if (this.settingsOpen) return;
     this.settingsOpen = true;
-    await openSettings({
+    await this.screens.openSettings({
       backend: this.backend,
       onConfigChanged: (handler) => {
         this.configListeners.add(handler);

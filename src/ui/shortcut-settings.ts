@@ -46,17 +46,17 @@ const shown = (accelerator: string | null) =>
   accelerator === null ? "없음" : formatAccelerator(accelerator);
 /** What `SettingsPatch.apply` answers when the table the save was made from is out of date
  * (`SHORTCUTS_CHANGED` in src-tauri/src/appdata.rs). */
-const isStale = (error: unknown) =>
+export const isStale = (error: unknown) =>
   errorCode(error) === "bad-request" &&
   error instanceof Error &&
   error.message === "shortcuts changed";
-const STALE = "다른 창에서 단축키가 바뀌어 다시 읽었습니다. 다시 해 주세요";
+export const STALE = "다른 창에서 단축키가 바뀌어 다시 읽었습니다. 다시 해 주세요";
 const MODIFIER_SYMBOLS = "⌃⌥⇧⌘";
 
 /** Whether a row whose name is `name` and whose shortcut is `keys` answers `query`: a part of its
  * name, its shortcut as the screen writes it, or modifiers alone (「⌘」) that the shortcut holds.
  * A shortcut is not matched by a part: 「⌘N」 is not ⇧⌘N. */
-function matches(query: string, name: string, keys: string | null): boolean {
+export function matches(query: string, name: string, keys: string | null): boolean {
   if (!query) return true;
   if (name.toLowerCase().includes(query.toLowerCase())) return true;
   if (keys === null) return false;
@@ -65,7 +65,7 @@ function matches(query: string, name: string, keys: string | null): boolean {
   return keys.toUpperCase() === query.toUpperCase();
 }
 
-const masked = (name: string) =>
+export const masked = (name: string) =>
   name === UNNAMED_EDITOR_COMMAND ? "편집기 단축키를 가립니다" : `편집기의 ${name} 을 가립니다`;
 
 /** The 단축키 section: every app command with its shortcut, which a click records anew, and the

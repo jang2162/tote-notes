@@ -80,3 +80,11 @@ export function contrastRatio(fg: string, bg: string, base = "#ffffff"): number 
   const [hi, lo] = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
   return (hi + 0.05) / (lo + 0.05);
 }
+
+/** `color` as an opaque `#rrggbb`, a translucent one mixed over `base`. Throws on a colour it
+ * cannot read. */
+export function opaque(color: string, base = "#ffffff"): string {
+  const mixed = over(parse(color), over(parse(base), [255, 255, 255, 1]));
+  const hex = (v: number) => Math.round(v).toString(16).padStart(2, "0");
+  return `#${mixed.slice(0, 3).map(hex).join("")}`;
+}

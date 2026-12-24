@@ -81,8 +81,8 @@
 }
 
 /* Drawn here, not the browser's own (`outline-style: auto`): WebKit draws that one in the system's
- * accent colour whatever `outline-color` says. */
-:focus-visible {
+ * accent colour whatever `outline-color` says. A React part draws its own. */
+:focus-visible:where(:not([data-ui-density] *)) {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
@@ -1202,7 +1202,9 @@ html:not(.sidebar-collapsed) .tab-lead {
   color: var(--fg);
 }
 
-button {
+/* Not in a React part (`src/ui-react`): this rule is in no layer, so it would win over the part's
+ * own look. `:where` leaves the rule as strong as it was for everything else. */
+button:where(:not([data-ui-density] *)) {
   padding: 4px 12px;
   border: 1px solid var(--control-border);
   border-radius: 6px;
@@ -1946,7 +1948,7 @@ button.danger {
   font-size: 12px;
 }
 
-select {
+select:where(:not([data-ui-density] *)) {
   padding: 3px 6px;
   border: 1px solid var(--control-border);
   border-radius: 6px;

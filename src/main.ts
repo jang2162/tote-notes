@@ -2,6 +2,7 @@ import { undoDepth } from "@codemirror/commands";
 
 import { AppController } from "./app/controller";
 import type { Backend } from "./backend/types";
+import { reactParts } from "./ui/react-parts";
 
 async function chooseBackend(): Promise<{ backend: Backend; fake: boolean }> {
   if ("__TAURI_INTERNALS__" in window) {
@@ -20,7 +21,10 @@ async function chooseBackend(): Promise<{ backend: Backend; fake: boolean }> {
 
 void (async () => {
   const { backend, fake } = await chooseBackend();
-  const app = new AppController(document.body, backend);
+  const parts = reactParts();
+  // Read only when a part is on: React and `@develma/ui` are no part of the page otherwise.
+  const screens = parts.size > 0 ? (await import("./ui-react")).reactScreens(parts) : undefined;
+  const app = new AppController(document.body, backend, screens);
   // `undoDepth` is the app's own copy of the module: a copy the page imported apart would look
   // for another history field and find none.
   const handle = { app, backend, ready: false, undoDepth };

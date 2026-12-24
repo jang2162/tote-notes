@@ -1,0 +1,135 @@
+import type { Locator, Page } from "@playwright/test";
+
+import type { FakeData } from "../../../src/backend/fake";
+import { quietErrors, start } from "../helpers";
+import { expect, openSection, test } from "./parts";
+
+// 설정 › 워크스페이스 drawn with React (`ReorderList`): what workspace-settings.spec.ts and
+// conveniences.spec.ts hold the plain section to, where the part does the same.
+
+const listed = (
+  name: string,
+  patch: Partial<FakeData["workspaces"][number]> = {},
+): FakeData["workspaces"][number] => ({
+  name,
+  path: `/fake/${name}`,
+  open: false,
+  windows: 0,
+  missing: false,
+  ...patch,
+});
+
+async function open(page: Page, patch: Partial<FakeData> = {}): Promise<Locator> {
+  await start(page, {
+    workspaces: [listed("업무", { open: true, windows: 1 }), listed("개인"), listed("가계부")],
+    ...patch,
+  });
+  return openSection(page, "워크스페이스");
+}
+
+const rows = (dialog: Locator) =>
+  dialog.getByRole("grid", { name: "워크스페이스 순서" }).getByRole("row");
+const names = async (dialog: Locator) =>
+  (await rows(dialog).allTextContents()).map((text) => /업무|개인|가계부|새 이름/.exec(text)?.[0]);
+const saved = (page: Page) =>
+  page.evaluate(() =>
+    window.__tote.backend.data.workspaces.map(({ name, order, hidden }) => ({
+      name,
+      order,
+      hidden: !!hidden,
+    })),
+  );
+
+test("a row is moved with the keys, and the order is saved", async ({ page }) => {
+  const dialog = await open(page);
+  await expect.poll(() => names(dialog)).toEqual(["업무", "개인", "가계부"]);
+  await rows(dialog)
+    .nth(2)
+    .getByRole("button", { name: /가계부/ })
+    .first()
+    .focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(async () => (await saved(page)).every((each) => each.order !== undefined))
+    .toBe(true);
+  const order = (await saved(page)).sort((a, b) => a.order! - b.order!).map((each) => each.name);
+  expect(order).not.toEqual(["업무", "개인", "가계부"]);
+  await expect.poll(() => names(dialog)).toEqual(order);
+});
+
+test("a row is dragged by its grip", async ({ page }) => {
+  const dialog = await open(page);
+  const grip = rows(dialog)
+    .nth(2)
+    .getByRole("button", { name: /가계부/ })
+    .first();
+  await grip.dragTo(rows(dialog).nth(0), { targetPosition: { x: 40, y: 3 } });
+  await expect.poll(() => names(dialog)).toEqual(["가계부", "업무", "개인"]);
+  await expect
+    .poll(async () => (await saved(page)).find((each) => each.name === "가계부")?.order)
+    .toBe(0);
+});
+
+test("a hidden workspace gives up its number, and the box keeps the keys", async ({ page }) => {
+  const dialog = await open(page);
+  const box = dialog.getByRole("checkbox", { name: "업무 숨김" });
+  await box.focus();
+  await page.keyboard.press("Space");
+  await expect(box).toBeChecked();
+  await expect(box).toBeFocused();
+  await expect.poll(async () => (await saved(page))[0]).toMatchObject({ hidden: true });
+  await expect(rows(dialog).nth(0)).not.toContainText("⌃");
+  await expect(rows(dialog).nth(1)).toContainText("⌃1");
+});
+
+test("a save that fails says why and shows the saved order", async ({ page }) => {
+  const dialog = await open(page);
+  await page.evaluate(() => {
+    window.__tote.backend.setWorkspaceOrder = () => Promise.reject(new Error("꽉 찼습니다"));
+  });
+  await dialog.getByRole("checkbox", { name: "개인 숨김" }).focus();
+  await page.keyboard.press("Space");
+  await expect(dialog.getByText("오류: 꽉 찼습니다")).toBeVisible();
+  await expect(dialog.getByRole("checkbox", { name: "개인 숨김" })).not.toBeChecked();
+});
+
+test("a closed workspace is renamed and trashed; an open one's buttons are off", async ({
+  page,
+}) => {
+  await quietErrors(page, "workspace");
+  const dialog = await open(page);
+  await expect(dialog.getByRole("button", { name: "업무 이름 바꾸기" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "업무 휴지통으로 이동" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "개인 이름 바꾸기" }).click();
+  const asked = page.getByRole("dialog", { name: "새 워크스페이스 이름" });
+  await expect(asked.getByRole("textbox")).toBeFocused();
+  await page.keyboard.type("새 이름");
+  await page.keyboard.press("Enter");
+  await expect(asked).toHaveCount(0);
+  await expect.poll(() => names(dialog)).toEqual(["업무", "새 이름", "가계부"]);
+
+  await dialog.getByRole("button", { name: "가계부 휴지통으로 이동" }).click();
+  const question = page.getByRole("alertdialog", { name: /「가계부」 워크스페이스를 휴지통으로/ });
+  await expect(question.getByRole("button", { name: "취소" })).toBeFocused();
+  await question.getByRole("button", { name: "휴지통으로 이동" }).click();
+  await expect.poll(() => names(dialog)).toEqual(["업무", "새 이름"]);
+});
+
+test("a workspace without an id cannot be hidden and stays last; none at all says so", async ({
+  page,
+}) => {
+  const dialog = await open(page, {
+    workspaces: [listed("업무"), listed("개인", { orderable: false })],
+  });
+  await expect(dialog.getByRole("checkbox", { name: "개인 숨김" })).toBeDisabled();
+  await page.evaluate(() => {
+    window.__tote.backend.listWorkspaces = () => Promise.resolve([]);
+  });
+  await dialog.getByRole("tab", { name: "일반" }).click();
+  await page.keyboard.press("Escape");
+  await openSection(page, "워크스페이스");
+  await expect(dialog.getByText("워크스페이스 루트에 워크스페이스가 없습니다.")).toBeVisible();
+});

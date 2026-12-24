@@ -1,0 +1,92 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+import { contrastRatio } from "../theme/contrast";
+import {
+  DEFAULT_VARIABLES,
+  themeKind,
+  themeVariables,
+  type Appearance,
+} from "../theme/vscode-theme";
+import { uiTheme } from "./theme";
+
+const THEMES = new URL("../../node_modules/tm-themes/themes/", import.meta.url);
+
+/** What a VS Code theme becomes on the page, then on the React parts. */
+function drawn(theme: { type?: string; colors?: Record<string, string> }) {
+  const kind = themeKind(undefined, theme.type, "light");
+  const variables = themeVariables({ colors: theme.colors ?? {} }, kind);
+  return { kind, variables, ...uiTheme(variables, kind) };
+}
+
+describe("uiTheme", () => {
+  for (const kind of ["light", "dark"] as Appearance[]) {
+    it(`${kind}: tote's own colours reach the parts, all readable`, () => {
+      const own = DEFAULT_VARIABLES[kind];
+      const { vars, issues } = uiTheme(own, kind);
+      expect(issues).toEqual([]);
+      expect(vars).toMatchObject({
+        "--ui-bg": own["--bg"],
+        "--ui-fg": own["--fg"],
+        "--ui-accent": own["--accent"],
+        "--ui-on-accent": own["--accent-fg"],
+        "--ui-sunken": own["--sidebar-bg"],
+        "--ui-popover": own["--panel-bg"],
+        "--ui-border": own["--border"],
+      });
+    });
+  }
+
+  it("takes an installed theme's accent, background and text as they are", () => {
+    const { vars } = drawn({
+      type: "dark",
+      colors: {
+        "editor.background": "#282a36",
+        "editor.foreground": "#f8f8f2",
+        "button.background": "#bd93f9",
+      },
+    });
+    expect(vars).toMatchObject({
+      "--ui-bg": "#282a36",
+      "--ui-fg": "#f8f8f2",
+      "--ui-accent": "#bd93f9",
+    });
+  });
+
+  it("mixes a translucent colour over the background, and reads hsl()", () => {
+    const { vars } = drawn({
+      type: "dark",
+      colors: {
+        "editor.background": "#000000",
+        "editor.foreground": "#ffffff",
+        "sideBar.background": "#ffffff20",
+        "button.background": "hsl(120, 100%, 50%)",
+      },
+    });
+    expect(vars["--ui-sunken"]).toBe("#202020");
+    expect(vars["--ui-accent"]).toBe("#00ff00");
+  });
+
+  it("leaves out a dark side bar on a light theme, whose text cannot be read on it", () => {
+    const { vars, issues } = drawn({
+      type: "light",
+      colors: {
+        "editor.background": "#ffffff",
+        "editor.foreground": "#000000",
+        "sideBar.background": "#2d3e4c",
+      },
+    });
+    expect(contrastRatio(vars["--ui-fg"], vars["--ui-sunken"])).toBeGreaterThan(7);
+    expect(issues.filter((issue) => issue.against.startsWith("sunken"))).toEqual([]);
+  });
+
+  // Real themes: only the theme's own text or accent may fall short, never a colour made here.
+  it.each(readdirSync(THEMES).filter((file) => file.endsWith(".json")))("%s is drawn", (file) => {
+    const { issues } = drawn(JSON.parse(readFileSync(new URL(file, THEMES), "utf8")));
+    expect(
+      [...new Set(issues.map((issue) => issue.token))].filter(
+        (token) => !["fg", "accent", "on-accent"].includes(token),
+      ),
+    ).toEqual([]);
+  });
+});

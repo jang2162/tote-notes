@@ -54,14 +54,14 @@ export function landing(
 
 /** The ⌃ key of each workspace in `list`: only the shown ones count, so hiding one moves the keys
  * below it up. */
-const keysOf = (list: readonly WorkspaceListItem[]) => {
+export const keysOf = (list: readonly WorkspaceListItem[]) => {
   let shown = 0;
   return list.map((item) => (item.hidden ? null : shortcutHint(shown++)));
 };
 
 /** The workspaces as the section lists them: the ones there are, in their set order. Those with no
  * ID come last from the backend already. */
-const arranged = (list: WorkspaceListItem[]) =>
+export const arranged = (list: WorkspaceListItem[]) =>
   list
     .filter((item) => !item.missing)
     .sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity));
