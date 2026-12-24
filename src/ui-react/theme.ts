@@ -9,7 +9,9 @@ import { DEFAULT_VARIABLES, type Appearance } from "../theme/vscode-theme";
  * The rest is made from them, not taken: in most themes the muted text, the error text and the
  * selection background, as they are, fall under the contrast the parts ask for (react design spec
  * 「테마」). A side background the theme's text cannot be read on is left out too: it is for a text of
- * its own (`sideBar.foreground`), which tote does not read. What floats over the page is not given
+ * its own (`sideBar.foreground`), which tote does not read. An accent that cannot be told from the
+ * background has its lightness moved, its hue kept: the accent alone is changed like this, every
+ * other colour of the theme is only reported (the owner's decision, 2026-12-24). What floats over the page is not given
  * `--panel-bg`: tote's own dialogs lie on `--bg`. */
 export function uiTheme(
   variables: Record<string, string>,
@@ -34,12 +36,15 @@ export function uiTheme(
     bg,
     fg,
     accent,
+    adjustAccent: true,
     sunken: contrastRatio(fg, side) < 3 ? undefined : side,
     border: read("--border", bg),
     danger: read("--danger", bg),
   };
-  if (contrastRatio(onAccent, accent) >= 4.5) input.onAccent = onAccent;
-  return createTheme(input);
+  const made = createTheme(input);
+  // The theme's own text on the accent, if it can be read on the accent as it is drawn.
+  if (contrastRatio(onAccent, made.vars["--ui-accent"]) < 4.5) return made;
+  return createTheme({ ...input, onAccent });
 }
 
 /** Puts `active` on the page for the React screens, as `applyToDocument` does for the rest. */

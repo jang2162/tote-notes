@@ -55,6 +55,23 @@ describe("uiTheme", () => {
     });
   });
 
+  it("moves the lightness of an accent the background hides, and nothing else of the theme", () => {
+    const colors = {
+      "editor.background": "#1e1e1e",
+      "editor.foreground": "#d4d4d4",
+      "button.background": "#0e2f56",
+    };
+    const { vars, issues } = drawn({ type: "dark", colors });
+    expect(vars["--ui-accent"]).not.toBe("#0e2f56");
+    expect(contrastRatio(vars["--ui-accent"], "#1e1e1e")).toBeGreaterThanOrEqual(3);
+    // Still a blue.
+    const [r, g, b] = [1, 3, 5].map((at) => parseInt(vars["--ui-accent"].slice(at, at + 2), 16));
+    expect(b).toBeGreaterThan(g);
+    expect(g).toBeGreaterThan(r);
+    expect(vars).toMatchObject({ "--ui-bg": "#1e1e1e", "--ui-fg": "#d4d4d4" });
+    expect(issues.filter(({ token }) => token.includes("accent"))).toEqual([]);
+  });
+
   it("mixes a translucent colour over the background, and reads hsl()", () => {
     const { vars } = drawn({
       type: "dark",
@@ -82,13 +99,14 @@ describe("uiTheme", () => {
     expect(issues.filter((issue) => issue.against.startsWith("sunken"))).toEqual([]);
   });
 
-  // Real themes: only the theme's own text or accent may fall short, never a colour made here.
+  // Real themes: only the theme's own text may fall short, never the accent or a colour made here.
+  // Two themes (red, tokyo-night) have an accent near the danger fill: said, not
+  // changed.
   it.each(readdirSync(THEMES).filter((file) => file.endsWith(".json")))("%s is drawn", (file) => {
-    const { issues } = drawn(JSON.parse(readFileSync(new URL(file, THEMES), "utf8")));
+    const { vars, issues } = drawn(JSON.parse(readFileSync(new URL(file, THEMES), "utf8")));
+    expect(contrastRatio(vars["--ui-accent"], vars["--ui-bg"])).toBeGreaterThanOrEqual(3);
     expect(
-      [...new Set(issues.map((issue) => issue.token))].filter(
-        (token) => !["fg", "accent", "on-accent"].includes(token),
-      ),
+      issues.filter(({ token, against }) => token !== "fg" && against !== "danger-fill"),
     ).toEqual([]);
   });
 });
