@@ -523,6 +523,7 @@ test("a new order heard during a drag waits for the row to be let go", async ({ 
 });
 
 test("no workspaces under the root says so", async ({ page }) => {
+  plainSettingsOnly();
   await open(page, { workspaces: [] });
   await menu(page, "settings");
   const panel = page.locator(".modal.settings");
