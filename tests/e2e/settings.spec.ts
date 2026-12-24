@@ -1274,15 +1274,18 @@ for (const width of [1440, 760]) {
       ],
     });
     const panel = await openSection(page, "확장");
-    const row = panel.locator(".extension-row.user");
     const lines = (el: HTMLElement | SVGElement) => {
+      // The text's own boxes: one around it (a button's `span`) is no line of its own.
       const range = document.createRange();
-      range.selectNodeContents(el);
+      range.selectNodeContents(document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode()!);
       return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
     };
-    expect(await row.getByRole("button", { name: "제거" }).evaluate(lines)).toBe(1);
-    expect(await row.locator(".extension-name").evaluate(lines)).toBe(1);
-    for (const box of [row.getByRole("checkbox"), ...(await panel.getByRole("radio").all())]) {
+    expect(await panel.getByRole("button", { name: "제거" }).evaluate(lines)).toBe(1);
+    expect(await panel.getByText("Night Theme", { exact: true }).evaluate(lines)).toBe(1);
+    for (const box of [
+      panel.getByRole("checkbox").or(panel.getByRole("switch")),
+      ...(await panel.getByRole("radio").all()),
+    ]) {
       expect((await box.boundingBox())!.width).toBeLessThan(24);
     }
   });
