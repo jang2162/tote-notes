@@ -65,17 +65,65 @@ test("a row is moved with the keys, and the order is saved", async ({ page }) =>
     ]);
 });
 
-test("a row is dragged by its grip", async ({ page }) => {
+const grip = (dialog: Locator, name: string) =>
+  rows(dialog).filter({ hasText: name }).locator('[slot="drag"]');
+const shownKeys = (dialog: Locator) =>
+  rows(dialog).evaluateAll((all) => all.map((row) => /⌃\d/.exec(row.textContent!)?.[0] ?? ""));
+
+/** Takes row `name` by its grip to just inside the top of row `before`, the button still down.
+ * No HTML5 drag reaches the page, as in the app, where wry takes them all. */
+async function drag(page: Page, dialog: Locator, name: string, before: number): Promise<void> {
+  await page.evaluate(() => {
+    for (const type of ["dragenter", "dragover", "drop"])
+      window.addEventListener(type, (event) => event.stopImmediatePropagation(), true);
+  });
+  const from = (await grip(dialog, name).boundingBox())!;
+  const to = (await rows(dialog).nth(before).boundingBox())!;
+  const x = from.x + from.width / 2;
+  await page.mouse.move(x, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, to.y + 2, { steps: 8 });
+}
+
+test("a row is dragged by its grip, and the numbers show the order it would leave", async ({
+  page,
+}) => {
   const dialog = await open(page);
-  const grip = rows(dialog)
-    .nth(2)
-    .getByRole("button", { name: /가계부/ })
-    .first();
-  await grip.dragTo(rows(dialog).nth(0), { targetPosition: { x: 40, y: 3 } });
+  await drag(page, dialog, "가계부", 0);
+  // Not saved yet; the rows are where they were in the page, moved aside.
+  await expect.poll(() => shownKeys(dialog)).toEqual(["⌃2", "⌃3", "⌃1"]);
+  expect((await saved(page)).map((each) => each.order)).toEqual([undefined, undefined, undefined]);
+  const tops = () =>
+    rows(dialog).evaluateAll((all) => all.map((row) => row.getBoundingClientRect().top));
+  const [first, second, dragged] = await tops();
+  expect(dragged).toBeLessThan(first);
+  expect(first).toBeLessThan(second);
+  await page.mouse.up();
   await expect.poll(() => names(dialog)).toEqual(["가계부", "업무", "개인"]);
+  await expect.poll(() => shownKeys(dialog)).toEqual(["⌃1", "⌃2", "⌃3"]);
   await expect
     .poll(async () => (await saved(page)).find((each) => each.name === "가계부")?.order)
     .toBe(0);
+});
+
+test("a drag called off puts the row back, saves nothing and leaves the screen open", async ({
+  page,
+}) => {
+  const dialog = await open(page);
+  await drag(page, dialog, "가계부", 0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  await expect.poll(() => shownKeys(dialog)).toEqual(["⌃1", "⌃2", "⌃3"]);
+  await page.mouse.up();
+  // Off the list's side it goes back too.
+  await drag(page, dialog, "가계부", 0);
+  await page.mouse.move(5, 300, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(() => names(dialog)).toEqual(["업무", "개인", "가계부"]);
+  expect((await saved(page)).map((each) => each.order)).toEqual([undefined, undefined, undefined]);
+  expect(
+    await rows(dialog).evaluateAll((all) => all.map((row) => (row as HTMLElement).style.transform)),
+  ).toEqual(["", "", ""]);
 });
 
 test("a hidden workspace gives up its number, and the box keeps the keys", async ({ page }) => {

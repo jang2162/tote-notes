@@ -112,6 +112,13 @@
     padding-left: 16px;
   }
 
+  /* The row under the pointer goes over the ones that step aside for it. */
+  .tn-dragged {
+    z-index: 1;
+    background: var(--ui-bg);
+    user-select: none;
+  }
+
   .tn-workspace {
     display: flex;
     flex-wrap: wrap;
