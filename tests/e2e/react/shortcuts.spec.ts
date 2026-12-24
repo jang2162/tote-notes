@@ -190,3 +190,215 @@ test("모두 기본값으로 asks first, and the search finds by name and by key
   await search.fill("없는 명령");
   await expect(dialog.getByText("맞는 명령이 없습니다")).toBeVisible();
 });
+
+const withShortcuts = (shortcuts: Record<string, string | null>): Partial<FakeData> => ({
+  settings: { ...defaultFakeData().settings, shortcuts },
+});
+/** The 되돌리기 of the row `name`: the label and the button are its own alone. */
+const resetButton = (dialog: Locator, name: string) =>
+  dialog
+    .locator("div")
+    .filter({ has: dialog.page().getByText(name, { exact: true }) })
+    .filter({ has: dialog.page().getByRole("button", { name: /되돌리기/ }) })
+    .last()
+    .getByRole("button", { name: /되돌리기/ });
+const STALE = "다른 창에서 단축키가 바뀌어 다시 읽었습니다. 다시 해 주세요";
+
+test("되돌리기 offers 바꾸기 for a default another command took on the way", async ({ page }) => {
+  const dialog = await startShortcuts(
+    page,
+    withShortcuts({ "new-memo": null, rename: "CmdOrCtrl+N" }),
+  );
+  const patches = await trackPatches(page);
+  await resetButton(dialog, "새 메모").click();
+  await expect(dialog.getByText("이름 바꾸기… 에 이미 쓰고 있습니다")).toBeVisible();
+  expect(await patches()).toEqual([]);
+  await dialog.getByRole("button", { name: "바꾸기", exact: true }).click();
+  // Both are on their defaults again: neither is in the map.
+  await expect.poll(() => savedMap(page)).toEqual({});
+  await expect(keys(dialog, "새 메모")).toHaveAccessibleName("새 메모 Command N");
+  await expect(keys(dialog, "이름 바꾸기")).toHaveAccessibleName("이름 바꾸기… 없음");
+});
+
+for (const map of <Record<string, string | null>[]>[
+  { rename: "CmdOrCtrl+B" },
+  { "toggle-sidebar": null, rename: "CmdOrCtrl+B" },
+  { "toggle-sidebar": "CmdOrCtrl+Shift+B", rename: "CmdOrCtrl+B" },
+]) {
+  test(`editing one row leaves the rest of the map as it was: ${JSON.stringify(map)}`, async ({
+    page,
+  }) => {
+    const dialog = await startShortcuts(page, withShortcuts(map));
+    await record(dialog, "저장", "Meta+Shift+K");
+    await expect.poll(() => savedMap(page)).toEqual({ ...map, save: "CmdOrCtrl+Shift+K" });
+    await expect(dialog.getByText(STALE)).toHaveCount(0);
+  });
+}
+
+test("an entry saved equal to its default does not make a save look stale", async ({ page }) => {
+  const dialog = await startShortcuts(page, withShortcuts({ save: "CmdOrCtrl+S", rename: null }));
+  await record(dialog, "새 메모", "Meta+Shift+M");
+  await expect.poll(() => savedMap(page)).toEqual({ "new-memo": "CmdOrCtrl+Shift+M" });
+  await expect(dialog.getByText(STALE)).toHaveCount(0);
+});
+
+test("a save that fails is said under its row, and the same key can be tried again", async ({
+  page,
+}) => {
+  const dialog = await startShortcuts(page);
+  await trackPatches(page, 1);
+  await record(dialog, "새 메모", "Meta+Shift+M");
+  await expect(dialog.getByText("오류: 디스크가 가득 찼습니다")).toBeVisible();
+  await expect(keys(dialog, "새 메모")).toHaveAccessibleName("새 메모 Command N");
+  expect(await savedMap(page)).toEqual({});
+  await record(dialog, "새 메모", "Meta+Shift+M");
+  await expect.poll(() => savedMap(page)).toEqual({ "new-memo": "CmdOrCtrl+Shift+M" });
+  await expect(dialog.getByText("디스크가 가득 찼습니다")).toHaveCount(0);
+});
+
+test("모두 기본값으로 that fails says so and keeps the shortcuts, the global one too", async ({
+  page,
+}) => {
+  const seed = withShortcuts({ "new-memo": "CmdOrCtrl+Shift+M" });
+  seed.settings!.globalShortcuts = { "quick-note": null };
+  const dialog = await startShortcuts(page, seed);
+  const patches = await trackPatches(page, 1);
+  const reset = async () => {
+    await dialog.getByRole("button", { name: "모두 기본값으로" }).click();
+    await page
+      .getByRole("dialog", { name: "모든 단축키를 기본값으로 되돌릴까요?" })
+      .getByRole("button", { name: "되돌리기" })
+      .click();
+  };
+  await reset();
+  await expect(dialog.getByText("오류: 디스크가 가득 찼습니다")).toBeVisible();
+  await expect(keys(dialog, "새 메모")).toHaveAccessibleName("새 메모 Shift Command M");
+  await reset();
+  await expect.poll(() => savedMap(page)).toEqual({});
+  await expect(keys(dialog, "빠른 메모")).toHaveAccessibleName("빠른 메모 Control Option N");
+  expect((await patches()).at(-1)).toEqual({
+    shortcuts: {},
+    shortcutsExpected: { "new-memo": "CmdOrCtrl+Shift+M" },
+    globalShortcuts: {},
+  });
+});
+
+test("another window's shortcut ends a recording and is shown; another setting does neither", async ({
+  context,
+}) => {
+  const first = await startWindows(context);
+  const [second] = await Promise.all([nextWindow(first), menu(first, "new-window")]);
+  const dialog = await openSection(first, "단축키");
+  await record(dialog, "새 메모");
+  await second.evaluate(() => window.__tote.backend.patchSettings({ themeMode: "dark" }));
+  await expect(first.locator("html")).toHaveAttribute("data-appearance", "dark");
+  await expect(keys(dialog, "새 메모")).toHaveAccessibleName(/키를 누르세요/);
+  expect(await suspendCalls(first)).toEqual([true]);
+  await second.evaluate(() =>
+    window.__tote.backend.patchSettings({ shortcuts: { save: "CmdOrCtrl+Shift+S" } }),
+  );
+  await expect(keys(dialog, "저장")).toHaveAccessibleName("저장 Shift Command S");
+  await expect(keys(dialog, "새 메모")).toHaveAccessibleName("새 메모 Command N");
+  await expect.poll(() => suspendCalls(first)).toEqual([true, false]);
+});
+
+test("the keys pressed while recording reach nothing else, and its keyup neither", async ({
+  page,
+}) => {
+  const dialog = await startShortcuts(page);
+  await page.evaluate(() => {
+    const heard: string[] = [];
+    Object.assign(window, { heard });
+    // Where the app's own menu keys and the editor would hear them.
+    for (const type of ["keydown", "keyup"] as const)
+      document.addEventListener(type, (event) => {
+        if (!event.defaultPrevented) heard.push(`${type} ${event.code}`);
+      });
+  });
+  const heard = () => page.evaluate(() => (window as unknown as { heard: string[] }).heard);
+  await record(dialog, "이름 바꾸기");
+  await page.keyboard.down("KeyN");
+  expect((await heard()).filter((each) => each.startsWith("keydown"))).toEqual([]);
+  await page.keyboard.up("KeyN");
+  await page.keyboard.down("Alt");
+  await page.keyboard.down("Space");
+  await expect.poll(() => savedMap(page)).toEqual({ rename: "Alt+Space" });
+  await page.keyboard.up("Space");
+  await page.keyboard.up("Alt");
+  // Space let go over the field would press it, and record again.
+  await expect(keys(dialog, "이름 바꾸기")).toHaveAccessibleName("이름 바꾸기… Option Space");
+  expect(await savedMap(page)).toEqual({ rename: "Alt+Space" });
+  expect((await heard()).filter((each) => each.startsWith("keydown"))).toEqual([]);
+});
+
+test("a recording ends when the window or the field loses the keys", async ({ page }) => {
+  const dialog = await startShortcuts(page);
+  await record(dialog, "새 메모");
+  // What a window losing the keys sends: the field its blur, then the window's own.
+  await page.evaluate(() => {
+    const field = document.activeElement!;
+    field.dispatchEvent(new FocusEvent("blur"));
+    field.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    window.dispatchEvent(new Event("blur"));
+  });
+  await expect(keys(dialog, "새 메모")).toHaveAccessibleName("새 메모 Command N");
+  await expect.poll(() => suspendCalls(page)).toEqual([true, false]);
+  await record(dialog, "새 메모");
+  await dialog.getByRole("searchbox", { name: "명령 검색" }).focus();
+  await expect.poll(() => suspendCalls(page)).toEqual([true, false, true, false]);
+  await page.keyboard.type("abc");
+  await expect(dialog.getByRole("searchbox", { name: "명령 검색" })).toHaveValue("abc");
+});
+
+test("a keypad key is its main-row twin; ⌘keypad ↩ is a key of its own", async ({ page }) => {
+  const dialog = await startShortcuts(page, withShortcuts({ rename: "CmdOrCtrl+1" }));
+  await record(dialog, "새 메모", "Meta+Numpad1");
+  await expect(dialog.getByText("이름 바꾸기… 에 이미 쓰고 있습니다")).toBeVisible();
+  await dialog.getByRole("button", { name: "바꾸기", exact: true }).click();
+  await expect.poll(() => savedMap(page)).toEqual({ "new-memo": "CmdOrCtrl+1" });
+  // The keypad's ＋ is not taken: recording goes on until a key it takes.
+  await record(dialog, "저장", "Meta+NumpadAdd");
+  await expect(keys(dialog, "저장")).toHaveAccessibleName(/키를 누르세요/);
+  await page.keyboard.press("Meta+NumpadEnter");
+  await expect
+    .poll(() => savedMap(page))
+    .toEqual({ "new-memo": "CmdOrCtrl+1", save: "CmdOrCtrl+NumpadEnter" });
+});
+
+const savedGlobal = (page: Page) =>
+  page.evaluate(() => window.__tote.backend.data.settings.globalShortcuts ?? {});
+
+test("the global key is recorded, cleared and put back, and hides an editor key with a warning", async ({
+  page,
+}) => {
+  const dialog = await startShortcuts(page);
+  const patches = await trackPatches(page);
+  await record(dialog, "빠른 메모", "Control+Alt+Shift+N");
+  await expect.poll(() => savedGlobal(page)).toEqual({ "quick-note": "Ctrl+Alt+Shift+N" });
+  expect(await patches()).toEqual([{ globalShortcuts: { "quick-note": "Ctrl+Alt+Shift+N" } }]);
+  expect(await suspendCalls(page)).toEqual([true, false]);
+  await resetButton(dialog, "빠른 메모").click();
+  await expect.poll(() => savedGlobal(page)).toEqual({});
+  await record(dialog, "빠른 메모", "Backspace");
+  await expect.poll(() => savedGlobal(page)).toEqual({ "quick-note": null });
+  await record(dialog, "빠른 메모", "Meta+L");
+  await expect.poll(() => savedGlobal(page)).toEqual({ "quick-note": "CmdOrCtrl+L" });
+  await expect(dialog.getByText("편집기의 selectLine 을 가립니다")).toBeVisible();
+});
+
+test("a global key macOS would not take is said in its row, as a recording ends too", async ({
+  page,
+}) => {
+  const REFUSED = "다른 앱이 쓰고 있어 등록하지 못했습니다";
+  const dialog = await startShortcuts(page, { refusedGlobalKeys: ["Ctrl+Alt+N"] });
+  await expect(dialog.getByText(REFUSED)).toBeVisible();
+  await record(dialog, "빠른 메모", "Control+Alt+Shift+N");
+  await expect(dialog.getByText(REFUSED)).toHaveCount(0);
+  // Another app took it while the keys were off for a recording.
+  await record(dialog, "저장");
+  await page.evaluate(() => {
+    window.__tote.backend.data.refusedGlobalKeys = ["Ctrl+Alt+Shift+N"];
+  });
+  await page.keyboard.press("Escape");
+  await expect(dialog.getByText(REFUSED)).toBeVisible();
+});

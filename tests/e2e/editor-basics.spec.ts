@@ -3,7 +3,16 @@ import { expect, test, type Page } from "@playwright/test";
 import { WRAP_LIMIT } from "../../src/app/docs";
 import { defaultFakeData, fakeMemo } from "../../src/backend/fake";
 import { DEFAULT_EDITOR_SETTINGS, type SettingsPatch } from "../../src/backend/types";
-import { menu, nextWindow, paneSession, start, startWindows } from "./helpers";
+import {
+  flip,
+  menu,
+  nextWindow,
+  paneSession,
+  settingsScreen,
+  start,
+  startWindows,
+  toggle,
+} from "./helpers";
 
 // Editor basics spec: bracket matching, the wrap and indent settings, the character count, folding.
 
@@ -46,12 +55,12 @@ test("the settings screen's editor settings apply in every window at once", asyn
   }
 
   await menu(first, "settings");
-  const panel = first.locator(".modal.settings");
+  const panel = settingsScreen(first);
   await panel.getByRole("tab", { name: "모양", exact: true }).click();
   // The default is the editor as it was: wrapping, two spaces, markers, no count.
-  await expect(panel.getByRole("checkbox", { name: "줄 바꿈" })).toBeChecked();
-  await expect(panel.getByRole("checkbox", { name: "접기 표시" })).toBeChecked();
-  await expect(panel.getByRole("checkbox", { name: "글자 수 보이기" })).not.toBeChecked();
+  await expect(toggle(panel, "줄 바꿈")).toBeChecked();
+  await expect(toggle(panel, "접기 표시")).toBeChecked();
+  await expect(toggle(panel, "글자 수 보이기")).not.toBeChecked();
   await expect(panel.getByRole("combobox", { name: "들여쓰기" })).toHaveValue("spaces-2");
   await expect(panel.getByRole("combobox", { name: "들여쓰기" }).locator("option")).toHaveText([
     "공백 2",
@@ -59,9 +68,9 @@ test("the settings screen's editor settings apply in every window at once", asyn
     "탭",
   ]);
 
-  await panel.getByRole("checkbox", { name: "줄 바꿈" }).uncheck();
-  await panel.getByRole("checkbox", { name: "접기 표시" }).uncheck();
-  await panel.getByRole("checkbox", { name: "글자 수 보이기" }).check();
+  await flip(panel, "줄 바꿈");
+  await flip(panel, "접기 표시");
+  await flip(panel, "글자 수 보이기");
   await panel.getByRole("combobox", { name: "들여쓰기" }).selectOption("tab");
   for (const page of [first, second]) {
     await expect.poll(() => wraps(page)).toBe(false);

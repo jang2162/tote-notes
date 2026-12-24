@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import type { FakeData } from "../../../src/backend/fake";
-import { quietErrors, start } from "../helpers";
+import { menu, nextWindow, quietErrors, start, startWindows } from "../helpers";
 import { expect, openSection, test } from "./parts";
 
 // 설정 › 워크스페이스 drawn with React (`ReorderList`): what workspace-settings.spec.ts and
@@ -185,4 +185,54 @@ test("a workspace without an id cannot be hidden and stays last; none at all say
   await page.keyboard.press("Escape");
   await openSection(page, "워크스페이스");
   await expect(dialog.getByText("워크스페이스 루트에 워크스페이스가 없습니다.")).toBeVisible();
+});
+
+test("a row dragged past the ones without an id lands before them", async ({ page }) => {
+  const dialog = await open(page, {
+    workspaces: [listed("업무"), listed("개인"), listed("가계부", { orderable: false })],
+  });
+  await grip(dialog, "업무").hover();
+  await page.mouse.down();
+  const last = (await rows(dialog).nth(2).boundingBox())!;
+  await page.mouse.move(last.x + 20, last.y + last.height + 30, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(() => names(dialog)).toEqual(["개인", "업무", "가계부"]);
+});
+
+test("another window's order is shown at once", async ({ context }) => {
+  const first = await startWindows(context, {
+    workspaces: [listed("업무", { open: true, windows: 1 }), listed("개인"), listed("가계부")],
+  });
+  const [second] = await Promise.all([nextWindow(first), menu(first, "new-window")]);
+  const dialog = await openSection(second, "워크스페이스");
+  await expect.poll(() => names(dialog)).toEqual(["업무", "개인", "가계부"]);
+  await first.evaluate(() =>
+    window.__tote.backend.setWorkspaceOrder(["/fake/가계부", "/fake/업무", "/fake/개인"], []),
+  );
+  await expect.poll(() => names(dialog)).toEqual(["가계부", "업무", "개인"]);
+});
+
+test("a new name already there, or a workspace opened meanwhile, is refused and said", async ({
+  page,
+}) => {
+  const dialog = await open(page);
+  const rename = async (to: string) => {
+    await dialog.getByRole("button", { name: "개인 이름 바꾸기" }).click();
+    const prompt = page.getByRole("dialog", { name: "새 워크스페이스 이름" });
+    await prompt.getByRole("textbox").fill(to);
+    await page.keyboard.press("Enter");
+    await expect(prompt).toHaveCount(0);
+  };
+  await rename("가계부");
+  await expect(dialog.getByText("같은 이름이 이미 있습니다")).toBeVisible();
+  await page.evaluate(() => {
+    const listed = window.__tote.backend.data.workspaces.find((each) => each.name === "개인")!;
+    Object.assign(listed, { open: true, windows: 1 });
+  });
+  await rename("새 이름");
+  await expect(
+    dialog.getByText("열린 창을 닫거나 다른 워크스페이스로 바꾼 뒤 바꿀 수 있습니다"),
+  ).toBeVisible();
+  // Read again, the row says it is open now.
+  await expect(rows(dialog).nth(1)).toContainText("열림");
 });

@@ -1,13 +1,13 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { fakeMemo } from "../../src/backend/fake";
-import { menu, start } from "./helpers";
+import { menu, plainSettingsOnly, settingsScreen, start } from "./helpers";
 
 /** The controls under `root` whose focus ring a scrolling or clipping box cuts: each is focused as
  * Tab would focus it — scrolled into view — and its ring (the outline outside the border) must lie
  * inside the visible box of every ancestor that clips. */
 async function clippedRings(root: Locator): Promise<string[]> {
-  return root.evaluate((root) => {
+  return root.evaluate(async (root) => {
     const controls = root.querySelectorAll<HTMLElement>(
       "button, input, select, textarea, [tabindex]:not([tabindex='-1'])",
     );
@@ -16,15 +16,25 @@ async function clippedRings(root: Locator): Promise<string[]> {
       if (control.getClientRects().length === 0 || control.matches(":disabled")) continue;
       // As Tab brings a control into view: to the nearest edge, where a ring is most often cut.
       // With its ring drawn as Tab draws it: WebKit draws none on a button a script focuses.
+      // React's parts draw it a frame later, and only when the last thing pressed was a key.
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
       control.focus({ preventScroll: true, focusVisible: true });
       control.scrollIntoView({ block: "nearest", inline: "nearest" });
-      const style = getComputedStyle(control);
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      // React's switch, box and radio hide their input: the ring is on what is drawn beside it.
+      const beside = [...(control.closest("label")?.querySelectorAll("*") ?? [])].find(
+        (each) => each !== control && getComputedStyle(each).outlineStyle !== "none",
+      );
+      const drawn = control.matches("input[type=checkbox], input[type=radio]")
+        ? (beside ?? control)
+        : control;
+      const style = getComputedStyle(drawn);
       const ring =
         style.outlineStyle === "none"
           ? 0
           : parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
-      const own = control.getBoundingClientRect();
-      for (let box = control.parentElement; box; box = box.parentElement) {
+      const own = drawn.getBoundingClientRect();
+      for (let box = drawn.parentElement; box; box = box.parentElement) {
         const clip = getComputedStyle(box);
         if (clip.overflowX === "visible" && clip.overflowY === "visible") continue;
         const edge = box.getBoundingClientRect();
@@ -56,7 +66,7 @@ async function clippedRings(root: Locator): Promise<string[]> {
 
 async function eachSection(page: Page): Promise<Locator> {
   await menu(page, "settings");
-  return page.locator(".modal.settings");
+  return settingsScreen(page);
 }
 
 for (const scheme of ["light", "dark"] as const) {
@@ -151,6 +161,7 @@ for (const scheme of ["light", "dark"] as const) {
   test(`the focus ring and the checkboxes are in the accent colour (${scheme})`, async ({
     page,
   }) => {
+    plainSettingsOnly();
     await page.emulateMedia({ colorScheme: scheme });
     await start(page);
     const panel = await eachSection(page);

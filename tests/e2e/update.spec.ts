@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { fakeMemo } from "../../src/backend/fake";
-import { menu, quietErrors, start } from "./helpers";
+import { menu, quietErrors, settingsScreen, start } from "./helpers";
 
 // That the button goes up in every window, later ones too, and that only the menu's check asks
 // — in one window — is Rust's (`a_found_update_puts_its_button_up_in_every_window`,
@@ -195,7 +195,7 @@ test("an update offer opens over the settings screen and Escape closes only it",
 }) => {
   await start(page);
   await menu(page, "settings");
-  const settings = page.locator(".modal.settings");
+  const settings = settingsScreen(page);
   await expect(settings).toBeVisible();
   await offer(page);
   await expect(dialog(page)).toBeVisible();

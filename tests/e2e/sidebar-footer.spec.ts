@@ -1,14 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { fakeMemo } from "../../src/backend/fake";
-import { menu, sidebarWidth, start } from "./helpers";
+import { menu, settingsScreen, sidebarWidth, start } from "./helpers";
 
 // The row at the foot of the sidebar: the settings button always, the update button beside it
 // when there is a newer version. What the update button does is update.spec.ts's.
 
 const settingsButton = (page: Page) => page.getByRole("button", { name: "설정", exact: true });
 const updateButton = (page: Page) => page.locator(".update-button");
-const settingsScreen = (page: Page) => page.locator(".modal.settings");
 const box = async (page: Page, selector: string) => (await page.locator(selector).boundingBox())!;
 const announce = (page: Page, version = "0.2.0") =>
   page.evaluate(

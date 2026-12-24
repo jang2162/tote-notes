@@ -3,14 +3,25 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { LONG_LINE_LIMIT } from "../../src/app/docs";
 import { fakeFile, fakeMemo } from "../../src/backend/fake";
 import { DEFAULT_EDITOR_SETTINGS } from "../../src/backend/types";
-import { menu, nextWindow, paneSession, ready, start, startWindows } from "./helpers";
+import {
+  flip,
+  menu,
+  nextWindow,
+  paneSession,
+  plainSettingsOnly,
+  ready,
+  settingsScreen,
+  start,
+  startWindows,
+  toggle,
+} from "./helpers";
 
 const PKG = { name: "night", publisher: "someone", version: "1.0.0", displayName: "Night Theme" };
 
 /** Opens the settings screen and picks the section whose tab reads `name`. */
 async function openSection(page: Page, name: string): Promise<Locator> {
   await menu(page, "settings");
-  const panel = page.locator(".modal.settings");
+  const panel = settingsScreen(page);
   await section(panel, name);
   return panel;
 }
@@ -22,9 +33,10 @@ async function section(panel: Locator, name: string): Promise<void> {
 test("the settings screen shows the root, the themes and the extensions, and saves changes", async ({
   page,
 }) => {
+  plainSettingsOnly();
   await start(page);
   await menu(page, "settings");
-  const panel = page.locator(".modal.settings");
+  const panel = settingsScreen(page);
   await expect(panel.getByRole("tab")).toHaveText([
     "일반",
     "워크스페이스",
@@ -57,6 +69,7 @@ test("the settings screen shows the root, the themes and the extensions, and sav
 });
 
 test("installing, replacing, disabling and removing a user extension", async ({ page }) => {
+  plainSettingsOnly();
   await start(page, {
     packages: { "/pkg/night.vsix": PKG, "/pkg/night2.vsix": { ...PKG, version: "2.0.0" } },
     picks: ["/pkg/night.vsix", "/pkg/night2.vsix"],
@@ -85,6 +98,7 @@ test("installing, replacing, disabling and removing a user extension", async ({ 
 });
 
 test("precedence is a radio and problems are listed", async ({ page }) => {
+  plainSettingsOnly();
   await start(page);
   const panel = await openSection(page, "확장");
   await panel.locator("input[name=precedence][value=bundled]").check();
@@ -99,19 +113,20 @@ test("precedence is a radio and problems are listed", async ({ page }) => {
 test("the update check switch saves updates.autoCheck", async ({ page }) => {
   await start(page);
   const panel = await openSection(page, "일반");
-  const box = panel.getByRole("checkbox", { name: "실행할 때 업데이트 확인" });
+  const box = toggle(panel, "실행할 때 업데이트 확인");
   await expect(box).toBeChecked();
-  await box.uncheck();
+  await flip(panel, "실행할 때 업데이트 확인");
   await expect
     .poll(() => page.evaluate(() => window.__tote.backend.data.settings.updates))
     .toEqual({ autoCheck: false });
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
   await openSection(page, "일반");
-  await expect(page.getByRole("checkbox", { name: "실행할 때 업데이트 확인" })).not.toBeChecked();
+  await expect(toggle(settingsScreen(page), "실행할 때 업데이트 확인")).not.toBeChecked();
 });
 
 test("Escape closes only the confirmation on top of the settings screen", async ({ page }) => {
+  plainSettingsOnly();
   await start(page, {
     packages: { "/pkg/night.vsix": PKG },
     picks: ["/pkg/night.vsix"],
@@ -127,7 +142,7 @@ test("Escape closes only the confirmation on top of the settings screen", async 
   await page.keyboard.press("Escape");
   await expect(page.locator(".modal.confirm")).toHaveCount(0);
   await expect(panel).toBeVisible();
-  await expect(panel.locator(".extension-row", { hasText: "Night Theme" })).toBeVisible();
+  await expect(panel.getByText("Night Theme", { exact: true })).toBeVisible();
 });
 
 test("installing an extension makes the next file read its language files again", async ({
@@ -156,7 +171,7 @@ test("installing an extension makes the next file read its language files again"
   const before = await reads();
   const panel = await openSection(page, "확장");
   await panel.locator("button", { hasText: "파일에서 설치…" }).click();
-  await expect(panel.locator(".extension-row", { hasText: "Night Theme" })).toBeVisible();
+  await expect(panel.getByText("Night Theme", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.locator(".memo-row", { hasText: "b" }).first().click();
   await expect.poll(reads).toBeGreaterThan(before);
@@ -198,6 +213,7 @@ for (const leaving of [false, true]) {
 }
 
 test("a manifest problem is listed with its path", async ({ page }) => {
+  plainSettingsOnly();
   await start(page, {
     problems: [{ path: "/ext/broken@1.0.0", message: "package.json 을 읽을 수 없습니다" }],
   });
@@ -212,7 +228,7 @@ test("a manifest problem is listed with its path", async ({ page }) => {
 test("an unsaved root survives another setting being saved", async ({ page }) => {
   await start(page);
   await menu(page, "settings");
-  const panel = page.locator(".modal.settings");
+  const panel = settingsScreen(page);
   await panel.locator("input[name=workspaceRoot]").fill("~/아직");
   await section(panel, "모양");
   await panel.getByRole("combobox", { name: "테마" }).selectOption({ label: "다크" });
@@ -238,7 +254,7 @@ test("saving a theme keeps a switch flipped a moment before", async ({ page }) =
     ],
   });
   const panel = await openSection(page, "확장");
-  await expect(panel.locator(".extension-row", { hasText: "Night Theme" })).toBeVisible();
+  await expect(panel.getByText("Night Theme", { exact: true })).toBeVisible();
   // The backend takes the switch; the screen has not heard of it when the theme is saved.
   await page.evaluate(async () => {
     const backend = window.__tote.backend;
@@ -262,6 +278,7 @@ test("saving a theme keeps a switch flipped a moment before", async ({ page }) =
 // settings itself — once, at the next settings read, which is where a screen that reads the
 // whole settings and writes them back would pick up the old value.
 test("two settings screens do not undo each other", async ({ page }) => {
+  plainSettingsOnly();
   await start(page);
   const panel = await openSection(page, "확장");
   await expect(panel.locator(".extension-row").first()).toBeVisible();
@@ -292,9 +309,9 @@ test("a second ⌘, does not pile a second settings screen", async ({ page }) =>
   await start(page);
   await menu(page, "settings");
   await menu(page, "settings");
-  await expect(page.locator(".modal.settings")).toHaveCount(1);
+  await expect(settingsScreen(page)).toHaveCount(1);
   await page.keyboard.press("Escape");
-  await expect(page.locator(".modal.settings")).toHaveCount(0);
+  await expect(settingsScreen(page)).toHaveCount(0);
 });
 
 test("a theme an older build saved for an appearance is neither offered nor drawn", async ({
@@ -359,7 +376,7 @@ test("a theme a user extension brings changes nothing drawn until it is picked, 
     .toBe("Dark+");
   await section(panel, "확장");
   await panel.locator("button", { hasText: "파일에서 설치…" }).click();
-  await expect(panel.locator(".extension-row", { hasText: "Night Theme" })).toBeVisible();
+  await expect(panel.getByText("Night Theme", { exact: true })).toBeVisible();
   // The window has read the registry with Night and Day ahead of the bundled themes (precedence
   // 「user」, the default), and the refresh after it is done.
   await expect
@@ -423,7 +440,7 @@ test("a theme picked from an installed extension is drawn whatever the OS, in an
 
   const panel = await openSection(page, "확장");
   await panel.locator("button", { hasText: "파일에서 설치…" }).click();
-  await expect(panel.locator(".extension-row", { hasText: "Night Theme" })).toBeVisible();
+  await expect(panel.getByText("Night Theme", { exact: true })).toBeVisible();
   await section(panel, "모양");
   const picker = panel.getByRole("combobox", { name: "테마" });
   // In the registry's order: the user's extension first (precedence 「user」, the default).
@@ -460,15 +477,20 @@ test("switching the picked theme's extension off draws as auto and keeps the pic
   await page.emulateMedia({ colorScheme: "light" });
   const panel = await openSection(page, "확장");
   await panel.locator("button", { hasText: "파일에서 설치…" }).click();
-  const row = panel.locator(".extension-row", { hasText: "Night Theme" });
-  await expect(row).toBeVisible();
+  await expect(panel.getByText("Night Theme", { exact: true })).toBeVisible();
+  // Its one on/off: 「활성」 on the plain screen, by the extension's name on React's.
+  const enabled = panel.getByRole("checkbox").or(panel.getByRole("switch"));
+  const press = async () => {
+    await enabled.focus();
+    await page.keyboard.press("Space");
+  };
   await section(panel, "모양");
   const picker = panel.getByRole("combobox", { name: "테마" });
   await picker.selectOption({ label: "Night" });
   await expect.poll(() => pageBg(page)).toBe("#000000");
 
   await section(panel, "확장");
-  await row.locator("input[type=checkbox]").uncheck();
+  await press();
   await expect
     .poll(() => page.evaluate(() => window.__tote.backend.data.settings.extensions.disabled))
     .toEqual(["someone.night"]);
@@ -488,7 +510,7 @@ test("switching the picked theme's extension off draws as auto and keeps the pic
   ]);
 
   await section(panel, "확장");
-  await row.locator("input[type=checkbox]").check();
+  await press();
   await expect.poll(() => pageBg(page)).toBe("#000000");
   await section(panel, "모양");
   await expect(picker.locator("option:checked")).toHaveText("Night");
@@ -505,9 +527,9 @@ test("the root field shows the default root, and its folder dialog opens at the 
     picks: ["/Users/me/메모들"],
   });
   await menu(page, "settings");
-  const root = page.locator(".modal.settings input[name=workspaceRoot]");
+  const root = settingsScreen(page).locator("input[name=workspaceRoot]");
   await expect(root).toHaveAttribute("placeholder", "~/.tote");
-  await page.locator(".modal.settings button", { hasText: "폴더 선택…" }).click();
+  await settingsScreen(page).getByRole("button", { name: "폴더 선택…" }).click();
   await expect(root).toHaveValue("/Users/me/메모들");
   // The root in use, not the default: the settings name another one.
   expect(await page.evaluate(() => window.__tote.backend.data.folderStarts)).toEqual([
@@ -521,8 +543,8 @@ test("a folder dialog that fails says so instead of vanishing", async ({ page })
     window.__tote.backend.pickFolder = () => Promise.reject(new Error("dialog failed"));
   });
   await menu(page, "settings");
-  await page.locator(".modal.settings button", { hasText: "폴더 선택…" }).click();
-  await expect(page.locator(".modal.settings .modal-error")).not.toHaveText("");
+  await settingsScreen(page).getByRole("button", { name: "폴더 선택…" }).click();
+  await expect(settingsScreen(page)).toContainText("dialog failed");
 });
 
 // Replacing an extension with the same version installs a new folder; what was read from the
@@ -550,15 +572,16 @@ test("replacing an extension with the same version makes the next file read agai
     page.evaluate(() => (window as unknown as { configReads: string[] }).configReads.length);
   const panel = await openSection(page, "확장");
   await panel.locator("button", { hasText: "파일에서 설치…" }).click();
-  await expect(panel.locator(".extension-row", { hasText: "Night Theme" })).toBeVisible();
+  await expect(panel.getByText("Night Theme", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.locator(".memo-row", { hasText: "a" }).first().click();
   await expect.poll(reads).toBeGreaterThan(0);
   const before = await reads();
   await openSection(page, "확장");
   await panel.locator("button", { hasText: "파일에서 설치…" }).click();
-  await page.locator(".modal.confirm button", { hasText: "교체" }).click();
-  await expect(panel.locator(".extension-row", { hasText: "Night Theme" })).toBeVisible();
+  await page.getByRole("button", { name: "교체", exact: true }).click();
+  await expect(page.getByRole("button", { name: "교체", exact: true })).toHaveCount(0);
+  await expect(panel.getByText("Night Theme", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.locator(".memo-row", { hasText: "b" }).first().click();
   await expect.poll(reads).toBeGreaterThan(before);
@@ -699,7 +722,7 @@ test("the editor font size follows the setting but the large text viewer stays a
 test("settings open on 일반 and remember the last section in the window", async ({ page }) => {
   await start(page);
   await menu(page, "settings");
-  const panel = page.locator(".modal.settings");
+  const panel = settingsScreen(page);
   const selected = panel.locator("[role=tab][aria-selected=true]");
   await expect(selected).toHaveText("일반");
   await expect(panel.getByRole("tabpanel")).toHaveCount(1);
@@ -727,6 +750,7 @@ test("settings open on 일반 and remember the last section in the window", asyn
 });
 
 test("the editor section saves line numbers, font size and font at once", async ({ page }) => {
+  plainSettingsOnly();
   await start(page);
   await page.evaluate(() => {
     const backend = window.__tote.backend;
@@ -804,6 +828,7 @@ test("a font size with a fraction is saved as the whole number nearest it", asyn
 });
 
 test("a font size or font whose save failed is sent again as it is", async ({ page }) => {
+  plainSettingsOnly();
   await start(page);
   await page.evaluate(() => {
     const backend = window.__tote.backend;
@@ -856,9 +881,10 @@ test("a font size or font whose save failed is sent again as it is", async ({ pa
 });
 
 test("the root is saved with 적용 or Enter and only 닫기 is primary", async ({ page }) => {
+  plainSettingsOnly();
   await start(page);
   await menu(page, "settings");
-  const panel = page.locator(".modal.settings");
+  const panel = settingsScreen(page);
   const root = panel.getByLabel("워크스페이스 루트");
   const saved = () => page.evaluate(() => window.__tote.backend.data.settings.workspaceRoot);
   await expect(root).toHaveAttribute("name", "workspaceRoot");
@@ -888,11 +914,11 @@ test("closing the settings, by Escape or 「닫기」, ends every config subscri
     );
   for (const close of ["Escape", "닫기"]) {
     await menu(page, "settings");
-    await expect(page.locator(".modal.settings")).toBeVisible();
+    await expect(settingsScreen(page)).toBeVisible();
     expect(await listening(), close).toBeGreaterThan(0);
     if (close === "Escape") await page.keyboard.press("Escape");
     else await page.getByRole("button", { name: "닫기", exact: true }).click();
-    await expect(page.locator(".modal.settings")).toHaveCount(0);
+    await expect(settingsScreen(page)).toHaveCount(0);
     await expect.poll(listening, { message: close }).toBe(0);
   }
 });
@@ -910,15 +936,15 @@ test("the 모양 section holds the theme, editor and sidebar settings, each unde
       shown.getByRole("heading", { name: "테마" }),
       shown.getByRole("combobox", { name: "테마" }),
       shown.getByRole("heading", { name: "편집기" }),
-      shown.getByRole("checkbox", { name: "줄번호 표시" }),
-      shown.getByRole("checkbox", { name: "접기 표시" }),
-      shown.getByRole("checkbox", { name: "줄 바꿈" }),
+      toggle(shown, "줄번호 표시"),
+      toggle(shown, "접기 표시"),
+      toggle(shown, "줄 바꿈"),
       shown.getByRole("combobox", { name: "들여쓰기" }),
       shown.getByRole("spinbutton", { name: "글꼴 크기" }),
       shown.getByRole("textbox", { name: "글꼴" }),
-      shown.getByRole("checkbox", { name: "글자 수 보이기" }),
+      toggle(shown, "글자 수 보이기"),
       shown.getByRole("heading", { name: "사이드바" }),
-      shown.getByRole("checkbox", { name: "메모 목록에 내용 미리보기" }),
+      toggle(shown, "메모 목록에 내용 미리보기"),
     ].map(async (control) => (await control.boundingBox())!.y),
   );
   expect(tops).toEqual([...tops].sort((a, b) => a - b));
@@ -989,7 +1015,7 @@ test("the theme mode reaches every window, and the screen shows a mode saved els
   for (const page of [first, second]) await page.emulateMedia({ colorScheme: "light" });
   const drawnAs = (page: Page) => page.evaluate(() => document.documentElement.dataset.appearance);
   await menu(second, "settings");
-  await section(second.locator(".modal.settings"), "모양");
+  await section(settingsScreen(second), "모양");
   const panel = await openSection(first, "모양");
   await panel.getByRole("combobox", { name: "테마" }).selectOption({ label: "다크" });
   for (const page of [first, second]) await expect.poll(() => drawnAs(page)).toBe("dark");
@@ -997,9 +1023,10 @@ test("the theme mode reaches every window, and the screen shows a mode saved els
 });
 
 test("the settings dialog is a labelled modal and its sections are tabs", async ({ page }) => {
+  plainSettingsOnly();
   await start(page);
   await menu(page, "settings");
-  const panel = page.locator(".modal.settings");
+  const panel = settingsScreen(page);
   await expect(panel).toHaveAttribute("aria-modal", "true");
   await expect(page.getByRole("dialog", { name: "설정" })).toBeVisible();
   const title = await panel.getAttribute("aria-labelledby");
@@ -1125,6 +1152,7 @@ test("a new font size remeasures the open editors, so the line numbers stay with
 });
 
 test("the general section sets the trash retention", async ({ page }) => {
+  plainSettingsOnly();
   await start(page);
   await page.evaluate(() => {
     const backend = window.__tote.backend;

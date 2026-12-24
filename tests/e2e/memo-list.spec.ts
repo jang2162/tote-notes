@@ -2,13 +2,16 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { defaultFakeData, fakeMemo } from "../../src/backend/fake";
 import {
+  flip,
   holdSaveAnswers,
   memoWrites,
   menu,
   openWindow,
   paneSession,
+  settingsScreen,
   start,
   startWindows,
+  toggle,
 } from "./helpers";
 
 // The sidebar's memo list (spec 2026-10-30 「메모 목록 기능 묶음」): renaming from a row's context
@@ -418,10 +421,10 @@ test("turning the preview off in settings applies to every window at once", asyn
   const second = await openWindow(context, "ws-2");
   await expect(row(second, "가").locator(".memo-preview")).toHaveText("본문");
   await menu(first, "settings");
-  await first.locator(".modal.settings").getByRole("tab", { name: "모양", exact: true }).click();
-  const box = first.getByRole("checkbox", { name: "메모 목록에 내용 미리보기" });
+  await settingsScreen(first).getByRole("tab", { name: "모양", exact: true }).click();
+  const box = toggle(settingsScreen(first), "메모 목록에 내용 미리보기");
   await expect(box).toBeChecked();
-  await box.uncheck();
+  await flip(settingsScreen(first), "메모 목록에 내용 미리보기");
   for (const page of [first, second]) {
     await expect(row(page, "가").locator(".memo-preview")).toHaveCount(0);
     expect((await row(page, "가").boundingBox())?.height).toBe(28);

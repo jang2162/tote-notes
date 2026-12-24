@@ -1,4 +1,4 @@
-import { expect, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 
 import {
   defaultFakeData,
@@ -338,4 +338,27 @@ export async function holdSaveAnswers(page: Page): Promise<() => Promise<void>> 
       (window as unknown as { releaseSaveAnswers(): void }).releaseSaveAnswers();
       return new Promise<void>((resolve) => setTimeout(resolve, 0));
     });
+}
+
+/** The settings screen, the plain one or React's (`TOTE_REACT_PARTS`). */
+export const settingsScreen = (page: Page): Locator =>
+  page.getByRole("dialog", { name: "설정", exact: true });
+
+/** The on/off setting `name`: a checkbox on the plain screen, a switch on React's. */
+export const toggle = (panel: Locator, name: string): Locator =>
+  panel
+    .getByRole("checkbox", { name, exact: true })
+    .or(panel.getByRole("switch", { name, exact: true }));
+
+/** Turns it over with the keys: the switch's own box is not drawn, so the mouse cannot press it. */
+export async function flip(panel: Locator, name: string): Promise<void> {
+  await toggle(panel, name).focus();
+  await panel.page().keyboard.press("Space");
+}
+
+/** For a test of the plain settings screen's own markup: left out of a run that draws the screen
+ * with React. Its like is in tests/e2e/react, which runs always. */
+export function plainSettingsOnly(): void {
+  const parts = (process.env.TOTE_REACT_PARTS ?? "").split(",");
+  test.skip(parts.includes("settings"), "tests/e2e/react holds the React screen to the same");
 }

@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { defaultFakeData, type FakeData } from "../../src/backend/fake";
 import type { SettingsPatch } from "../../src/backend/types";
-import { menu, start } from "./helpers";
+import { flip, menu, plainSettingsOnly, settingsScreen, start, toggle } from "./helpers";
 
 // Global quick note spec (docs/superpowers/specs/2026-11-14-tote-notes-global-quick-note-design.md).
 // The real global key and the menu bar icon are the native side's: here 빠른 메모 arrives as the
@@ -30,10 +30,11 @@ const memoCount = (page: Page) =>
 const quickNote = (page: Page) => page.evaluate(() => window.__tote.backend.quickNote());
 
 async function openShortcuts(page: Page, seed: Partial<FakeData> = {}): Promise<Locator> {
+  plainSettingsOnly();
   await start(page, seed);
   await trackPatches(page);
   await menu(page, "settings");
-  await page.locator(".modal.settings").getByRole("tab", { name: "단축키", exact: true }).click();
+  await settingsScreen(page).getByRole("tab", { name: "단축키", exact: true }).click();
   const panel = page.locator("#settings-panel-shortcuts");
   await expect(panel.locator(".shortcut-row")).not.toHaveCount(0);
   return panel;
@@ -80,11 +81,11 @@ test.describe("빠른 메모", () => {
   test("makes nothing under a dialog, as ⌘N", async ({ page }) => {
     await start(page);
     await menu(page, "settings");
-    await expect(page.locator(".modal.settings")).toBeVisible();
+    await expect(settingsScreen(page)).toBeVisible();
     await quickNote(page);
     await expect.poll(() => page.evaluate(() => window.__tote.backend.data.pending.length)).toBe(0);
     await page.keyboard.press("Escape");
-    await expect(page.locator(".modal.settings")).toHaveCount(0);
+    await expect(settingsScreen(page)).toHaveCount(0);
     // The second one's memo is the only one: the first, under the dialog, made none.
     await quickNote(page);
     await expect(page.locator(".tab")).toHaveCount(1);
@@ -245,13 +246,14 @@ test.describe("설정 › 단축키 › 전역", () => {
 test("설정 › 일반 shows the menu bar icon switch, off, and saves it", async ({ page }) => {
   await start(page);
   await menu(page, "settings");
-  const box = page.getByLabel("메뉴 막대에 아이콘 보이기");
+  const panel = settingsScreen(page);
+  const box = toggle(panel, "메뉴 막대에 아이콘 보이기");
   await expect(box).not.toBeChecked();
-  await box.check();
+  await flip(panel, "메뉴 막대에 아이콘 보이기");
   await expect
     .poll(() => page.evaluate(() => window.__tote.backend.data.settings.tray?.visible))
     .toBe(true);
-  await box.uncheck();
+  await flip(panel, "메뉴 막대에 아이콘 보이기");
   await expect
     .poll(() => page.evaluate(() => window.__tote.backend.data.settings.tray?.visible))
     .toBe(false);

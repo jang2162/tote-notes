@@ -4,7 +4,7 @@ import { defaultFakeData, type FakeData } from "../../src/backend/fake";
 import { FAKE_GLOBAL_COMMANDS } from "../../src/backend/fake-global-shortcuts";
 import { FAKE_SHORTCUT_COMMANDS } from "../../src/backend/fake-shortcuts";
 import type { SettingsPatch } from "../../src/backend/types";
-import { menu, nextWindow, start, startWindows } from "./helpers";
+import { menu, nextWindow, plainSettingsOnly, start, startWindows } from "./helpers";
 
 type Patches = { patches: SettingsPatch[] };
 
@@ -30,6 +30,7 @@ const suspendCalls = (page: Page) =>
 
 /** Opens the settings screen on its 단축키 section. */
 async function openShortcuts(page: Page): Promise<Locator> {
+  plainSettingsOnly();
   await menu(page, "settings");
   await page.locator(".modal.settings").getByRole("tab", { name: "단축키", exact: true }).click();
   const panel = page.locator("#settings-panel-shortcuts");

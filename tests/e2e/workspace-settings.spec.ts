@@ -2,7 +2,15 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { fakeMemo, type FakeData } from "../../src/backend/fake";
 import type { WorkspaceInfo } from "../../src/backend/types";
-import { menu, nextWindow, quietErrors, ready, start, startWindows } from "./helpers";
+import {
+  menu,
+  nextWindow,
+  plainSettingsOnly,
+  quietErrors,
+  ready,
+  start,
+  startWindows,
+} from "./helpers";
 
 // The settings screen's 워크스페이스 section (spec 「설정 화면 『워크스페이스』 구역」): the order and the
 // hidden ones the switcher and ⌃1 – ⌃9 follow, changed by dragging rows and ticking 「숨김」.
@@ -59,6 +67,7 @@ async function open(page: Page, patch: Partial<FakeData> = {}): Promise<void> {
 
 /** Opens the settings screen on its 워크스페이스 section. */
 async function openSection(page: Page): Promise<Locator> {
+  plainSettingsOnly();
   await menu(page, "settings");
   const panel = page.locator(".modal.settings");
   await panel.getByRole("tab", { name: "워크스페이스", exact: true }).click();

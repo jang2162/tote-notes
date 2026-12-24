@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { defaultFakeData, fakeFile, fakeMemo, type FakeTrashed } from "../../src/backend/fake";
-import { dragSidebarTo, menu, start } from "./helpers";
+import { dragSidebarTo, menu, plainSettingsOnly, start } from "./helpers";
 
 // A dialog has the window until it is answered: what `modal()` itself does (inert, Tab, the focus
 // given back) is in dialogs.spec.ts; these check it against the app behind it.
@@ -131,6 +131,7 @@ test("휴지통 비우기, called off, gives the keys back to its button", async
 test("a question over the settings screen holds it off, then gives the keys back to it", async ({
   page,
 }) => {
+  plainSettingsOnly();
   // A changed shortcut: 「모두 기본값으로」 has something to ask about.
   await start(page, {
     memos: MEMOS,
@@ -208,6 +209,7 @@ test("a purge asked for with the keys on nothing gives them to the editor once i
 test("a question over the settings screen opened with the mouse gives the keys back to it", async ({
   page,
 }) => {
+  plainSettingsOnly();
   await start(page, {
     memos: MEMOS,
     settings: { ...defaultFakeData().settings, shortcuts: { "new-memo": "CmdOrCtrl+Shift+M" } },

@@ -3,7 +3,16 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { fakeMemo, type FakeData } from "../../src/backend/fake";
 import type { WorkspaceInfo } from "../../src/backend/types";
 import { parseSessionFile, sessionPanes } from "../../src/core/session";
-import { hold, menu, nextWindow, quietErrors, ready, start, startWindows } from "./helpers";
+import {
+  hold,
+  menu,
+  nextWindow,
+  quietErrors,
+  ready,
+  settingsScreen,
+  start,
+  startWindows,
+} from "./helpers";
 
 // The workspace switcher (spec 「워크스페이스 고르개」): the fake's `otherWorkspaces` stand for the
 // workspaces this window is not showing, and a switch reloads the page as the app's does.
@@ -344,18 +353,18 @@ test("a list left with the app closes on the window's blur alone and gives the k
 test("워크스페이스 관리… opens the settings at the 워크스페이스 section", async ({ page }) => {
   await open(page);
   await pickCommand(page, "워크스페이스 관리…");
-  const panel = page.locator(".modal.settings");
+  const panel = settingsScreen(page);
   await expect(panel.getByRole("tab", { name: "워크스페이스", exact: true })).toHaveAttribute(
     "aria-selected",
     "true",
   );
-  await expect(panel.locator(".ws-order-list")).toBeVisible();
+  await expect(panel.getByText("이름 바꾸기…").first()).toBeVisible();
   await expect(page.locator(".ws-switcher-list")).toBeHidden();
   // The section seen last is the one the next opening shows, as for any section.
   await panel.getByRole("button", { name: "닫기" }).click();
   await menu(page, "settings");
   await expect(
-    page.locator(".modal.settings").getByRole("tab", { name: "워크스페이스", exact: true }),
+    settingsScreen(page).getByRole("tab", { name: "워크스페이스", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
 });
 

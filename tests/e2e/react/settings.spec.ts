@@ -471,3 +471,23 @@ test("nothing in a section is cut or pushed out of the dialog, in a narrow windo
     }
   }
 });
+
+test("the bundled extensions have nothing to press, a broken one is listed, and precedence is a radio", async ({
+  page,
+}) => {
+  await start(page, {
+    problems: [{ path: "/ext/broken@1.0.0", message: "package.json 을 읽을 수 없습니다" }],
+  });
+  const dialog = await openSection(page, "확장");
+  await expect(dialog.getByText("Tote Notes 기본 테마")).toBeVisible();
+  await expect(dialog.getByRole("switch")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: /제거/ })).toHaveCount(0);
+  await expect(dialog.getByRole("listitem")).toHaveText([
+    "/ext/broken@1.0.0: package.json 을 읽을 수 없습니다",
+  ]);
+  await expect(dialog.getByRole("radio", { name: "사용자 설치 우선" })).toBeChecked();
+  await dialog.getByRole("radio", { name: "사용자 설치 우선" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog.getByRole("radio", { name: "번들 우선" })).toBeChecked();
+  await expect.poll(async () => (await settings(page)).extensions.precedence).toBe("bundled");
+});

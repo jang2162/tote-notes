@@ -3,9 +3,10 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { FAKE_STORAGE_KEY, fakeFile, fakeMemo, type FakeData } from "../../src/backend/fake";
 import type { WorkspaceInfo } from "../../src/backend/types";
 import {
-  menu,
   memoWrites,
+  menu,
   openWindow,
+  plainSettingsOnly,
   quietErrors,
   start,
   startWindows,
@@ -349,6 +350,7 @@ test("a memo open in another window is saved and closed there, then moved", asyn
 // The settings screen's 워크스페이스 section.
 
 async function openSection(page: Page): Promise<Locator> {
+  plainSettingsOnly();
   await menu(page, "settings");
   const panel = page.locator(".modal.settings");
   await panel.getByRole("tab", { name: "워크스페이스", exact: true }).click();
