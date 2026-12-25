@@ -95,9 +95,13 @@ test("a row is dragged by its grip, and the numbers show the order it would leav
   expect((await saved(page)).map((each) => each.order)).toEqual([undefined, undefined, undefined]);
   const tops = () =>
     rows(dialog).evaluateAll((all) => all.map((row) => row.getBoundingClientRect().top));
-  const [first, second, dragged] = await tops();
-  expect(dragged).toBeLessThan(first);
-  expect(first).toBeLessThan(second);
+  // They slide aside: the numbers change before the rows are there.
+  await expect
+    .poll(async () => {
+      const [first, second, dragged] = await tops();
+      return dragged < first && first < second;
+    })
+    .toBe(true);
   await page.mouse.up();
   await expect.poll(() => names(dialog)).toEqual(["가계부", "업무", "개인"]);
   await expect.poll(() => shownKeys(dialog)).toEqual(["⌃1", "⌃2", "⌃3"]);
