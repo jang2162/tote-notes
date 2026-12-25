@@ -66,14 +66,7 @@ import {
 } from "../shortcuts/keys";
 import { ThemeManager } from "../theme/manager";
 import { tokenTheme } from "../theme/vscode-theme";
-import {
-  askUnsaved,
-  confirm,
-  giveKeysHomeWith,
-  modalOpen,
-  pickLanguage,
-  promptText,
-} from "../ui/dialogs";
+import { askUnsaved, confirm, giveKeysHomeWith, modalOpen, promptText } from "../ui/dialogs";
 import { h } from "../ui/dom";
 import { MemoList } from "../ui/memo-list";
 import { isMemoSort, SORT_ITEMS } from "../ui/memo-order";
@@ -84,7 +77,6 @@ import { PLAIN_SCREENS, type Screens } from "../ui/screens";
 import type { SettingsSection } from "../ui/settings";
 import { SettingsButton } from "../ui/settings-button";
 import { UpdateButton } from "../ui/update-button";
-import { openUpdateDialog } from "../ui/update-dialog";
 import { Sidebar } from "../ui/sidebar";
 import { SidebarToggle, tabLead } from "../ui/sidebar-toggle";
 import { dragsWindow } from "../ui/window-drag";
@@ -92,7 +84,6 @@ import { StatusBar } from "../ui/status-bar";
 import { TrashButton } from "../ui/trash-button";
 import { TrashList } from "../ui/trash-list";
 import type { TabBarActions, TabDrag, TabStrip } from "../ui/tab-bar";
-import { openVersions } from "../ui/versions";
 import {
   switcherItems,
   switcherShortcut,
@@ -2219,7 +2210,7 @@ export class AppController implements DocHost, PaneHost {
         await this.openExternal(open.path);
       } else if (open.kind === "update") {
         // Not awaited: the dialog stays up while the rest of the opens go on.
-        void openUpdateDialog(this.backend, open);
+        void this.screens.openUpdateDialog(this.backend, open);
       } else if (open.kind === "updateFound") {
         this.updateButton.show(open.version);
       } else if (open.kind === "newMemo") {
@@ -2239,7 +2230,7 @@ export class AppController implements DocHost, PaneHost {
    * another window may have begun downloading it, or installed it, since. */
   private async openCurrentUpdate(): Promise<void> {
     const offer = await this.backend.currentUpdate();
-    if (offer) await openUpdateDialog(this.backend, offer);
+    if (offer) await this.screens.openUpdateDialog(this.backend, offer);
     else this.updateButton.hide();
   }
 
@@ -2661,7 +2652,7 @@ export class AppController implements DocHost, PaneHost {
       this.statusBar.setMessage(NO_VERSIONS);
       return;
     }
-    const picked = await openVersions(versions, async (version) => {
+    const picked = await this.screens.openVersions(versions, async (version) => {
       const bytes = await this.backend.readVersion(version.snapshot, version.file);
       const decoded = decodeText(bytes);
       if (!decoded) throw new Error("텍스트로 열 수 없는 버전입니다");
@@ -2733,7 +2724,7 @@ export class AppController implements DocHost, PaneHost {
 
   private async pickLanguageFor(doc: Doc): Promise<void> {
     const current = this.languageOf(doc)?.id ?? null;
-    const picked = await pickLanguage(this.registry.languages, current);
+    const picked = await this.screens.pickLanguage(this.registry.languages, current);
     this.paneOf(doc).view.focus();
     if (!picked || picked.id === current) return;
     try {

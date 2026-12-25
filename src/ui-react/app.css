@@ -60,6 +60,58 @@
     font-size: var(--ui-text-sub);
   }
 
+  .tn-detail {
+    margin-left: 8px;
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sub);
+  }
+
+  .tn-unsaved {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* The one that loses what was typed stands apart from the one that keeps it. */
+  .tn-apart {
+    margin-right: auto;
+  }
+
+  .tn-notes pre {
+    max-height: 200px;
+    margin: 4px 0 0;
+    overflow: auto;
+    font: inherit;
+    white-space: pre-wrap;
+  }
+
+  .tn-versions {
+    display: flex;
+    gap: 12px;
+    height: min(420px, 50vh);
+  }
+
+  .tn-version-list {
+    flex: none;
+    width: 200px;
+    height: 100%;
+  }
+
+  .tn-version-text {
+    box-sizing: border-box;
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 8px;
+    overflow: auto;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-sm);
+    background: var(--ui-sunken);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
   /* Read out, not drawn. */
   .tn-unseen {
     position: absolute;

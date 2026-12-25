@@ -2,11 +2,14 @@ import type { LanguageInfo } from "../backend/types";
 import { h } from "./dom";
 
 /** The modals open now, the last one on top — the keys are its alone — each with what had the
- * focus as it opened. */
-const openModals: { backdrop: HTMLElement; opener: Element | null }[] = [];
-/** The dialogs React draws (`holdWindow`), the last one on top, under any of `openModals`. Each
- * takes the keys when a modal over it closes with nothing to give them back to. */
-const guests: { takeKeys(): void }[] = [];
+ * focus as it opened and its place (`opened`) among them and `guests`. */
+const openModals: { backdrop: HTMLElement; opener: Element | null; place: number }[] = [];
+/** The dialogs React draws (`holdWindow`), the last one on top. Each takes the keys when a dialog
+ * over it closes with nothing to give them back to. */
+const guests: { takeKeys(): void; place: number }[] = [];
+/** Counts the dialogs opened, of either kind: the one with the higher place is over the other. */
+let opened = 0;
+const topPlace = (list: readonly { place: number }[]) => list[list.length - 1]?.place ?? 0;
 /** What a modal put out of reach, to give back; what was inert already (a collapsed sidebar)
  * is not in it and stays inert. */
 const heldOff = new Set<HTMLElement>();
@@ -30,15 +33,17 @@ export function modalOpen(): boolean {
 /** A dialog drawn by a React part has the window from now (`modalOpen`), until the returned function
  * is called, once it is off the page: the keys go back to where they were, as a modal's do. What is
  * behind it the dialog makes inert itself. */
-export function holdWindow(guest: { takeKeys(): void }): () => void {
+export function holdWindow({ takeKeys }: { takeKeys(): void }): () => void {
   const opener = document.activeElement;
+  const guest = { takeKeys, place: ++opened };
   guests.push(guest);
   return () => {
     guests.splice(guests.indexOf(guest), 1);
     // A modal opened over it keeps the keys, and gives them back to where these would have gone.
-    const over = openModals.find((each) => !each.opener?.isConnected);
-    if (over) over.opener = opener;
-    if (openModals.length === 0) giveKeysBack(opener);
+    const over = openModals.filter((each) => each.place > guest.place);
+    const orphan = over.find((each) => !each.opener?.isConnected);
+    if (orphan) orphan.opener = opener;
+    if (over.length === 0) giveKeysBack(opener);
   };
 }
 
@@ -63,8 +68,9 @@ function giveKeysBack(opener: Element | null): void {
     // Not taken when it has left the page or is inert now.
     if (document.activeElement === opener) return;
   }
+  if (topPlace(guests) > topPlace(openModals)) return guests[guests.length - 1].takeKeys();
   const under = openModals[openModals.length - 1]?.backdrop;
-  if (!under) return guests.length > 0 ? guests[guests.length - 1].takeKeys() : keysHome?.();
+  if (!under) return keysHome?.();
   const dialog = under.firstElementChild;
   if (!(dialog instanceof HTMLElement)) return;
   const first = stops(dialog)[0];
@@ -99,8 +105,8 @@ export function modal<T>(
     const backdrop = h("div", { class: "modal-backdrop" });
     // Over a React dialog it is not to be made inert, nor the keys taken back from it.
     if (guests.length > 0) backdrop.dataset.reactAriaTopLayer = "true";
-    const self = { backdrop, opener: document.activeElement };
-    const onTop = () => openModals[openModals.length - 1] === self;
+    const self = { backdrop, opener: document.activeElement, place: ++opened };
+    const onTop = () => openModals[openModals.length - 1] === self && self.place > topPlace(guests);
     const close = (value: T | null) => {
       document.removeEventListener("keydown", onKey, true);
       const at = openModals.indexOf(self);
@@ -184,14 +190,23 @@ function button(label: string, onClick: () => void, className = ""): HTMLButtonE
   return b;
 }
 
-/** A yes/no question; Escape and 「취소」 answer false. With `tone` "danger" the yes is for
- * something that cannot be undone: it is styled as 「저장하지 않음」 is, and 「취소」 takes the focus,
- * so a stray Enter keeps what is there. */
-export async function confirm(
+export type UnsavedChoice = "save" | "discard" | "cancel";
+
+/** The questions every screen asks. */
+export interface Questions {
+  /** A yes/no question; Escape and 「취소」 answer false. With `tone` "danger" the yes is for
+   * something that cannot be undone, and 「취소」 takes the focus, so a stray Enter keeps what is
+   * there. `detail` is what the yes takes away, under the question. */
+  confirm(message: string, okLabel: string, tone?: "danger", detail?: string): Promise<boolean>;
+  askUnsaved(name: string): Promise<UnsavedChoice>;
+  /** A name typed, or null when it is called off. The part before the extension is selected. */
+  promptText(message: string, initial: string, okLabel: string): Promise<string | null>;
+}
+
+async function plainConfirm(
   message: string,
   okLabel: string,
   tone?: "danger",
-  /** What the yes takes away, under the question. */
   detail?: string,
 ): Promise<boolean> {
   const answer = await modal<boolean>((close) => {
@@ -213,9 +228,7 @@ export async function confirm(
   return answer ?? false;
 }
 
-export type UnsavedChoice = "save" | "discard" | "cancel";
-
-export async function askUnsaved(name: string): Promise<UnsavedChoice> {
+async function plainAskUnsaved(name: string): Promise<UnsavedChoice> {
   const choice = await modal<UnsavedChoice>((close) =>
     h(
       "div",
@@ -234,7 +247,7 @@ export async function askUnsaved(name: string): Promise<UnsavedChoice> {
   return choice ?? "cancel";
 }
 
-export function promptText(
+function plainPromptText(
   message: string,
   initial: string,
   okLabel: string,
@@ -266,6 +279,22 @@ export function promptText(
     );
   });
 }
+
+export const PLAIN_QUESTIONS: Questions = {
+  confirm: plainConfirm,
+  askUnsaved: plainAskUnsaved,
+  promptText: plainPromptText,
+};
+let questions = PLAIN_QUESTIONS;
+
+/** `drawn` asks from now on (`src/ui-react/questions.tsx`). */
+export function askWith(drawn: Questions): void {
+  questions = drawn;
+}
+
+export const confirm: Questions["confirm"] = (...asked) => questions.confirm(...asked);
+export const askUnsaved: Questions["askUnsaved"] = (name) => questions.askUnsaved(name);
+export const promptText: Questions["promptText"] = (...asked) => questions.promptText(...asked);
 
 /** Numbers the language pickers: the rows' element IDs are the page's alone. */
 let pickers = 0;

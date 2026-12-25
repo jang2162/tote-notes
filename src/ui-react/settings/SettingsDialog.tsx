@@ -13,8 +13,7 @@ import { Shortcuts } from "./Shortcuts";
 import { WorkspaceStore } from "./workspace-store";
 import { Workspaces } from "./Workspaces";
 
-/** The class of the dialog's box. */
-export const SETTINGS_DIALOG = "tn-settings";
+const SETTINGS_DIALOG = "tn-settings";
 
 const NARROW = window.matchMedia("(max-width: 560px)");
 const useNarrow = () =>

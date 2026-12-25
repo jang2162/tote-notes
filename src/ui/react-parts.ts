@@ -1,7 +1,7 @@
 /** The parts drawn with React, all off unless named (react design spec 「스위치」). */
-export type ReactPart = "settings" | "tabs";
+export type ReactPart = "settings" | "tabs" | "dialogs";
 
-const PARTS: readonly ReactPart[] = ["settings", "tabs"];
+const PARTS: readonly ReactPart[] = ["settings", "tabs", "dialogs"];
 
 export const REACT_PARTS_KEY = "tote.react-parts";
 
