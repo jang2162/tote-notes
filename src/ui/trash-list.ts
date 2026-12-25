@@ -1,6 +1,7 @@
 import type { MenuPoint, TrashedInfo } from "../backend/types";
 import { splitName } from "../core/names";
 import { modalOpen } from "./dialogs";
+import { type Controls, type OfferedButton, PLAIN_CONTROLS } from "./controls";
 import { h } from "./dom";
 import { kindIcon } from "./icons";
 import { ListSelection, listKey } from "./list-selection";
@@ -84,25 +85,28 @@ export class TrashList {
   private readonly picks = new ListSelection();
   /** The trashed memo the focused pane shows. */
   private activeId: string | null = null;
-  private readonly none = h("p", { class: "trash-none", textContent: TRASH_EMPTY });
-  private readonly emptyButton = h("button", {
-    class: "trash-empty",
-    type: "button",
-    textContent: "휴지통 비우기",
-  });
+  private readonly none: HTMLElement;
+  private readonly emptyButton: OfferedButton;
   readonly el: HTMLElement;
   private items: TrashedInfo[] = [];
 
-  constructor(private readonly host: TrashListHost) {
-    const back = h("button", { class: "trash-back", type: "button", textContent: "메모 목록" });
-    back.addEventListener("click", () => this.host.back());
-    this.emptyButton.addEventListener("click", () => this.host.empty());
+  constructor(
+    private readonly host: TrashListHost,
+    controls: Controls = PLAIN_CONTROLS,
+  ) {
+    this.none = controls.nothing(TRASH_EMPTY, "trash-none");
+    this.emptyButton = controls.button("휴지통 비우기", () => this.host.empty());
     this.el = h(
       "div",
-      { class: "trash-pane" },
-      h("div", { class: "trash-head" }, back, this.heading),
+      { class: `trash-pane ${controls.paneClass}`.trim() },
+      h(
+        "div",
+        { class: "trash-head" },
+        controls.back("메모 목록", () => this.host.back()),
+        this.heading,
+      ),
       this.box,
-      h("div", { class: "trash-foot" }, this.emptyButton),
+      h("div", { class: "trash-foot" }, this.emptyButton.el),
     );
     this.box.append(this.rows, this.none);
     this.box.setAttribute("role", "listbox");
@@ -131,7 +135,7 @@ export class TrashList {
     const view = trashView(items);
     this.heading.textContent = view.heading;
     this.none.hidden = view.none === null;
-    this.emptyButton.disabled = !view.canEmpty;
+    this.emptyButton.offer(view.canEmpty);
     this.picks.setOrder(view.rows.map((row) => row.id));
     this.rows.replaceChildren(...view.rows.map((row) => this.row(row)));
     this.paint();

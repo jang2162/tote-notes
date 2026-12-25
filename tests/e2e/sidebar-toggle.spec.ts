@@ -87,8 +87,8 @@ test("the menu's toggle collapses and expands", async ({ page }) => {
 test("collapsing takes the keys out of the sidebar to the focused pane", async ({ page }) => {
   await start(page, { memos: { a: fakeMemo("장보기.md", "우유") } });
   // No tab open: the pane itself takes them.
-  await page.locator(".memo-filter").focus();
-  await expect(page.locator(".memo-filter")).toBeFocused();
+  await page.getByPlaceholder("메모 검색").focus();
+  await expect(page.getByPlaceholder("메모 검색")).toBeFocused();
   await menu(page, "toggle-sidebar");
   await expect
     .poll(() => page.evaluate(() => document.activeElement?.matches(".pane.focused") ?? false))
@@ -97,13 +97,13 @@ test("collapsing takes the keys out of the sidebar to the focused pane", async (
   await expectExpanded(page);
 
   await open(page, "장보기");
-  await page.locator(".memo-filter").focus();
-  await expect(page.locator(".memo-filter")).toBeFocused();
+  await page.getByPlaceholder("메모 검색").focus();
+  await expect(page.getByPlaceholder("메모 검색")).toBeFocused();
   await menu(page, "toggle-sidebar");
   await expect(page.locator(".cm-content")).toBeFocused();
   // Out of reach while collapsed.
-  await page.locator(".memo-filter").evaluate((el: HTMLElement) => el.focus());
-  await expect(page.locator(".memo-filter")).not.toBeFocused();
+  await page.getByPlaceholder("메모 검색").evaluate((el: HTMLElement) => el.focus());
+  await expect(page.getByPlaceholder("메모 검색")).not.toBeFocused();
   await expect(page.locator(".cm-content")).toBeFocused();
 });
 

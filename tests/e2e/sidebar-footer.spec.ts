@@ -41,7 +41,7 @@ test("the settings button sits at the window's bottom left with no update, and o
 // 「e2e 가 키로 버튼에 닿게 할 때는 Tab 이 아니라 ⌥Tab 을 누른다」.
 test("the settings button is reached with ⌥Tab and pressed with Enter", async ({ page }) => {
   await start(page, { memos: { a: fakeMemo("장보기.md", "우유") } });
-  await page.locator(".memo-filter").focus();
+  await page.getByPlaceholder("메모 검색").focus();
   for (let presses = 0; presses < 20; presses++) {
     if (await settingsButton(page).evaluate((el) => el === document.activeElement)) break;
     await page.keyboard.press("Alt+Tab");

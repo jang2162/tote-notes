@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { FAKE_STORAGE_KEY, fakeMemo, type FakeTrashed } from "../../src/backend/fake";
 import {
+  drawnWithReact,
   menu,
   openShopping,
   openWindow,
@@ -46,6 +47,13 @@ async function typeInto(page: Page, seed: Parameters<typeof start>[1] = {}): Pro
   await openShopping(page, seed);
   await page.evaluate(() => window.__tote.app.view.dispatch({ selection: { anchor: 2 } }));
   await page.keyboard.insertText(" 계란");
+}
+
+/** 「휴지통 비우기」 with an empty trash: greyed, or not there on React's screen. */
+async function nothingToEmpty(page: Page): Promise<void> {
+  const empty = page.getByRole("button", { name: "휴지통 비우기" });
+  if (drawnWithReact("lists")) await expect(empty).toHaveCount(0);
+  else await expect(empty).toBeDisabled();
 }
 
 test("the memo menu ends with a separator and 휴지통으로 이동", async ({ page }) => {
@@ -233,7 +241,7 @@ test("a trashed row's menu restores it into the memo list", async ({ page }) => 
   await trashRow(page, "회의록").click({ button: "right" });
   await expect(trashNames(page)).toHaveCount(0);
   await expect(page.locator(".trash-none")).toHaveText("휴지통이 비어 있습니다");
-  await expect(page.getByRole("button", { name: "휴지통 비우기" })).toBeDisabled();
+  await nothingToEmpty(page);
   await expect(trashButton(page)).toHaveAttribute("title", "휴지통 (0개)");
   expect(await page.evaluate(() => window.__tote.backend.data.popupMenus?.at(-1))).toMatchObject([
     { id: "restore", text: "복원" },
@@ -325,7 +333,7 @@ test("휴지통 비우기 asks with the count", async ({ page }) => {
   await expect(trashNames(page)).toHaveCount(0);
   await expect(page.locator(".trash-none")).toBeVisible();
   await expect(page.locator(".trash-heading")).toHaveText("휴지통");
-  await expect(empty).toBeDisabled();
+  await nothingToEmpty(page);
   expect(await page.evaluate(() => window.__tote.backend.data.trash)).toEqual({});
 });
 

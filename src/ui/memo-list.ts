@@ -1,6 +1,7 @@
 import type { ContentHit, MemoInfo, MemoSort, MenuPoint } from "../backend/types";
 import { splitName } from "../core/names";
 import { modalOpen } from "./dialogs";
+import { type Controls, PLAIN_CONTROLS } from "./controls";
 import { h, placeChildren } from "./dom";
 import { kindIcon } from "./icons";
 import { ListSelection, listKey } from "./list-selection";
@@ -71,24 +72,6 @@ function pinMark(): SVGElement {
     "M10 1.5 14.5 6l-2 .8-2.6 2.6.6 3.1-1.1 1.1L6.6 10.8 3 14.5 1.5 13l3.7-3.6-2.8-2.8 1.1-1.1 3.1.6L9.2 3.5z",
   );
   path.setAttribute("fill", "currentColor");
-  svg.append(path);
-  return svg;
-}
-
-/** The sort button's mark: arrows up and down. */
-function sortMark(): SVGElement {
-  const svg = document.createElementNS(SVG, "svg");
-  svg.setAttribute("viewBox", "0 0 16 16");
-  svg.setAttribute("width", "14");
-  svg.setAttribute("height", "14");
-  svg.setAttribute("aria-hidden", "true");
-  const path = document.createElementNS(SVG, "path");
-  path.setAttribute("d", "M5 2v10.5M2 9.5l3 3 3-3M11 14V3.5M8 6.5l3-3 3 3");
-  path.setAttribute("fill", "none");
-  path.setAttribute("stroke", "currentColor");
-  path.setAttribute("stroke-width", "1.4");
-  path.setAttribute("stroke-linecap", "round");
-  path.setAttribute("stroke-linejoin", "round");
   svg.append(path);
   return svg;
 }
@@ -174,12 +157,7 @@ const optionId = (id: string) => `memo-option-${id}`;
  * other memo in the order picked, all filtered by name at once and by content a moment later
  * (spec 「메모 목록」, 2026-10-30 「고정」·「정렬」·「필터가 내용도 찾는다」). */
 export class MemoList {
-  private readonly filter = h("input", {
-    type: "search",
-    placeholder: "메모 검색",
-    class: "memo-filter",
-  });
-  private readonly sortButton = h("button", { class: "memo-sort", type: "button" }, sortMark());
+  private readonly filter: HTMLInputElement;
   private readonly picks = new ListSelection();
   private readonly pinned = new RowSection(
     "memo-pinned",
@@ -212,13 +190,8 @@ export class MemoList {
     this.restHead,
     this.list.el,
   );
-  readonly el = h(
-    "div",
-    { class: "memo-pane with-preview" },
-    h("div", { class: "memo-filter-row" }, this.filter, this.sortButton),
-    this.box,
-  );
-  private readonly none = h("p", { class: "memo-none", textContent: "검색 결과가 없습니다" });
+  readonly el: HTMLElement;
+  private readonly none: HTMLElement;
   private memos: MemoInfo[] = [];
   private activeId: string | null = null;
   private sort: MemoSort = "modified-desc";
@@ -235,12 +208,25 @@ export class MemoList {
   /** The latest ask has not answered yet. */
   private asking = false;
 
-  constructor(private readonly host: MemoListHost) {
+  constructor(
+    private readonly host: MemoListHost,
+    private readonly controls: Controls = PLAIN_CONTROLS,
+  ) {
+    const search = controls.search("메모 검색");
+    this.filter = search.input;
+    this.el = h(
+      "div",
+      { class: `memo-pane with-preview ${controls.paneClass}`.trim() },
+      h(
+        "div",
+        { class: "memo-filter-row" },
+        search.el,
+        controls.sort("정렬", () => this.host.sort()),
+      ),
+      this.box,
+    );
+    this.none = controls.nothing("검색 결과가 없습니다", "memo-none");
     this.list.el.append(this.none);
-    this.filter.spellcheck = false;
-    this.sortButton.setAttribute("aria-label", "정렬");
-    this.sortButton.title = "정렬";
-    this.sortButton.addEventListener("click", () => this.host.sort());
     this.filter.addEventListener("input", () => this.queryChanged());
     this.filter.addEventListener("keydown", (event) => this.onFilterKey(event));
     this.box.setAttribute("role", "listbox");
@@ -546,7 +532,7 @@ export class MemoList {
         ),
         this.preview ? this.previewLine(memo) : null,
       ),
-      memo.pinned ? pinMark() : null,
+      memo.pinned && this.controls.marksPins ? pinMark() : null,
     );
     row.setAttribute("role", "option");
     row.setAttribute("aria-label", memo.file);

@@ -16,6 +16,7 @@ import {
   type PaneSession,
   type SessionNode,
 } from "../../src/core/session";
+import type { ReactPart } from "../../src/ui/react-parts";
 
 /** Opens the app on the fake backend seeded with `patch`. The seed is written once per test, so
  * reloading keeps the fake's data — that is how these specs simulate a restart. */
@@ -356,9 +357,12 @@ export async function flip(panel: Locator, name: string): Promise<void> {
   await panel.page().keyboard.press("Space");
 }
 
+/** Whether this run draws `part` with React (`TOTE_REACT_PARTS`), for what looks different there. */
+export const drawnWithReact = (part: ReactPart): boolean =>
+  (process.env.TOTE_REACT_PARTS ?? "").split(",").includes(part);
+
 /** For a test of the plain settings screen's own markup: left out of a run that draws the screen
  * with React. Its like is in tests/e2e/react, which runs always. */
 export function plainSettingsOnly(): void {
-  const parts = (process.env.TOTE_REACT_PARTS ?? "").split(",");
-  test.skip(parts.includes("settings"), "tests/e2e/react holds the React screen to the same");
+  test.skip(drawnWithReact("settings"), "tests/e2e/react holds the React screen to the same");
 }

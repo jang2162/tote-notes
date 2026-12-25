@@ -120,7 +120,7 @@ test("a flush request writes pending edits and the title before answering", asyn
 
 test("the memo list filters by name", async ({ page }) => {
   await start(page, { memos: { a: fakeMemo("회의록.md", ""), b: fakeMemo("장보기.md", "") } });
-  await page.locator(".memo-filter").fill("회의");
+  await page.getByPlaceholder("메모 검색").fill("회의");
   await expect(page.locator(".memo-row .memo-name")).toHaveText(["회의록"]);
 });
 

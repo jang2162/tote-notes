@@ -467,7 +467,7 @@ html:not(.sidebar-collapsed) .tab-lead {
   text-overflow: ellipsis;
 }
 
-.trash-none {
+p.trash-none {
   margin: 8px 12px;
   color: var(--muted);
 }
@@ -477,7 +477,7 @@ html:not(.sidebar-collapsed) .tab-lead {
   margin: 8px;
 }
 
-.trash-empty {
+button.trash-empty {
   width: 100%;
 }
 
@@ -569,7 +569,7 @@ html:not(.sidebar-collapsed) .tab-lead {
   border-radius: 2px;
 }
 
-.memo-none {
+p.memo-none {
   position: absolute;
   top: 0;
   margin: 8px 12px;

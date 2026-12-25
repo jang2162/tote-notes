@@ -1,4 +1,5 @@
 import type { ActiveTheme } from "../theme/manager";
+import { type Controls, PLAIN_CONTROLS } from "./controls";
 import { pickLanguage } from "./dialogs";
 import { quickOpen } from "./quick-open";
 import { openSettings } from "./settings";
@@ -14,6 +15,8 @@ export interface Screens {
   openUpdateDialog: typeof openUpdateDialog;
   quickOpen: typeof quickOpen;
   tabBar(actions: TabBarActions): TabStrip;
+  /** Round the memo list and the trash. */
+  listControls: Controls;
   /** Hears the theme as it is put on the page. */
   onTheme?(active: ActiveTheme): void;
 }
@@ -25,4 +28,5 @@ export const PLAIN_SCREENS: Screens = {
   openUpdateDialog,
   quickOpen,
   tabBar: (actions) => new TabBar(actions),
+  listControls: PLAIN_CONTROLS,
 };

@@ -377,79 +377,24 @@ export class AppController implements DocHost, PaneHost {
   private memosChangedSoon: number | null = null;
   /** Numbers the memo list's content filters (`findInMemos`). */
   private memoFilters = 0;
-  private readonly memoList = new MemoList({
-    open: (id) => this.openMemo(id),
-    menu: (ids, at) => this.memoMenu(ids, at).catch((error: unknown) => this.report(error)),
-    trash: (ids) => this.trashMemos(ids).catch((error: unknown) => this.report(error)),
-    toEditor: () => this.focused.takeKeys(),
-    sort: () => void this.sortMenu().catch((error: unknown) => this.report(error)),
-    openAt: (id, line, column) =>
-      this.openMatch(id, line, column).catch((error: unknown) => this.report(error)),
-    // The query in both normalization forms: a file of either holds the match (`literal_any`).
-    find: (query) =>
-      this.backend.findInMemos(
-        [...new Set([query.normalize("NFC"), query.normalize("NFD")])],
-        ++this.memoFilters,
-      ),
-    cancelFind: () =>
-      void this.backend.cancelMemoFilter().catch((error: unknown) => console.warn(error)),
-  });
-  private readonly searchPanel = new SearchPanel({
-    search: (query, onEvent) =>
-      this.backend.searchWorkspace(query, ++this.workspaceSearches, onEvent),
-    cancel: () =>
-      void this.backend.cancelWorkspaceSearch().catch((error: unknown) => console.warn(error)),
-    open: (id, line, column) =>
-      void this.openMatch(id, line, column).catch((error: unknown) => this.report(error)),
-    onEscape: () => this.closeSearch(),
-    mark: (name) => this.mark(name),
-  });
-  private readonly switcher = new WorkspaceSwitcher({
-    pick: (item) => void this.switchTo(item.path),
-    create: () => void this.newWorkspace(),
-    manage: () =>
-      void this.showSettings("workspaces").catch((error: unknown) => this.report(error)),
-  });
-  private readonly trashList = new TrashList({
-    open: (id) => this.openTrashed(id).catch((error: unknown) => this.report(error)),
-    menu: (ids, at) => this.trashMenu(ids, at).catch((error: unknown) => this.report(error)),
-    purge: (ids) => this.purgeMany(ids).catch((error: unknown) => this.report(error)),
-    toEditor: () => this.focused.takeKeys(),
-    back: () => this.showMemoList(),
-    empty: () => void this.emptyTrash().catch((error: unknown) => this.report(error)),
-  });
-  private readonly trashButton = new TrashButton(
-    () => void this.toggleTrash().catch((error: unknown) => this.report(error)),
-  );
+  private readonly memoList: MemoList;
+  private readonly searchPanel: SearchPanel;
+  private readonly switcher: WorkspaceSwitcher;
+  private readonly trashList: TrashList;
+  private readonly trashButton: TrashButton;
   /** Numbers the trash's reads: only the latest one's answer is shown. */
   private trashReads = 0;
   /** Another window's change to the trash is waiting to be read (`MEMOS_GATHER_MS`). */
   private trashChangedSoon: number | null = null;
   /** Goes by the menu item's id, so `showSettings`'s one-screen guard holds for it too. */
-  private readonly settingsButton = new SettingsButton(() => void this.onMenu("settings"));
-  private readonly updateButton = new UpdateButton(
-    () => void this.openCurrentUpdate().catch((error: unknown) => this.report(error)),
-    (shown) => this.expandButton.setUpdate(shown),
-  );
-  private readonly collapseButton = new SidebarToggle("collapse", () =>
-    this.setSidebarCollapsed(true),
-  );
-  private readonly expandButton = new SidebarToggle("expand", () =>
-    this.setSidebarCollapsed(false),
-  );
+  private readonly settingsButton: SettingsButton;
+  private readonly updateButton: UpdateButton;
+  private readonly collapseButton: SidebarToggle;
+  private readonly expandButton: SidebarToggle;
   /** In front of the top left pane's tab bar (`layoutPanes`); shown while the sidebar is
    * collapsed. */
-  private readonly lead = tabLead(this.expandButton);
-  private readonly sidebar = new Sidebar(
-    this.collapseButton,
-    this.switcher,
-    this.memoList,
-    this.searchPanel,
-    this.trashList,
-    this.settingsButton,
-    this.trashButton,
-    this.updateButton,
-  );
+  private readonly lead: HTMLElement;
+  private readonly sidebar: Sidebar;
   /** What the switcher lists, for ⌃1 – ⌃9. */
   private switcherList: SwitcherItem[] = [];
   /** The folder of the workspace the window shows. */
@@ -457,7 +402,7 @@ export class AppController implements DocHost, PaneHost {
   /** Its name as the window opened it: the button keeps it when the list leaves the workspace out
    * (a new root lists only its own). */
   private workspaceName = "";
-  private readonly statusBar = new StatusBar();
+  private readonly statusBar: StatusBar;
   /** Numbers the panes of this window, for their ids. */
   private paneCount = 0;
   /** Numbers the large text searches of this window (`PaneHost.nextTextSearch`). */
@@ -483,8 +428,77 @@ export class AppController implements DocHost, PaneHost {
     readonly backend: Backend,
     private readonly screens: Screens = PLAIN_SCREENS,
   ) {
-    // Not a field initializer: those run before the `backend` parameter property is assigned.
+    // Not field initializers: those run before the parameter properties are assigned.
     this.theme = new ThemeManager(backend, () => this.registry);
+    this.memoList = new MemoList(
+      {
+        open: (id) => this.openMemo(id),
+        menu: (ids, at) => this.memoMenu(ids, at).catch((error: unknown) => this.report(error)),
+        trash: (ids) => this.trashMemos(ids).catch((error: unknown) => this.report(error)),
+        toEditor: () => this.focused.takeKeys(),
+        sort: () => void this.sortMenu().catch((error: unknown) => this.report(error)),
+        openAt: (id, line, column) =>
+          this.openMatch(id, line, column).catch((error: unknown) => this.report(error)),
+        // The query in both normalization forms: a file of either holds the match (`literal_any`).
+        find: (query) =>
+          this.backend.findInMemos(
+            [...new Set([query.normalize("NFC"), query.normalize("NFD")])],
+            ++this.memoFilters,
+          ),
+        cancelFind: () =>
+          void this.backend.cancelMemoFilter().catch((error: unknown) => console.warn(error)),
+      },
+      screens.listControls,
+    );
+    this.searchPanel = new SearchPanel({
+      search: (query, onEvent) =>
+        this.backend.searchWorkspace(query, ++this.workspaceSearches, onEvent),
+      cancel: () =>
+        void this.backend.cancelWorkspaceSearch().catch((error: unknown) => console.warn(error)),
+      open: (id, line, column) =>
+        void this.openMatch(id, line, column).catch((error: unknown) => this.report(error)),
+      onEscape: () => this.closeSearch(),
+      mark: (name) => this.mark(name),
+    });
+    this.switcher = new WorkspaceSwitcher({
+      pick: (item) => void this.switchTo(item.path),
+      create: () => void this.newWorkspace(),
+      manage: () =>
+        void this.showSettings("workspaces").catch((error: unknown) => this.report(error)),
+    });
+    this.trashList = new TrashList(
+      {
+        open: (id) => this.openTrashed(id).catch((error: unknown) => this.report(error)),
+        menu: (ids, at) => this.trashMenu(ids, at).catch((error: unknown) => this.report(error)),
+        purge: (ids) => this.purgeMany(ids).catch((error: unknown) => this.report(error)),
+        toEditor: () => this.focused.takeKeys(),
+        back: () => this.showMemoList(),
+        empty: () => void this.emptyTrash().catch((error: unknown) => this.report(error)),
+      },
+      screens.listControls,
+    );
+    this.trashButton = new TrashButton(
+      () => void this.toggleTrash().catch((error: unknown) => this.report(error)),
+    );
+    this.settingsButton = new SettingsButton(() => void this.onMenu("settings"));
+    this.updateButton = new UpdateButton(
+      () => void this.openCurrentUpdate().catch((error: unknown) => this.report(error)),
+      (shown) => this.expandButton.setUpdate(shown),
+    );
+    this.collapseButton = new SidebarToggle("collapse", () => this.setSidebarCollapsed(true));
+    this.expandButton = new SidebarToggle("expand", () => this.setSidebarCollapsed(false));
+    this.lead = tabLead(this.expandButton);
+    this.sidebar = new Sidebar(
+      this.collapseButton,
+      this.switcher,
+      this.memoList,
+      this.searchPanel,
+      this.trashList,
+      this.settingsButton,
+      this.trashButton,
+      this.updateButton,
+    );
+    this.statusBar = new StatusBar();
     this.windowStart = backend.windowStart();
     // Before the first frame, so the top row is never drawn the other way first.
     document.documentElement.classList.toggle("mac-titlebar", this.windowStart.macTitlebar);

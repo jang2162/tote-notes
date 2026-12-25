@@ -211,3 +211,67 @@
     white-space: pre-line;
   }
 }
+
+/* The list panes round the app's own rows. In no layer: styles.css is in none, and would win. To go
+ * into the layer with the plain lists' rules gone. */
+.tn-island-scope {
+  background: none;
+}
+
+.tn-grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.tn-wide {
+  width: 100%;
+}
+
+.tn-nothing {
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+.tn-lists .trash-foot:has(> [hidden]) {
+  margin: 0;
+}
+
+.tn-lists .trash-head {
+  justify-content: flex-start;
+  gap: 4px;
+}
+
+.tn-lists .trash-heading {
+  flex: 1;
+  color: var(--ui-fg);
+  font-weight: 600;
+}
+
+.tn-lists .memo-row,
+.tn-lists .trash-row {
+  margin: 0 6px;
+  padding: 0 8px;
+  border-radius: var(--ui-radius-sm);
+}
+
+.tn-lists .memo-row:hover,
+.tn-lists .trash-row:hover {
+  background: var(--ui-hover);
+}
+
+.tn-lists .memo-row.active,
+.tn-lists .trash-row.active {
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent-text);
+}
+
+.tn-lists .active .memo-name {
+  font-weight: 600;
+}
+
+.tn-lists .memo-ext,
+.tn-lists .memo-preview,
+.tn-lists .trash-when,
+.tn-lists .memo-zone {
+  font-size: var(--ui-text-sub);
+}

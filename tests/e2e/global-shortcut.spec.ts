@@ -55,7 +55,7 @@ test.describe("빠른 메모", () => {
     await menu(page, "new-memo");
     await expect(page.locator(".tab")).toHaveCount(1);
     // The focus elsewhere, as when another app was in front.
-    await page.locator("input.memo-filter").focus();
+    await page.getByPlaceholder("메모 검색").focus();
 
     await quickNote(page);
     await expect(page.locator(".tab")).toHaveCount(2);

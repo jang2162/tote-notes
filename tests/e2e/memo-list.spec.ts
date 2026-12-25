@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { defaultFakeData, fakeMemo } from "../../src/backend/fake";
 import {
+  drawnWithReact,
   flip,
   holdSaveAnswers,
   memoWrites,
@@ -115,7 +116,10 @@ test("pinning a memo moves it to the zone above the list", async ({ page }) => {
   await row(page, "나").click({ button: "right" });
   await expect(page.locator(".memo-pinned .memo-row .memo-name")).toHaveText(["나"]);
   await expect(names(page)).toHaveText(["가"]);
-  await expect(page.locator(".memo-pinned .memo-row .memo-pin")).toHaveCount(1);
+  await expect(page.locator(".memo-pinned .memo-row .memo-pin")).toHaveCount(
+    // The zone's name says it by itself there.
+    drawnWithReact("lists") ? 0 : 1,
+  );
   expect((await lastMenu(page))?.map((item) => [item.id, item.text])).toEqual([
     ["rename", "이름 바꾸기…"],
     ["pin", "맨 위에 고정"],
@@ -162,7 +166,11 @@ test("the zones' names sit above their rows and are not options", async ({ page 
       probe.remove();
       return { fontSize, fontWeight, muted: color === muted };
     });
-  expect(look).toEqual({ fontSize: "11px", fontWeight: "600", muted: true });
+  expect(look).toEqual({
+    fontSize: drawnWithReact("lists") ? "12px" : "11px",
+    fontWeight: "600",
+    muted: true,
+  });
   await expect(list.getByRole("group", { name: "고정" }).getByRole("option")).toHaveCount(1);
   await expect(list.getByRole("group", { name: "메모" }).getByRole("option")).toHaveCount(2);
   // Each name above its zone's first row, not over it.
@@ -194,7 +202,7 @@ test("the 메모 zone loses its name and its group while the filter leaves it no
   const list = page.getByRole("listbox", { name: "메모 목록" });
   await expect(zones(page)).toHaveText(["고정", "메모"]);
   await expect(list.getByRole("group")).toHaveCount(2);
-  await page.locator(".memo-filter").fill("고정");
+  await page.getByPlaceholder("메모 검색").fill("고정");
   await expect(names(page)).toHaveCount(0);
   await expect(zones(page)).toHaveText(["고정"]);
   // Only the pinned zone is a group: no group 「메모」 with nothing in it.
@@ -203,7 +211,7 @@ test("the 메모 zone loses its name and its group while the filter leaves it no
   await expect(page.locator(".memo-scroller")).not.toHaveAttribute("role", /./);
   await expect(page.locator(".memo-scroller")).not.toHaveAttribute("aria-label", /./);
   // Back when a row is: the name and the group.
-  await page.locator(".memo-filter").fill("");
+  await page.getByPlaceholder("메모 검색").fill("");
   await expect(zones(page)).toHaveText(["고정", "메모"]);
   await expect(list.getByRole("group", { name: "메모" }).getByRole("option")).toHaveCount(1);
 });
@@ -234,7 +242,7 @@ test("a text memo's row has no mark and the other kinds have a drawn one", async
     await row(page, "가").boundingBox(),
     await row(page, "가").locator(".memo-name").boundingBox(),
   ];
-  expect(nameBox!.x - rowBox!.x).toBe(14);
+  expect(nameBox!.x - rowBox!.x).toBe(drawnWithReact("lists") ? 8 : 14);
   const marks = page.locator(".memo-row .memo-icon svg");
   await expect(marks).toHaveCount(4);
   for (const mark of await marks.all()) {
@@ -276,11 +284,11 @@ test("the pinned zone hides when no pinned memo matches the filter", async ({ pa
     memos: { a: { ...fakeMemo("고정.md", ""), pinned: true }, b: fakeMemo("나머지.md", "") },
   });
   await expect(page.locator(".memo-pinned .memo-row")).toHaveCount(1);
-  await page.locator(".memo-filter").fill("나머");
+  await page.getByPlaceholder("메모 검색").fill("나머");
   await expect(page.locator(".memo-pinned")).toBeHidden();
   await expect(zones(page)).toHaveCount(0);
   await expect(names(page)).toHaveText(["나머지"]);
-  await page.locator(".memo-filter").fill("고정");
+  await page.getByPlaceholder("메모 검색").fill("고정");
   await expect(page.locator(".memo-pinned .memo-row")).toHaveCount(1);
   await expect(names(page)).toHaveCount(0);
 });
@@ -442,7 +450,7 @@ const shoppingMemos = {
   b: fakeMemo("사과 농장.md", "농장\n주소", { modifiedMs: 2 }),
   c: fakeMemo("할 일.md", "할 일\n청소", { modifiedMs: 1 }),
 };
-const filter = (page: Page) => page.locator(".memo-filter");
+const filter = (page: Page) => page.getByPlaceholder("메모 검색");
 
 test("the filter's placeholder is 메모 검색", async ({ page }) => {
   await start(page);

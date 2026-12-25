@@ -4,6 +4,7 @@ import "./app.css";
 import { askWith } from "../ui/dialogs";
 import type { ReactPart } from "../ui/react-parts";
 import { PLAIN_SCREENS, type Screens } from "../ui/screens";
+import { REACT_CONTROLS } from "./controls";
 import { pickLanguage } from "./language";
 import { REACT_QUESTIONS } from "./questions";
 import { quickOpen } from "./quick-open";
@@ -22,6 +23,7 @@ export function reactScreens(parts: ReadonlySet<ReactPart>): Screens {
     ...(parts.has("quick") && { quickOpen }),
     openSettings: parts.has("settings") ? openSettings : PLAIN_SCREENS.openSettings,
     tabBar: parts.has("tabs") ? (actions) => new ReactTabBar(actions) : PLAIN_SCREENS.tabBar,
+    ...(parts.has("lists") && { listControls: REACT_CONTROLS }),
     onTheme: applyUiTheme,
   };
 }
