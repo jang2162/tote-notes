@@ -337,7 +337,7 @@ export class AppController implements DocHost, PaneHost {
     theme: { mode: "auto" },
     extensions: { disabled: [], precedence: "user" },
     editor: DEFAULT_EDITOR_SETTINGS,
-    updates: { autoCheck: true },
+    updates: { autoCheck: true, channel: "stable" },
     sidebar: { preview: true, sort: "modified-desc" },
     trash: { retentionDays: 60 },
   };
@@ -2225,6 +2225,8 @@ export class AppController implements DocHost, PaneHost {
         void this.screens.openUpdateDialog(this.backend, open);
       } else if (open.kind === "updateFound") {
         this.updateButton.show(open.version);
+      } else if (open.kind === "updateGone") {
+        this.updateButton.hide();
       } else if (open.kind === "newMemo") {
         // 빠른 메모: ⌘N's way, a dialog up included (global quick note spec 「빠른 메모」). Dropped in a
         // window that wrote its tabs to go: the file would be made, and nothing deletes it.

@@ -4,6 +4,11 @@
 //! a button in every window (`AppCore::announce_update`); the menu's check also asks in one window
 //! (`AppCore::offer_update`). Nothing is downloaded until the person says so in the dialog
 //! (`install_update`), and the restart writes every window first (`lifecycle::begin_restart`).
+//!
+//! The channel (`UpdateSettings::channel`) is read right before each check. Stable asks the address
+//! in `tauri.conf.json`, GitHub's `releases/latest`, which passes over prereleases. Preview looks
+//! through the list of releases for the highest version, a stable one included, and asks that
+//! release's own `latest.json`.
 
 use std::future::Future;
 use std::io::ErrorKind;
@@ -12,12 +17,14 @@ use std::process::Command;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use serde::Serialize;
+use semver::Version;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, EventTarget, Manager};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_updater::{Error, Update, UpdaterExt};
 
 use super::{lock, windows, AppCore, RestartBusy};
+use crate::appdata::UpdateChannel;
 
 /// After launch, so the check never slows the first window down.
 pub const STARTUP_DELAY: Duration = Duration::from_secs(5);
@@ -123,6 +130,10 @@ struct State<U> {
     installing: bool,
     installed: bool,
     relaunch: bool,
+    /// Counts the channel's changes: what a check begun before the latest one finds is dropped.
+    round: u64,
+    /// The update being installed is of the channel left: it is not kept if the install fails.
+    left_behind: bool,
 }
 
 impl<U> Default for Updates<U> {
@@ -133,6 +144,8 @@ impl<U> Default for Updates<U> {
                 installing: false,
                 installed: false,
                 relaunch: false,
+                round: 0,
+                left_behind: false,
             }),
         }
     }
@@ -151,12 +164,34 @@ impl<U> State<U> {
 }
 
 impl<U: Clone> Updates<U> {
-    /// Keeps `update` for `install_update`, and says what to offer: the update kept and how far
-    /// it is. Once one is being installed, or installed in this run, that one stays — a newer
+    /// Taken before the channel is read for a check, and handed back with what it found.
+    pub fn round(&self) -> u64 {
+        lock(&self.state).round
+    }
+
+    /// The channel changed: what was found on the one left is dropped, and so is what a check still
+    /// out finds. `false` when an update is being installed or is installed in this run: that one
+    /// is on the disk, or about to be, and stays.
+    pub fn leave_channel(&self) -> bool {
+        let mut state = lock(&self.state);
+        state.round += 1;
+        if state.installing || state.installed {
+            state.left_behind = state.installing;
+            return false;
+        }
+        state.found = None;
+        true
+    }
+
+    /// Keeps `update`, found by a check of `round`, for `install_update`, and says what to offer:
+    /// the update kept and how far it is; `None` when the channel changed since. Once one is being installed, or installed in this run, that one stays — a newer
     /// find is the restarted version's to find again — so the button and the dialog name the
     /// version this run downloads, not the newer one.
-    pub fn found(&self, update: U) -> (U, OfferStatus) {
+    pub fn found(&self, round: u64, update: U) -> Option<(U, OfferStatus)> {
         let mut state = lock(&self.state);
+        if state.round != round {
+            return None;
+        }
         let kept = match &state.found {
             Some(kept) if state.installing || state.installed => kept.clone(),
             _ => {
@@ -164,7 +199,7 @@ impl<U: Clone> Updates<U> {
                 update
             }
         };
-        (kept, state.status())
+        Some((kept, state.status()))
     }
 
     /// The update kept, and how far it is now — for the button pressed in a window, which may be
@@ -190,11 +225,15 @@ impl<U: Clone> Updates<U> {
         Ok(Some(update))
     }
 
-    /// The install ended. A failed one keeps the update, so 「다시 시도」 tries it again.
+    /// The install ended. A failed one keeps the update, so 「다시 시도」 tries it again — unless
+    /// its channel was left meanwhile.
     pub fn end_install(&self, installed: bool) {
         let mut state = lock(&self.state);
         state.installing = false;
         state.installed |= installed;
+        if std::mem::take(&mut state.left_behind) && !installed {
+            state.found = None;
+        }
     }
 
     /// An update was installed in this run: the next launch is the new version.
@@ -251,6 +290,38 @@ pub fn try_restart(
 
 /// Where a new version can be had by hand when the update cannot.
 const RELEASES: &str = "https://github.com/jang2162/tote-notes/releases/latest";
+
+/// Why a check failed.
+#[derive(Debug)]
+pub enum CheckError {
+    Updater(Error),
+    /// GitHub answers an address 60 times an hour without a login (the list of releases).
+    RateLimited,
+}
+
+impl<E: Into<Error>> From<E> for CheckError {
+    fn from(err: E) -> CheckError {
+        CheckError::Updater(err.into())
+    }
+}
+
+impl CheckError {
+    fn words(&self) -> String {
+        match self {
+            CheckError::Updater(err) => failure_words(err),
+            CheckError::RateLimited => {
+                "GitHub의 요청 한도를 초과했습니다. 1시간 뒤에 다시 시도하세요.".into()
+            }
+        }
+    }
+
+    fn log(&self) -> String {
+        match self {
+            CheckError::Updater(err) => failure_log(err),
+            CheckError::RateLimited => "GitHub's rate limit for the list of releases".into(),
+        }
+    }
+}
 
 /// Why a check or an install failed, and what to do about it. The plugin's own words are English
 /// and name no remedy: they go to the log (`failure_log`).
@@ -313,15 +384,93 @@ pub fn failure_log(err: &Error) -> String {
     }
 }
 
-/// Sends the check. A failure is said in words for a manual check; the one at launch keeps
-/// quiet.
-async fn check(app: &AppHandle) -> Result<Option<Update>, Error> {
-    let updater = app
+/// The releases of this repository, newest first (GitHub REST API). Another address only in a build
+/// made for a test (scripts/update-local-test.sh): nothing at run time changes it.
+const RELEASES_API: &str = match option_env!("TOTE_UPDATE_RELEASES_API") {
+    Some(url) => url,
+    None => "https://api.github.com/repos/jang2162/tote-notes/releases?per_page=30",
+};
+
+/// What of a release the preview channel goes by.
+#[derive(Debug, Deserialize)]
+pub struct Release {
+    tag_name: String,
+    #[serde(default)]
+    draft: bool,
+    #[serde(default)]
+    assets: Vec<Asset>,
+}
+
+#[derive(Debug, Deserialize)]
+struct Asset {
+    name: String,
+    browser_download_url: String,
+}
+
+/// The `latest.json` of the highest version among `releases`, stable ones included, so a preview
+/// moves on to the stable version it became. Passed over: drafts, tags that are no version, and a
+/// release with no `latest.json` (its files are still going up).
+fn newest_manifest(releases: &[Release]) -> Option<&str> {
+    releases
+        .iter()
+        .filter(|release| !release.draft)
+        .filter_map(|release| {
+            let version = Version::parse(release.tag_name.strip_prefix('v')?).ok()?;
+            let manifest = release.assets.iter().find(|a| a.name == "latest.json")?;
+            Some((version, manifest.browser_download_url.as_str()))
+        })
+        .max_by(|a, b| a.0.cmp(&b.0))
+        .map(|(_, url)| url)
+}
+
+async fn releases(url: &str) -> Result<Vec<Release>, CheckError> {
+    // The updater's own, which it sets before its first request; already set, it stays.
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let response = reqwest::Client::builder()
+        .timeout(CHECK_TIMEOUT)
+        // GitHub refuses a request without one.
+        .user_agent("tote-notes")
+        .build()?
+        .get(url)
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .await?;
+    match response.status().as_u16() {
+        403 | 429 => return Err(CheckError::RateLimited),
+        _ => response.error_for_status_ref()?,
+    };
+    Ok(serde_json::from_slice(&response.bytes().await?)?)
+}
+
+/// Sends the check for `channel`. A failure is said in words for a manual check; the one at launch
+/// keeps quiet.
+async fn check(app: &AppHandle, channel: UpdateChannel) -> Result<Option<Update>, CheckError> {
+    let mut updater = app
         .updater_builder()
         .timeout(CHECK_TIMEOUT)
-        .configure_client(|client| stall_limit(client, STALL_TIMEOUT))
-        .build()?;
-    updater.check().await
+        .configure_client(|client| stall_limit(client, STALL_TIMEOUT));
+    if channel == UpdateChannel::Preview {
+        let releases = releases(RELEASES_API).await?;
+        let Some(manifest) = newest_manifest(&releases) else {
+            return Ok(None);
+        };
+        updater = updater.endpoints(vec![manifest.parse().map_err(Error::from)?])?;
+    }
+    Ok(updater.build()?.check().await?)
+}
+
+/// `check` on the channel as it is set now, with the round it was sent in. One the channel changed
+/// under is sent again: whoever asked gets the answer of the channel picked.
+async fn check_channel(app: &AppHandle) -> Result<Option<(Update, u64)>, CheckError> {
+    let updates = app.state::<Updates>();
+    loop {
+        let round = updates.round();
+        let channel = app.state::<AppCore>().settings().updates.channel;
+        let found = check(app, channel).await;
+        if updates.round() == round {
+            return Ok(found?.map(|update| (update, round)));
+        }
+    }
 }
 
 /// Who found an update (`AppCore::found_update`): the check at launch only puts up the button;
@@ -333,16 +482,22 @@ pub enum Found<'a> {
 }
 
 /// Keeps `update` and hands it to the windows (`AppCore::found_update`). `false` when no window is
-/// open: it waits for the next one.
-fn offer(app: &AppHandle, update: Update, found: Found<'_>) -> bool {
-    let (kept, status) = app.state::<Updates>().found(update);
+/// open: it waits for the next one. One whose channel was left since is dropped.
+fn offer(app: &AppHandle, (update, round): (Update, u64), found: Found<'_>) -> bool {
+    let Some((kept, status)) = app.state::<Updates>().found(round, update) else {
+        return true;
+    };
     let tell = app
         .state::<AppCore>()
         .found_update(UpdateOffer::of(&kept, status), found);
-    for label in &tell {
+    tell_windows(app, &tell);
+    !tell.is_empty()
+}
+
+fn tell_windows(app: &AppHandle, labels: &[String]) {
+    for label in labels {
         let _ = app.emit_to(EventTarget::webview_window(label), "tote://pending", ());
     }
-    !tell.is_empty()
 }
 
 /// The update kept and how far it is now (`current_update`); `None` before one is found.
@@ -361,19 +516,43 @@ pub fn start(app: &AppHandle) {
     }
     let app = app.clone();
     std::thread::spawn(move || {
-        let found = tauri::async_runtime::block_on(startup_check(
-            async { std::thread::sleep(STARTUP_DELAY) },
-            || app.state::<AppCore>().settings().updates.auto_check,
-            || async { check(&app).await.map_err(|err| failure_log(&err)) },
-        ));
-        match found {
-            StartupCheck::Found(update) => {
-                offer(&app, update, Found::AtLaunch);
-            }
-            StartupCheck::Failed(err) => eprintln!("tote: could not check for updates: {err}"),
-            StartupCheck::Off | StartupCheck::None => {}
-        }
+        tauri::async_runtime::block_on(check_quietly(&app, async {
+            std::thread::sleep(STARTUP_DELAY);
+        }));
     });
+}
+
+/// The check nobody asked for by name, once `delay` is over: a found update puts up the button and
+/// a failure goes to the log.
+async fn check_quietly(app: &AppHandle, delay: impl Future<Output = ()>) {
+    let found = startup_check(
+        delay,
+        || app.state::<AppCore>().settings().updates.auto_check,
+        || async { check_channel(app).await.map_err(|err| err.log()) },
+    )
+    .await;
+    match found {
+        StartupCheck::Found(update) => {
+            offer(app, update, Found::AtLaunch);
+        }
+        StartupCheck::Failed(err) => eprintln!("tote: could not check for updates: {err}"),
+        StartupCheck::Off | StartupCheck::None => {}
+    }
+}
+
+/// The channel was changed in the settings: the update found on the one left is taken back, button
+/// and all, and the new one is checked at once — unless the person turned the checks off, when
+/// only 「업데이트 확인…」 sends anything. One being installed or installed already stays.
+pub fn channel_changed(app: &AppHandle) {
+    if !app.state::<Updates>().leave_channel() {
+        return;
+    }
+    tell_windows(app, &app.state::<AppCore>().withdraw_update());
+    if !allowed() {
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move { check_quietly(&app, async {}).await });
 }
 
 /// 「업데이트 확인…」: checks whatever the setting says — the person asked. A found update is
@@ -386,7 +565,7 @@ pub fn check_now(app: &AppHandle, window: Option<String>) {
     }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        match check(&app).await {
+        match check_channel(&app).await {
             Ok(Some(update)) => {
                 // The window opened takes the waiting offer as it registers.
                 let window = window.as_deref();
@@ -402,10 +581,10 @@ pub fn check_now(app: &AppHandle, window: Option<String>) {
                 ),
             ),
             Err(err) => {
-                eprintln!("tote: could not check for updates: {}", failure_log(&err));
+                eprintln!("tote: could not check for updates: {}", err.log());
                 tell(
                     &app,
-                    format!("업데이트를 확인하지 못했습니다. {}", failure_words(&err)),
+                    format!("업데이트를 확인하지 못했습니다. {}", err.words()),
                 );
             }
         }
@@ -488,6 +667,120 @@ mod tests {
         assert_eq!(try_restart(true, begin(Err(RestartBusy))), Err("busy"));
         assert_eq!(try_restart(true, begin(Ok(()))), Ok(()));
         assert_eq!(begun.get(), 2);
+    }
+
+    /// A check that finds `version`, with no change of channel under it.
+    fn found(updates: &Updates<u32>, version: u32) -> (u32, OfferStatus) {
+        updates.found(updates.round(), version).unwrap()
+    }
+
+    #[test]
+    fn leaving_a_channel_drops_what_it_found() {
+        let updates = Updates::<u32>::default();
+        found(&updates, 7);
+        // A check is still out when the channel changes.
+        let before = updates.round();
+        assert!(updates.leave_channel());
+        assert_eq!(updates.current(), None);
+        assert_eq!(updates.begin_install(), Err("no-update"));
+        assert_eq!(updates.found(before, 8), None);
+        assert_eq!(updates.current(), None);
+        assert_eq!(found(&updates, 6), (6, OfferStatus::Available));
+    }
+
+    #[test]
+    fn an_update_on_its_way_in_outlives_its_channel_unless_it_fails() {
+        let updates = Updates::<u32>::default();
+        found(&updates, 7);
+        assert_eq!(updates.begin_install(), Ok(Some(7)));
+        assert!(!updates.leave_channel());
+        assert_eq!(updates.current(), Some((7, OfferStatus::Installing)));
+        updates.end_install(true);
+        assert!(!updates.leave_channel());
+        assert_eq!(updates.current(), Some((7, OfferStatus::Installed)));
+
+        // Failed, 「다시 시도」 does not bring in a version of the channel left.
+        let updates = Updates::<u32>::default();
+        found(&updates, 7);
+        assert_eq!(updates.begin_install(), Ok(Some(7)));
+        assert!(!updates.leave_channel());
+        updates.end_install(false);
+        assert_eq!(updates.begin_install(), Err("no-update"));
+        // The next one's failure is an ordinary one.
+        found(&updates, 8);
+        assert_eq!(updates.begin_install(), Ok(Some(8)));
+        updates.end_install(false);
+        assert_eq!(updates.begin_install(), Ok(Some(8)));
+    }
+
+    /// `tag`s as GitHub lists them, each with its `latest.json`.
+    fn listed(tags: &[&str]) -> Vec<Release> {
+        let release = |tag: &&str| {
+            serde_json::json!({
+                "tag_name": tag,
+                "draft": false,
+                "prerelease": tag.contains('-'),
+                "assets": [
+                    {"name": "SHA256SUMS", "browser_download_url": "https://x/SHA256SUMS"},
+                    {"name": "latest.json", "browser_download_url": format!("https://x/{tag}")},
+                ],
+            })
+        };
+        let list = tags.iter().map(release).collect();
+        serde_json::from_value(serde_json::Value::Array(list)).unwrap()
+    }
+
+    #[test]
+    fn preview_takes_the_highest_version_of_both_kinds() {
+        for (tags, newest) in [
+            // By version, not by order or by letter.
+            (
+                &["v0.11.0-preview.9", "v0.11.0-preview.10", "v0.10.0"][..],
+                "https://x/v0.11.0-preview.10",
+            ),
+            // The stable version a preview became, and a later one.
+            (&["v0.11.0-preview.10", "v0.11.0"], "https://x/v0.11.0"),
+            (&["v0.11.0-preview.2", "v0.12.1"], "https://x/v0.12.1"),
+            // Tags that are no version of this app.
+            (
+                &["nightly", "cli-v9.0.0", "v9", "v0.1.0"],
+                "https://x/v0.1.0",
+            ),
+        ] {
+            assert_eq!(newest_manifest(&listed(tags)), Some(newest), "{tags:?}");
+        }
+        assert_eq!(newest_manifest(&[]), None);
+    }
+
+    #[test]
+    fn preview_passes_over_drafts_and_releases_without_a_manifest() {
+        let mut releases = listed(&["v0.3.0", "v0.2.0", "v0.1.0"]);
+        releases[0].draft = true;
+        releases[1].assets.pop();
+        assert_eq!(newest_manifest(&releases), Some("https://x/v0.1.0"));
+    }
+
+    fn list_from(head: &'static [u8], body: &'static [u8]) -> Result<Vec<Release>, CheckError> {
+        let url = serve(vec![(Duration::ZERO, head), (Duration::ZERO, body)]);
+        tauri::async_runtime::block_on(releases(&url))
+    }
+
+    #[test]
+    fn the_list_of_releases_is_read_and_a_refusal_says_why() {
+        let list = list_from(
+            b"HTTP/1.1 200 OK\r\nContent-Length: 23\r\n\r\n",
+            br#"[{"tag_name":"v0.1.0"}]"#,
+        );
+        assert_eq!(list.unwrap()[0].tag_name, "v0.1.0");
+        let refused = |head| {
+            let err = list_from(head, b"").unwrap_err();
+            (err.words(), err.log())
+        };
+        let (words, _) = refused(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n");
+        assert!(words.contains("요청 한도"), "{words}");
+        let (words, log) = refused(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n");
+        assert!(words.contains("네트워크"), "{words}");
+        assert!(log.contains("502"), "{log}");
     }
 
     /// Serves one response of `parts`, with a pause before each, then holds the connection open.
@@ -614,11 +907,11 @@ mod tests {
     fn an_install_runs_once_and_a_failed_one_can_be_retried() {
         let updates = Updates::<u32>::default();
         assert_eq!(updates.begin_install(), Err("no-update"));
-        assert_eq!(updates.found(7), (7, OfferStatus::Available));
+        assert_eq!(found(&updates, 7), (7, OfferStatus::Available));
         assert_eq!(updates.begin_install(), Ok(Some(7)));
         assert_eq!(updates.begin_install(), Err("installing"));
         // A newer find does not replace the one being installed, and is offered as downloading.
-        assert_eq!(updates.found(8), (7, OfferStatus::Installing));
+        assert_eq!(found(&updates, 8), (7, OfferStatus::Installing));
         updates.end_install(false);
         assert!(!updates.installed());
         assert_eq!(updates.begin_install(), Ok(Some(7)));
@@ -629,12 +922,12 @@ mod tests {
     #[test]
     fn an_installed_update_is_not_downloaded_again() {
         let updates = Updates::<u32>::default();
-        updates.found(7);
+        found(&updates, 7);
         assert_eq!(updates.begin_install(), Ok(Some(7)));
         updates.end_install(true);
         // The menu's check finds it again (the running version is still the old one): it asks
         // only for the restart, and an install asked for anyway downloads nothing.
-        assert_eq!(updates.found(7), (7, OfferStatus::Installed));
+        assert_eq!(found(&updates, 7), (7, OfferStatus::Installed));
         assert_eq!(updates.begin_install(), Ok(None));
         assert!(updates.installed());
     }
@@ -644,26 +937,26 @@ mod tests {
         // The menu's check finds 8 while 7 downloads in another window, then after 7 is in: the
         // button and the dialog both name 7, which the restart starts.
         let updates = Updates::<u32>::default();
-        updates.found(7);
+        found(&updates, 7);
         assert_eq!(updates.begin_install(), Ok(Some(7)));
-        assert_eq!(updates.found(8), (7, OfferStatus::Installing));
+        assert_eq!(found(&updates, 8), (7, OfferStatus::Installing));
         assert_eq!(updates.current(), Some((7, OfferStatus::Installing)));
         updates.end_install(true);
-        assert_eq!(updates.found(8), (7, OfferStatus::Installed));
+        assert_eq!(found(&updates, 8), (7, OfferStatus::Installed));
         assert_eq!(updates.current(), Some((7, OfferStatus::Installed)));
         // A failed install keeps nothing in: the newer find replaces it.
         let updates = Updates::<u32>::default();
-        updates.found(7);
+        found(&updates, 7);
         assert_eq!(updates.begin_install(), Ok(Some(7)));
         updates.end_install(false);
-        assert_eq!(updates.found(8), (8, OfferStatus::Available));
+        assert_eq!(found(&updates, 8), (8, OfferStatus::Available));
     }
 
     #[test]
     fn the_button_reads_how_far_the_update_is_when_pressed() {
         let updates = Updates::<u32>::default();
         assert_eq!(updates.current(), None);
-        updates.found(7);
+        found(&updates, 7);
         assert_eq!(updates.current(), Some((7, OfferStatus::Available)));
         // Another window began downloading it after the button went up.
         assert_eq!(updates.begin_install(), Ok(Some(7)));

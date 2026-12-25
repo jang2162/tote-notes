@@ -121,11 +121,38 @@ test("the update check switch saves updates.autoCheck", async ({ page }) => {
   await flip(panel, "실행할 때 업데이트 확인");
   await expect
     .poll(() => page.evaluate(() => window.__tote.backend.data.settings.updates))
-    .toEqual({ autoCheck: false });
+    .toEqual({ autoCheck: false, channel: "stable" });
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
   await openSection(page, "일반");
   await expect(toggle(settingsScreen(page), "실행할 때 업데이트 확인")).not.toBeChecked();
+});
+
+test("the update channel is under the update check, stable until preview is picked", async ({
+  page,
+}) => {
+  await start(page);
+  const panel = await openSection(page, "일반");
+  const channel = panel.getByRole("combobox", { name: "업데이트 채널" });
+  await expect(channel).toHaveValue("stable");
+  await expect(channel.locator("option")).toHaveText(["정식", "시험"]);
+  await expect(panel).toContainText("더 높은 정식 버전이 나올 때까지");
+  const check = (await toggle(panel, "실행할 때 업데이트 확인").boundingBox())!;
+  const next = (await toggle(panel, "메뉴 막대에 아이콘 표시").boundingBox())!;
+  const box = (await channel.boundingBox())!;
+  expect(box.y).toBeGreaterThan(check.y);
+  expect(box.y).toBeLessThan(next.y);
+
+  await channel.selectOption("시험");
+  await expect
+    .poll(() => page.evaluate(() => window.__tote.backend.data.settings.updates))
+    .toEqual({ autoCheck: true, channel: "preview" });
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await openSection(page, "일반");
+  await expect(settingsScreen(page).getByRole("combobox", { name: "업데이트 채널" })).toHaveValue(
+    "preview",
+  );
 });
 
 test("Escape closes only the confirmation on top of the settings screen", async ({ page }) => {

@@ -69,6 +69,31 @@ test("the menu's check asks at once and puts up the button too", async ({ page }
   await expect(updateButton(page)).toHaveText("업데이트 0.2.0");
 });
 
+test("a change of channel takes the button of the update found on the old one down", async ({
+  page,
+}) => {
+  const channel = (to: "stable" | "preview") =>
+    page.evaluate((updatesChannel) => window.__tote.backend.patchSettings({ updatesChannel }), to);
+  await start(page);
+  await announce(page);
+  await expect(updateButton(page)).toBeVisible();
+  // The same channel again is no change.
+  await channel("stable");
+  await pendingTaken(page);
+  await expect(updateButton(page)).toBeVisible();
+  await channel("preview");
+  await expect(updateButton(page)).toBeHidden();
+  expect(await page.evaluate(() => window.__tote.backend.currentUpdate())).toBeNull();
+  // What the new channel has puts it up again.
+  await announce(page);
+  await expect(updateButton(page)).toHaveText("업데이트 0.2.0");
+  // On its way in, it stays whatever is picked.
+  await page.evaluate(() => window.__tote.backend.installElsewhere());
+  await channel("stable");
+  await pendingTaken(page);
+  await expect(updateButton(page)).toBeVisible();
+});
+
 test("the button asks as the update stands when pressed", async ({ page }) => {
   await start(page);
   await announce(page);

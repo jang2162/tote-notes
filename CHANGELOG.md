@@ -4,6 +4,10 @@ What changed for people who use Tote Notes. Dates are those of the GitHub releas
 
 ## Unreleased
 
+### Added
+
+- An update channel in the settings, 업데이트 채널. 시험 (preview) also gets versions before their release; 정식 (stable) is the default and works as before.
+
 ### Changed
 
 - The words on the screen, in the menus, in the errors and in `tote --help` follow one set of terms: splitting is 분할, moving is 이동, bringing back is 복원 and a setting's default is 초기화. An error says what did not happen, then why, then what to do.

@@ -367,7 +367,7 @@ export function defaultFakeData(): FakeData {
       theme: { mode: "auto" },
       extensions: { disabled: [], precedence: "user" },
       editor: { ...DEFAULT_EDITOR_SETTINGS },
-      updates: { autoCheck: true },
+      updates: { autoCheck: true, channel: "stable" },
       sidebar: { preview: true, sort: "modified-desc" },
       trash: { retentionDays: 60 },
       tray: { visible: false },
@@ -702,6 +702,16 @@ export class FakeBackend implements Backend {
   private keepUpdate(offer: Omit<UpdateOffer, "status">): Omit<UpdateOffer, "status"> {
     if (!this.foundUpdate || this.updateStatus() === "available") this.foundUpdate = offer;
     return this.foundUpdate;
+  }
+  /** As `update::channel_changed`: what was found is taken back, unless it is on its way in. */
+  private leaveChannel(): void {
+    if (!this.foundUpdate || this.updateStatus() !== "available") return;
+    this.foundUpdate = null;
+    this.data.pending = this.data.pending.filter(
+      ({ kind }) => kind !== "update" && kind !== "updateFound",
+    );
+    this.data.pending.push({ kind: "updateGone" });
+    this.poke();
   }
   private updateStatus(): UpdateOffer["status"] {
     return this.installing || this.installingElsewhere
@@ -1834,7 +1844,7 @@ export class FakeBackend implements Backend {
     // An old seed has no `editor`, or one without the later fields; Rust reads them as defaults.
     settings.editor = { ...DEFAULT_EDITOR_SETTINGS, ...settings.editor };
     // An old seed has no `updates`; Rust reads a missing one as on.
-    settings.updates ??= { autoCheck: true };
+    settings.updates = { channel: "stable", ...(settings.updates ?? { autoCheck: true }) };
     settings.sidebar ??= { preview: true, sort: "modified-desc" };
     // An old seed has no `trash`; Rust reads a missing one as the default.
     settings.trash ??= { retentionDays: 60 };
@@ -1895,6 +1905,11 @@ export class FakeBackend implements Backend {
     settings.updates ??= { autoCheck: true };
     settings.sidebar ??= { preview: true, sort: "modified-desc" };
     if (patch.updatesAutoCheck !== undefined) settings.updates.autoCheck = patch.updatesAutoCheck;
+    if (patch.updatesChannel !== undefined) {
+      const before = settings.updates.channel ?? "stable";
+      settings.updates.channel = patch.updatesChannel;
+      if (patch.updatesChannel !== before) this.leaveChannel();
+    }
     if (patch.sidebarSort !== undefined) settings.sidebar.sort = patch.sidebarSort;
     if (patch.sidebarPreview !== undefined) settings.sidebar.preview = patch.sidebarPreview;
     // As `patch_retention_days`: rounded, held to 1–3650, less than a day being off.

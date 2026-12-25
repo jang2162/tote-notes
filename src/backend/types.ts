@@ -48,13 +48,15 @@ export interface ExternalInfo {
 
 /** What a `tote` request left for this window: something to open, or why it failed — or a new
  * version to ask about now (the menu's check: `AppCore::offer_update` in src-tauri/src/app/mod.rs)
- * or to put the update button up for (`AppCore::announce_update`). */
+ * or to put the update button up for (`AppCore::announce_update`), or that it is no longer offered
+ * (`AppCore::withdraw_update`). */
 export type PendingOpen =
   | { kind: "memo"; id: string }
   | { kind: "external"; path: string }
   | { kind: "notice"; message: string }
   | ({ kind: "update" } & UpdateOffer)
   | { kind: "updateFound"; version: string }
+  | { kind: "updateGone" }
   /** 빠른 메모: a new memo as ⌘N makes one (src-tauri/src/app/quick_note.rs). */
   | { kind: "newMemo" };
 
@@ -304,7 +306,7 @@ export interface Settings {
   extensions: { disabled: string[]; precedence: "user" | "bundled" };
   editor: EditorSettings;
   /** The check for a new version at launch (src-tauri/src/app/update.rs). */
-  updates: { autoCheck: boolean };
+  updates: UpdateSettings;
   sidebar: SidebarSettings;
   /** The trash's automatic emptying: memos trashed more than `retentionDays` days ago go for good;
    * `null` keeps them (`TrashSettings` in src-tauri/src/appdata.rs). */
@@ -318,6 +320,17 @@ export interface Settings {
   /** The menu bar icon (`TraySettings` in src-tauri/src/appdata.rs). Absent in an old fake seed. */
   tray?: { visible: boolean };
 }
+
+/** `UpdateSettings` in src-tauri/src/appdata.rs. */
+export interface UpdateSettings {
+  autoCheck: boolean;
+  /** Absent in an old fake seed; Rust reads a missing or unknown one as stable. */
+  channel?: UpdateChannel;
+}
+
+/** Which releases an update may be (`UpdateChannel` in src-tauri/src/appdata.rs): `preview` takes
+ * the prereleases too. */
+export type UpdateChannel = "stable" | "preview";
 
 /** The memo list's order (`SortOrder` in src-tauri/src/appdata.rs). */
 export type MemoSort =
@@ -396,6 +409,8 @@ export interface SettingsPatch {
   editorCharCount?: boolean;
   editorFoldGutter?: boolean;
   updatesAutoCheck?: boolean;
+  /** Changed, the update found is taken back (`updateGone`) and the new channel is checked. */
+  updatesChannel?: UpdateChannel;
   sidebarPreview?: boolean;
   sidebarSort?: MemoSort;
   /** Days, which Rust rounds and holds to 1–3650, less than one being off; `null` is off. */

@@ -85,6 +85,8 @@ pub enum PendingOpen {
     UpdateFound {
         version: String,
     },
+    /// The version found is no longer offered: the button comes down (`AppCore::withdraw_update`).
+    UpdateGone,
     /// A new memo in the focused pane, as ⌘N makes one: 빠른 메모 pressed while the window may not
     /// be up yet (src/app/quick_note.rs).
     NewMemo,
@@ -1416,6 +1418,29 @@ impl AppCore {
             }
         }
         tell
+    }
+
+    /// Takes back what `found_update` handed out, the channel having changed: the button comes down
+    /// in every window, and a window that has not asked yet does not. Returns the windows to tell
+    /// (`tote://pending`); none when nothing was found.
+    pub fn withdraw_update(&self) -> Vec<String> {
+        let mut inner = lock(&self.inner);
+        inner.waiting_offer = None;
+        if inner.update_found.take().is_none() {
+            return Vec::new();
+        }
+        let mut labels = Vec::new();
+        for (label, window) in &mut inner.windows {
+            window.pending.retain(|open| {
+                !matches!(
+                    open,
+                    PendingOpen::Update(_) | PendingOpen::UpdateFound { .. }
+                )
+            });
+            window.pending.push(PendingOpen::UpdateGone);
+            labels.push(label.clone());
+        }
+        labels
     }
 
     fn announce_update(&self, version: &str) -> Vec<String> {
@@ -3127,6 +3152,44 @@ mod tests {
         core.found_update(newer, Found::AtLaunch);
         let d = open(&core, "라");
         assert_eq!(core.take_pending(&d), vec![button("0.3.0")]);
+    }
+
+    #[test]
+    fn a_withdrawn_update_takes_its_button_down_in_every_window() {
+        let dir = tempfile::tempdir().unwrap();
+        let core = core(dir.path());
+        let a = open(&core, "가");
+        // Nothing found yet: nothing to say.
+        assert!(core.withdraw_update().is_empty());
+        assert_eq!(core.take_pending(&a), vec![]);
+        core.found_update(offer(), Found::AtLaunch);
+        core.take_pending(&a);
+        // This one has not taken its button and its question yet, and does not ask any more.
+        let b = open(&core, "나");
+        core.found_update(offer(), Found::Asked { window: Some(&b) });
+        let mut told = core.withdraw_update();
+        told.sort();
+        let mut both = vec![a.clone(), b.clone()];
+        both.sort();
+        assert_eq!(told, both);
+        assert_eq!(core.take_pending(&a), vec![PendingOpen::UpdateGone]);
+        assert_eq!(core.take_pending(&b), vec![PendingOpen::UpdateGone]);
+        let c = open(&core, "다");
+        assert_eq!(core.take_pending(&c), vec![]);
+        assert_eq!(
+            serde_json::to_value(PendingOpen::UpdateGone).unwrap(),
+            json!({"kind": "updateGone"})
+        );
+    }
+
+    #[test]
+    fn a_question_waiting_for_a_window_is_withdrawn_too() {
+        let dir = tempfile::tempdir().unwrap();
+        let core = core(dir.path());
+        core.found_update(offer(), Found::Asked { window: None });
+        assert!(core.withdraw_update().is_empty());
+        let a = open(&core, "가");
+        assert_eq!(core.take_pending(&a), vec![]);
     }
 
     #[test]

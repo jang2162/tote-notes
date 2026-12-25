@@ -376,6 +376,9 @@ pub enum Indent {
 pub struct UpdateSettings {
     #[serde(deserialize_with = "lenient_on")]
     pub auto_check: bool,
+    /// Which releases every check looks at, the menu's too.
+    #[serde(deserialize_with = "lenient")]
+    pub channel: UpdateChannel,
     #[serde(flatten)]
     pub unknown: Unknown,
 }
@@ -384,9 +387,21 @@ impl Default for UpdateSettings {
     fn default() -> Self {
         UpdateSettings {
             auto_check: true,
+            channel: UpdateChannel::Stable,
             unknown: Unknown::new(),
         }
     }
+}
+
+/// Which releases an update may be (`UpdateChannel` in src/backend/types.ts). A value this build
+/// does not know reads as stable: nobody gets a preview they did not pick.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum UpdateChannel {
+    #[default]
+    Stable,
+    /// `vX.Y.Z-preview.N` as well: the highest version of the two kinds.
+    Preview,
 }
 
 /// The sidebar's memo list (spec 2026-10-30): one order for every window and workspace.
@@ -565,6 +580,8 @@ pub struct SettingsPatch {
     #[serde(default)]
     pub updates_auto_check: Option<bool>,
     #[serde(default)]
+    pub updates_channel: Option<UpdateChannel>,
+    #[serde(default)]
     pub sidebar_preview: Option<bool>,
     #[serde(default)]
     pub sidebar_sort: Option<SortOrder>,
@@ -653,6 +670,9 @@ impl SettingsPatch {
         }
         if let Some(on) = self.updates_auto_check {
             settings.updates.auto_check = on;
+        }
+        if let Some(channel) = self.updates_channel {
+            settings.updates.channel = channel;
         }
         if let Some(on) = self.sidebar_preview {
             settings.sidebar.preview = on;
@@ -1269,7 +1289,7 @@ mod tests {
             "telemetry": false,
             "theme": {"mode": "dark", "accent": "teal"},
             "editor": {"fontSize": 16, "ligatures": true},
-            "updates": {"autoCheck": false, "channel": "beta"},
+            "updates": {"autoCheck": false, "mirror": "eu"},
             "sidebar": {"preview": false, "width": 280},
             "trash": {"retentionDays": 30, "confirm": false},
             "extensions": {"disabled": ["a.b"], "precedence": "bundled", "pinned": ["c.d"]},
@@ -1296,7 +1316,7 @@ mod tests {
         assert_eq!(saved["theme"]["accent"], "teal");
         assert_eq!(saved["editor"]["ligatures"], true);
         assert_eq!(saved["editor"]["fontSize"], 18);
-        assert_eq!(saved["updates"]["channel"], "beta");
+        assert_eq!(saved["updates"]["mirror"], "eu");
         assert_eq!(saved["sidebar"]["width"], 280);
         assert_eq!(saved["trash"]["confirm"], false);
         assert_eq!(
@@ -1329,7 +1349,7 @@ mod tests {
                     "charCount": false,
                     "foldGutter": true,
                 },
-                "updates": {"autoCheck": true},
+                "updates": {"autoCheck": true, "channel": "stable"},
                 "sidebar": {"preview": true, "sort": "modified-desc"},
                 "trash": {"retentionDays": 60},
                 "tray": {"visible": false},
@@ -1366,6 +1386,7 @@ mod tests {
             },
             updates: UpdateSettings {
                 auto_check: false,
+                channel: UpdateChannel::Preview,
                 unknown: Unknown::new(),
             },
             sidebar: SidebarSettings::default(),
@@ -1814,7 +1835,50 @@ mod tests {
         assert_eq!(settings.workspace_root, Some(PathBuf::from("/x")));
         assert!(settings.editor.line_numbers);
         let written = serde_json::to_value(&settings).unwrap();
-        assert_eq!(written["updates"], serde_json::json!({"autoCheck": false}));
+        assert_eq!(
+            written["updates"],
+            serde_json::json!({"autoCheck": false, "channel": "stable"})
+        );
+    }
+
+    #[test]
+    fn the_update_channel_is_stable_unless_preview_is_picked() {
+        let read = |updates: &str| {
+            let text = format!(r#"{{"workspaceRoot": "/x", "updates": {updates}}}"#);
+            let settings = serde_json::from_str::<Settings>(&text).unwrap();
+            assert_eq!(settings.workspace_root, Some(PathBuf::from("/x")));
+            settings.updates
+        };
+        assert_eq!(read(r#"{}"#).channel, UpdateChannel::Stable);
+        assert_eq!(
+            read(r#"{"channel": "preview"}"#).channel,
+            UpdateChannel::Preview
+        );
+        for unknown in [r#""beta""#, r#""Preview""#, "null", "3"] {
+            let updates = read(&format!(r#"{{"autoCheck": false, "channel": {unknown}}}"#));
+            assert_eq!(updates.channel, UpdateChannel::Stable, "{unknown}");
+            // The value beside it stands.
+            assert!(!updates.auto_check);
+        }
+
+        let mut settings = Settings::default();
+        let patch = |json: &str| serde_json::from_str::<SettingsPatch>(json);
+        patch(r#"{"updatesChannel": "preview"}"#)
+            .unwrap()
+            .apply(&mut settings)
+            .unwrap();
+        assert_eq!(settings.updates.channel, UpdateChannel::Preview);
+        // Another field's patch leaves it.
+        patch(r#"{"updatesAutoCheck": false}"#)
+            .unwrap()
+            .apply(&mut settings)
+            .unwrap();
+        assert_eq!(
+            serde_json::to_value(&settings.updates).unwrap(),
+            serde_json::json!({"autoCheck": false, "channel": "preview"})
+        );
+        // The page can only ask for one of the two.
+        assert!(patch(r#"{"updatesChannel": "beta"}"#).is_err());
     }
 
     #[test]
@@ -1983,6 +2047,7 @@ mod tests {
             },
             updates: UpdateSettings {
                 auto_check: false,
+                channel: UpdateChannel::Preview,
                 unknown: Unknown::new(),
             },
             sidebar: SidebarSettings::default(),

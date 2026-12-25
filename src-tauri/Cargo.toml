@@ -29,6 +29,10 @@ tauri-plugin-updater = "2"
 # Its download client gets a stall limit (src/app/update.rs `stall_limit`). The version the updater
 # pulls in: one it moves past fails to build there, and the limit is set again.
 reqwest = { version = "0.13", default-features = false }
+# The list of releases the preview channel picks from is asked before the updater's first request,
+# which is when the updater sets its TLS provider (src/app/update.rs). The version it pulls in.
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+semver = "1"
 percent-encoding = "2"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 regex = "1"
@@ -81,9 +85,6 @@ objc2-foundation = { version = "0.3", default-features = false, features = [
 ] }
 
 [dev-dependencies]
-# The TLS provider the updater installs before its first request, for the stall tests
-# (src/app/update.rs). The version it pulls in.
-rustls = { version = "0.23", default-features = false, features = ["ring"] }
 tempfile = "3"
 filetime = "0.2"
 

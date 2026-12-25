@@ -1675,6 +1675,12 @@ button.danger {
   font-size: 12px;
 }
 
+/* 업데이트 채널: what the pick means, under it and closer to it than to the next row. */
+.settings-form > .channel-note {
+  grid-column: 2;
+  margin: -4px 0 0;
+}
+
 /* 휴지통 자동 비우기: the days under its switch, closer to it than to the next row. No line of
  * help under them: the sections hold no notes (settings spec, user request 2026-11-02). */
 .settings-form > .trash-days {

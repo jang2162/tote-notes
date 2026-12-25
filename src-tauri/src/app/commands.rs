@@ -1166,6 +1166,7 @@ pub async fn patch_settings(
 ) -> CmdResult<()> {
     let shortcuts_changed = patch.shortcuts.is_some();
     let root_changed = patch.workspace_root.is_some();
+    let channel = core.settings().updates.channel;
     core.patch_settings(patch)?;
     if shortcuts_changed {
         menu::follow_settings(&app);
@@ -1178,6 +1179,9 @@ pub async fn patch_settings(
     if root_changed {
         // Each root has its own order file: the switchers list the new root's workspaces.
         let _ = app.emit("tote://workspaces", ());
+    }
+    if core.settings().updates.channel != channel {
+        update::channel_changed(&app);
     }
     Ok(())
 }

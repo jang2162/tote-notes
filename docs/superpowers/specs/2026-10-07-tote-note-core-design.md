@@ -135,7 +135,7 @@ macOS 는 제목 표시줄을 내용 위에 겹친다(Overlay). 그래서 사이
 
 ~/Library/Application Support/tote/   이 기기 전용, 워크스페이스 밖
   machine.json                   기기 ID(최초 실행 때 UUID 생성)·기기 이름(호스트명)
-  settings.json                  워크스페이스 루트, 테마, 확장 활성 상태, 편집기 설정(`editor`: 줄번호·글꼴 크기·글꼴), 업데이트 자동 확인(`updates.autoCheck`), 휴지통 자동 비우기 기한(`trash.retentionDays`), 기본값과 다른 단축키(`shortcuts`), 기본값과 다른 전역 단축키(`globalShortcuts`), 메뉴 막대 아이콘(`tray.visible`)
+  settings.json                  워크스페이스 루트, 테마, 확장 활성 상태, 편집기 설정(`editor`: 줄번호·글꼴 크기·글꼴), 업데이트 자동 확인(`updates.autoCheck`)과 채널(`updates.channel`), 휴지통 자동 비우기 기한(`trash.retentionDays`), 기본값과 다른 단축키(`shortcuts`), 기본값과 다른 전역 단축키(`globalShortcuts`), 메뉴 막대 아이콘(`tray.visible`)
   state.json                     마지막에 열려 있던 창 목록
   buffers/                       외부 파일의 저장 전 수정분
   inbox/                         `tote -` 로 받은 글, 메모가 되기 전까지

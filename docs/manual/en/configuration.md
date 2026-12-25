@@ -6,12 +6,21 @@ Press ⌘, to open the settings. A change is saved at once. The names in **bold*
 
 ## 일반 (General)
 
-| Setting                                                     | Values           | Default   | What it does                                                      |
-| ----------------------------------------------------------- | ---------------- | --------- | ----------------------------------------------------------------- |
-| **워크스페이스 루트** (Workspace root)                      | folder           | `~/.tote` | Where workspaces are kept                                         |
-| **실행할 때 업데이트 확인** (Check for updates at launch)   | on, off          | on        | Asks GitHub for a new version when the app starts                 |
-| **메뉴 막대에 아이콘 표시** (Show the icon in the menu bar) | on, off          | off       | Adds a menu bar icon that can start a quick note                  |
-| **휴지통 자동 비우기** (Empty the trash automatically)      | off, 1–3650 days | 60 days   | Deletes memos for good once they have been in the trash this long |
+| Setting                                                     | Values                        | Default   | What it does                                                      |
+| ----------------------------------------------------------- | ----------------------------- | --------- | ----------------------------------------------------------------- |
+| **워크스페이스 루트** (Workspace root)                      | folder                        | `~/.tote` | Where workspaces are kept                                         |
+| **실행할 때 업데이트 확인** (Check for updates at launch)   | on, off                       | on        | Asks GitHub for a new version when the app starts                 |
+| **업데이트 채널** (Update channel)                          | 정식 (stable), 시험 (preview) | 정식      | Which versions an update may be                                   |
+| **메뉴 막대에 아이콘 표시** (Show the icon in the menu bar) | on, off                       | off       | Adds a menu bar icon that can start a quick note                  |
+| **휴지통 자동 비우기** (Empty the trash automatically)      | off, 1–3650 days              | 60 days   | Deletes memos for good once they have been in the trash this long |
+
+### Update channel
+
+With **시험** (preview) picked, Tote Notes also gets versions before their release. They open the memos and settings you use every day. A preview moves on to the stable version once that is out.
+
+Back on **정식** (stable), the app stays at the version it has until a higher stable version is out. It never goes back to a lower one by itself. To go back at once, download the [latest release](https://github.com/jang2162/tote-notes/releases/latest) and replace the app.
+
+With **실행할 때 업데이트 확인** on, a change of channel checks for an update at once.
 
 ## 워크스페이스 (Workspaces)
 

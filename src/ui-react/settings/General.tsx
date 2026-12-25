@@ -1,9 +1,10 @@
 import { Button, SettingsGroup, SettingsRow, TextInput } from "@develma/ui";
 
 import { TRASH_DAYS_MAX, TRASH_DAYS_MIN } from "../../backend/types";
-import type { Backend } from "../../backend/types";
+import type { Backend, UpdateChannel } from "../../backend/types";
 import { isSubmitEnter } from "../../ui/dialogs";
-import { NumberField, SwitchRow, useSettings, useTyped } from "./fields";
+import { CHANNEL_NOTE, CHANNEL_OPTIONS } from "../../ui/settings";
+import { NumberField, SelectRow, SwitchRow, useSettings, useTyped } from "./fields";
 
 type Root = ReturnType<typeof useTyped>;
 
@@ -52,6 +53,19 @@ export function General({ backend, root }: { backend: Backend; root: Root }) {
           saved={settings.updates.autoCheck}
           patch={(on) => ({ updatesAutoCheck: on })}
         />
+        <SelectRow
+          name="updatesChannel"
+          label="업데이트 채널"
+          description={CHANNEL_NOTE}
+          saved={settings.updates.channel ?? "stable"}
+          patch={(channel) => ({ updatesChannel: channel as UpdateChannel })}
+        >
+          {CHANNEL_OPTIONS.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </SelectRow>
         <SwitchRow
           name="trayVisible"
           label="메뉴 막대에 아이콘 표시"

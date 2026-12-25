@@ -4,6 +4,7 @@ import type {
   ExtensionRegistry,
   SettingsPatch,
   ThemeChoice,
+  UpdateChannel,
 } from "../backend/types";
 import { describeError } from "../app/errors";
 import {
@@ -26,6 +27,14 @@ export const INDENT_OPTIONS: [EditorIndent, string][] = [
   ["spaces-4", "공백 4"],
   ["tab", "탭"],
 ];
+
+/** The update channels, and what picking one means: the version does not go back down. */
+export const CHANNEL_OPTIONS: [UpdateChannel, string][] = [
+  ["stable", "정식"],
+  ["preview", "시험"],
+];
+export const CHANNEL_NOTE =
+  "시험을 선택하면 출시 전 버전도 받습니다. 정식으로 바꾸면 더 높은 정식 버전이 나올 때까지 지금 버전을 사용합니다.";
 
 export type SettingsSection = "general" | "workspaces" | "appearance" | "shortcuts" | "extensions";
 
@@ -146,6 +155,21 @@ export function openSettings(options: SettingsOptions): Promise<void> {
     rootInput.spellcheck = false;
     const autoCheck = h("input", { type: "checkbox", name: "updatesAutoCheck" });
     autoCheck.addEventListener("change", () => void save({ updatesAutoCheck: autoCheck.checked }));
+    const channel = h(
+      "select",
+      { name: "updatesChannel" },
+      ...CHANNEL_OPTIONS.map(([value, label]) => h("option", { value, textContent: label })),
+    );
+    channel.addEventListener(
+      "change",
+      () => void save({ updatesChannel: channel.value as UpdateChannel }),
+    );
+    const channelNote = h("p", {
+      id: "settings-updatesChannelNote",
+      class: "settings-note channel-note",
+      textContent: CHANNEL_NOTE,
+    });
+    channel.setAttribute("aria-describedby", channelNote.id);
     // Global quick note spec 「메뉴 막대 아이콘」: off by default.
     const trayVisible = h("input", { type: "checkbox", name: "trayVisible" });
     trayVisible.addEventListener("change", () => void save({ trayVisible: trayVisible.checked }));
@@ -200,6 +224,8 @@ export function openSettings(options: SettingsOptions): Promise<void> {
         label,
         h("div", { class: "settings-row" }, rootInput, pick, apply),
         ...field("실행할 때 업데이트 확인", autoCheck),
+        ...field("업데이트 채널", channel),
+        channelNote,
         ...field("메뉴 막대에 아이콘 표시", trayVisible),
         ...field("휴지통 자동 비우기", trashAuto),
         trashDaysRow,
@@ -394,6 +420,7 @@ export function openSettings(options: SettingsOptions): Promise<void> {
         charCount.checked = current.editor.charCount;
         preview.checked = current.sidebar.preview;
         autoCheck.checked = current.updates.autoCheck;
+        channel.value = current.updates.channel ?? "stable";
         trayVisible.checked = current.tray?.visible ?? false;
         sync(fontSize, String(current.editor.fontSize));
         // Off, the field keeps the days it shows, for when it is on again.

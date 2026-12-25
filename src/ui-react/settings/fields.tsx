@@ -58,12 +58,14 @@ export function SwitchRow({
 export function SelectRow({
   name,
   label,
+  description,
   saved,
   patch,
   children,
 }: {
   name: string;
   label: string;
+  description?: string;
   saved: string;
   patch: (value: string) => SettingsPatch;
   children: ReactNode;
@@ -71,7 +73,7 @@ export function SelectRow({
   const { store, state } = useSettings();
   const [value, pick] = usePicked(saved, (next) => store.save(name, patch(next)));
   return (
-    <SettingsRow label={label} error={state.errors[name]}>
+    <SettingsRow label={label} description={description} error={state.errors[name]}>
       <NativeSelect name={name} value={value} onChange={(event) => pick(event.target.value)}>
         {children}
       </NativeSelect>
