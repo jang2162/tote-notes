@@ -3,6 +3,7 @@
 # v* 태그 푸시: 태그 커밋의 ci 가 통과했는지(잡 gate)·main 위인지·버전이 맞는지 확인 → universal 빌드 → Developer ID 서명(hardened runtime) → 앱 공증·스테이플(Tauri 번들러)
 #   → 검사(산출물·서명·공증·업데이트 서명) → DMG 공증·스테이플 → 체크섬. 여기까지가 잡 macos(저장소 읽기만).
 #   그다음 잡 publish(저장소 쓰기)가 그 파일만 받아 드래프트 릴리스에 전부 올리고 공개한다.
+#   vX.Y.Z-preview.N 태그도 같은 길을 가고, 릴리스만 prerelease 로 내어 Latest(정식 채널의 주소)를 그대로 둔다.
 #   어느 단계든 실패하면 공개까지 가지 않는다(릴리스가 없거나 드래프트로 남는다 — 드래프트는 releases/latest 가 아니다).
 # 수동 실행(workflow_dispatch)과 릴리스 파일을 바꾼 PR: 서명·공증·릴리스 없이 universal DMG 만 만들어 워크플로 산출물로
 #   올린다. 비밀이 없어도 된다.
@@ -105,7 +106,8 @@ jobs:
           {
             echo "## Tote Notes $version"
             if [ "$RELEASE" = true ]; then
-              echo "- 태그 \`$GITHUB_REF_NAME\`: 서명·공증하고 릴리스를 공개한다"
+              case "$version" in *-preview.*) kind="prerelease(시험 채널)" ;; *) kind="정식(Latest)" ;; esac
+              echo "- 태그 \`$GITHUB_REF_NAME\`: 서명·공증하고 $kind 릴리스를 공개한다"
             else
               echo "- dry-run(\`$GITHUB_EVENT_NAME\`): 서명하지 않고, 공개하지 않는다"
             fi
@@ -333,6 +335,12 @@ jobs:
           VERSION: ${{ needs.macos.outputs.version }}
         run: |
           (cd release && sha256sum --check --strict SHA256SUMS)
+          # 정식 채널은 releases/latest 를 본다. GitHub 는 prerelease 를 거기에 두지 않는다.
+          # 버전 확인(scripts/version.ts)이 -preview.N 밖의 prerelease 를 이미 거절했다
+          case "$VERSION" in
+            *-preview.*) kind=(--prerelease --latest=false) ;;
+            *) kind=(--prerelease=false --latest) ;;
+          esac
           if draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null); then
             if [ "$draft" != true ]; then
               echo "::error::$GITHUB_REF_NAME 는 이미 공개됐다 — 버전을 올려 새로 낸다"
@@ -348,4 +356,4 @@ jobs:
             echo "::error::올라간 파일이 다르다 — 드래프트로 남긴다"
             exit 1
           fi
-          gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+          gh release edit "$GITHUB_REF_NAME" --draft=false "${kind[@]}"

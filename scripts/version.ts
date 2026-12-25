@@ -8,9 +8,11 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** `X.Y.Z` and nothing else. A prerelease would reach every installed app — the release workflow
- * publishes each tag as the latest — and `+build` or a leading zero ends up in file names and URLs. */
-const VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+/** `X.Y.Z`, or `X.Y.Z-preview.N` for the preview channel, and nothing else. The release workflow tells
+ * the two apart by `-preview.` alone, so any other prerelease would reach every installed app as the
+ * latest; `+build` or a leading zero ends up in file names and URLs. */
+const VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-preview\.(0|[1-9]\d*))?$/;
+const SHAPE = "X.Y.Z 나 X.Y.Z-preview.N 꼴";
 
 export interface Place {
   file: string;
@@ -57,7 +59,7 @@ export function versionProblems(root: string, tag?: string): string[] {
   const want = list[0].version;
   const problems: string[] = [];
   if (!want || !VERSION.test(want)) {
-    problems.push(`package.json 의 version 이 X.Y.Z 꼴이 아니다: ${want}`);
+    problems.push(`package.json 의 version 이 ${SHAPE}이 아니다: ${want}`);
   }
   for (const { file, version } of list.slice(1)) {
     if (version !== want) {
@@ -71,10 +73,10 @@ export function versionProblems(root: string, tag?: string): string[] {
 }
 
 /** Writes `version` into every place. Throws before writing anything when the version is not
- * `X.Y.Z` (a leading `v` included) or a file no longer has the shape its place expects. */
+ * one it takes (a leading `v` included) or a file no longer has the shape its place expects. */
 export function setVersion(root: string, version: string): void {
   if (!VERSION.test(version)) {
-    throw new Error(`X.Y.Z 꼴의 버전을 준다(앞에 v 없이): ${version}`);
+    throw new Error(`${SHAPE}의 버전을 준다(앞에 v 없이): ${version}`);
   }
   const writes: { file: string; text: string }[] = [];
   for (const p of PLACES) {

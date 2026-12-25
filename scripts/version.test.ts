@@ -7,6 +7,16 @@ import { setVersion, versionProblems, versions } from "./version.ts";
 
 let root: string;
 
+/** What the release workflow would publish as the latest, or GitHub sorts unlike the app. */
+const OTHER_PRERELEASES = [
+  "0.2.0-beta.1",
+  "0.2.0-rc.1",
+  "0.2.0-preview",
+  "0.2.0-preview.01",
+  "0.2.0-preview.1.2",
+  "0.2.0-preview1",
+];
+
 const PACKAGE = (v: string) =>
   `{\n  "name": "tote-notes",\n  "version": "${v}",\n  "private": true\n}\n`;
 const CONF = (v: string) =>
@@ -44,8 +54,8 @@ describe("versionProblems", () => {
     expect(problems[0]).toContain("src-tauri/Cargo.lock");
   });
 
-  it("rejects a package.json version that is not X.Y.Z", () => {
-    for (const v of ["1.0", "0.2.0-beta.1", "0.2.0+7", "0.02.0"]) {
+  it("rejects a package.json version that is neither X.Y.Z nor a preview", () => {
+    for (const v of ["1.0", ...OTHER_PRERELEASES, "0.2.0+7", "0.02.0"]) {
       write({ pkg: v, conf: v, cargo: v, lock: v });
       expect(versionProblems(root, `v${v}`).join("\n"), v).toContain("X.Y.Z");
     }
@@ -70,9 +80,18 @@ describe("setVersion", () => {
     expect(versionProblems(root)).toEqual([]);
   });
 
-  it("refuses a leading v, a prerelease, build metadata and a leading zero", () => {
+  it("takes a preview of the next version", () => {
     write();
-    for (const v of ["v0.2.0", "0.2.0-beta.1", "0.2.0+7", "0.02.0"])
+    setVersion(root, "0.2.0-preview.10");
+    expect(versions(root).map((v) => v.version)).toEqual(Array(4).fill("0.2.0-preview.10"));
+    expect(versionProblems(root, "v0.2.0-preview.10")).toEqual([]);
+    // The tag of the version it is a preview of is another tag.
+    expect(versionProblems(root, "v0.2.0")).toHaveLength(1);
+  });
+
+  it("refuses a leading v, another prerelease, build metadata and a leading zero", () => {
+    write();
+    for (const v of ["v0.2.0", ...OTHER_PRERELEASES, "0.2.0+7", "0.02.0"])
       expect(() => setVersion(root, v), v).toThrow();
     expect(versions(root).map((v) => v.version)).toEqual(["0.1.0", "0.1.0", "0.1.0", "0.1.0"]);
   });

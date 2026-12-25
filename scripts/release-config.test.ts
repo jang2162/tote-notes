@@ -2,7 +2,7 @@
  * one place guards them so a config edit that would break the release or the updates fails here. */
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -91,6 +91,45 @@ describe("the release config", () => {
     expect(gate("completed failure url")).toBe(1);
     expect(gate("in_progress none url", "completed cancelled url")).toBe(1);
     expect(gate("none none ")).toBe(1);
+  });
+
+  it("publishes a preview as a prerelease that leaves the latest release alone", () => {
+    const workflow = readFileSync(join(ROOT, ".github/workflows/release-macos.yml"), "utf8");
+    const step = /- name: 릴리스 공개\n[^]*? {8}run: \|\n((?: {10}.*\n|\n)+)/.exec(workflow)![1];
+    /** The commands the step gives `gh`, with no release of the tag there yet. */
+    const publish = (version: string) => {
+      const dir = mkdtempSync(join(tmpdir(), "tote-publish-"));
+      try {
+        mkdirSync(join(dir, "release"));
+        writeFileSync(join(dir, "release/latest.json"), "{}");
+        const gh = `#!/bin/bash\necho "$*" >> "${dir}/calls"\ncase "$*" in *isDraft*) exit 1 ;; *assets*) echo latest.json ;; esac\n`;
+        writeFileSync(join(dir, "gh"), gh, { mode: 0o755 });
+        writeFileSync(join(dir, "sha256sum"), "#!/bin/bash\n", { mode: 0o755 });
+        const env = {
+          ...process.env,
+          PATH: `${dir}${delimiter}${process.env.PATH}`,
+          RUNNER_TEMP: dir,
+          GITHUB_REF_NAME: `v${version}`,
+          VERSION: version,
+        };
+        const run = spawnSync("bash", ["-e", "-c", step], { cwd: dir, env, encoding: "utf8" });
+        expect(run.status, run.stderr).toBe(0);
+        return readFileSync(join(dir, "calls"), "utf8").trimEnd().split("\n");
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    };
+    const preview = publish("0.11.0-preview.1");
+    expect(preview.at(-1)).toBe(
+      "release edit v0.11.0-preview.1 --draft=false --prerelease --latest=false",
+    );
+    // The same files as a stable one, latest.json with them.
+    expect(preview.find((call) => call.startsWith("release create"))).toContain(
+      "release/latest.json",
+    );
+    expect(publish("0.11.0").at(-1)).toBe(
+      "release edit v0.11.0 --draft=false --prerelease=false --latest",
+    );
   });
 
   it("bundles a DMG under the hardened runtime for macOS 13", () => {

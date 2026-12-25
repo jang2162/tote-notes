@@ -137,13 +137,34 @@ git tag v<버전>               # 태그는 v + 버전과 정확히 같아야 �
 git push origin v<버전>       # 태그 하나만 민다(git push --tags 를 쓰지 않는다)
 ```
 
-**ci 가 초록인 `main` 의 커밋에만 태그를 단다.** 릴리스 워크플로의 첫 잡 `gate` 가 태그 커밋의 ci 결론을 GitHub 에 묻고, 성공이 아니면 빌드하지 않는다. ci 가 아직 도는 중이면 끝날 때까지 기다린다. ci 의 시험은 릴리스 워크플로에서 다시 돌지 않으므로, 이 검사가 없으면 시험이 떨어진 커밋이 그대로 서명돼 나간다. 버전은 `X.Y.Z` 꼴만 받는다 — 워크플로가 모든 태그를 최신으로 공개하므로 시험판(`-beta.1`)도 설치된 앱 전부에 간다.
+**ci 가 초록인 `main` 의 커밋에만 태그를 단다.** 릴리스 워크플로의 첫 잡 `gate` 가 태그 커밋의 ci 결론을 GitHub 에 묻고, 성공이 아니면 빌드하지 않는다. ci 가 아직 도는 중이면 끝날 때까지 기다린다. ci 의 시험은 릴리스 워크플로에서 다시 돌지 않으므로, 이 검사가 없으면 시험이 떨어진 커밋이 그대로 서명돼 나간다. 버전은 `X.Y.Z` 와 시험 버전 `X.Y.Z-preview.N` 만 받는다(`scripts/version.ts`). 워크플로는 `-preview.` 만 시험 버전으로 알아보므로 다른 꼴(`-beta.1`)은 최신으로 공개돼 설치된 앱 전부에 간다.
 
 **태그를 만들기 전에 같은 커밋에서 시험 실행을 한 번 통과시킨다.** 릴리스 커밋은 PR 없이 `main` 에 직접 push 하므로 PR 에서 저절로 도는 시험 실행을 타지 않는다. 시험 실행은 `main` 의 맨 끝 커밋을 빌드한다. `--commit` 으로 찾은 실행이 없으면 다른 커밋이 돈 것이다. 떨어지면 태그를 만들지 않고, 고친 커밋을 `main` 에 올려 ci 부터 다시 본다. 무엇을 보고 무엇을 보지 않는지는 「비밀 없이 흐름만 시험하기」 절.
 
 태그가 올라가면 Actions 의 **release-macos** 가 돈다(20~40분, 공증 대기 포함). 순서와 각 단계에서 멈추는 조건은 워크플로 파일 맨 위 주석에 있다. 성공하면 릴리스가 **바로 공개**되고 파일 다섯이 붙는다: `Tote-Notes_<버전>_universal.dmg`, `Tote-Notes_<버전>_universal.app.tar.gz`, `Tote-Notes_<버전>_universal.app.tar.gz.sig`, `latest.json`, 앞 넷의 체크섬 `SHA256SUMS`. 빌드가 만드는 이름은 `Tote Notes_<버전>_universal.dmg` 처럼 공백이 있지만, GitHub 가 올릴 때 공백을 점으로 바꿔(`Tote.Notes_…`) `latest.json` 의 주소와 어긋나므로 워크플로가 하이픈 이름으로 옮겨 올린다(「릴리스 파일 준비」 단계).
 
 버전을 올리기 전에 README 와 사용자 문서를 `docs/guideline/public-docs/07-release-check.md` 의 목록으로 확인한다.
+
+## 시험 버전 내기
+
+사람이 실제 앱으로 확인할 버전은 `vX.Y.Z-preview.N` 태그로 낸다. 식별자, 서명, 공증, 파일 다섯이 정식과 같고 릴리스만 prerelease 다. 그래서 Latest 를 가져가지 않고, 설정의 「업데이트 채널」 이 「시험」 인 앱만 받는다. `X.Y.Z` 는 **다음에 낼** 정식 버전이다.
+
+1. 위 「버전 올리고 릴리스하기」 의 명령을 그대로 하되 버전을 `X.Y.Z-preview.N` 으로 준다. CHANGELOG 의 `Unreleased` 와 번역본의 `source:` 줄은 정식을 낼 때까지 그대로 둔다.
+   ```bash
+   pnpm version:set X.Y.Z-preview.1
+   git commit -m "build: release X.Y.Z-preview.1" -- package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock
+   ```
+2. push → ci 초록 → 시험 실행 통과 → 태그 하나 push. 순서와 까닭은 정식과 같다.
+3. 릴리스 페이지에 파일 다섯이 있고 **Pre-release** 표시가 있는지, 「Latest」 가 앞선 정식 버전에 남았는지 본다. 정식 채널의 주소도 본다.
+   ```bash
+   curl -fsSL https://github.com/jang2162/tote-notes/releases/latest/download/latest.json | grep '"version"'   # 앞선 정식 버전
+   ```
+4. 릴리스 글 맨 앞에 앱 자료의 형식이 바뀌는지, 직전 정식 버전이 그 자료를 여는지 적는다.
+5. 확인이 끝나면 **그 커밋 위에** 버전 커밋만 더해 정식 `X.Y.Z` 를 낸다. 다른 변경이 들어갔으면 무엇이 더 들어갔는지 알린다.
+
+- **채널이 없는 버전(0.10.0 까지)은 시험 버전을 보지 못한다.** 채널이 든 첫 버전을 시험 버전으로 내면 그 DMG 를 한 번 「응용 프로그램」 에 덮어 설치하고 설정에서 「시험」 을 고른다. 식별자와 서명이 같아 권한과 자료는 그대로다.
+- **앱 자료의 형식을 바꾸는 변경은 바꾸기 전에 복사본을 남긴다.** 지금 앱은 자료 형식을 바꾸는 단계가 없다. 데이터베이스가 없고, `settings.json` 의 모르는 필드는 옛 버전이 저장해도 남으며(`Unknown`, `src-tauri/src/appdata.rs`), 다른 파일의 `version` 은 모두 1 이다. 그 숫자를 올리거나 옛 버전이 못 읽는 모양으로 쓰는 변경은 같은 커밋에서 복사본을 더한다: 이름에 바꾸기 전의 버전, 최근 몇 개만, 복사가 실패하면 바꾸지 않고 멈춘다.
+- 시험 채널은 GitHub API 의 릴리스 목록을 읽는다. 로그인 없이 IP 마다 시간당 60번이고, 넘으면 그 확인만 실패한다.
 
 ## 태그를 보호한다
 
