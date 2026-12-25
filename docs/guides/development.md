@@ -194,13 +194,17 @@ pre-push 는 저장소 전체를 검사한다. 무엇을 도는지는 `lefthook.
 
 ## `@codemirror/view` 는 패치해서 쓴다 — 포커스 직후 커서가 줄 머리로 가지 않게
 
-`patches/` 의 `@codemirror/view` 패치(`pnpm-workspace.yaml` 의 `patchedDependencies`)는 `DOMObserver.readSelectionRange` 의 「포커스 뒤 200ms 안에 브라우저가 선택을 편집기 맨 앞으로 옮겼다」 보정 분기에 한 줄을 더한다. 그 분기는 캐시된 선택을 지금 DOM 선택으로 바꾸지 않고 `updateSelection()` 을 불러서, 옮기기 전의 캐시와 비교해 「이미 제자리」 로 보고 아무것도 쓰지 않는다. 그러면서 보정 표시(`lastFocusTime`)만 지운다. 패치는 비교 전에 캐시를 지금 DOM 선택으로 맞춘다.
+`patches/` 의 `@codemirror/view` 패치(`pnpm-workspace.yaml` 의 `patchedDependencies`)는 두 곳을 고친다.
 
-- **Why:** 칸이 다시 보이며 편집기가 포커스를 받은 직후 첫 색(하이라이트 decoration)이 오면, 커서가 있던 텍스트 노드가 span 으로 옮겨지고 WebKit 이 DOM 선택을 `(줄, 0)` 으로 접는다. 패치가 없으면 다음 measure 가 그 선택을 사람의 선택으로 받아 커서가 줄 머리로 가고, 다음 글자가 줄 머리에 들어간다. 상위 최신판에도 같은 코드가 있다.
+**하나는 포커스 직후다.** `DOMObserver.readSelectionRange` 의 「포커스 뒤 200ms 안에 브라우저가 선택을 편집기 맨 앞으로 옮겼다」 보정 분기에 한 줄을 더한다. 그 분기는 캐시된 선택을 지금 DOM 선택으로 바꾸지 않고 `updateSelection()` 을 불러서, 옮기기 전의 캐시와 비교해 「이미 제자리」 로 보고 아무것도 쓰지 않는다. 그러면서 보정 표시(`lastFocusTime`)만 지운다. 패치는 비교 전에 캐시를 지금 DOM 선택으로 맞춘다.
+
+**또 하나는 빈 줄에 친 첫 글자다.** 첫 글자를 치면 CodeMirror 가 브라우저의 텍스트 노드를 제 것으로 바꾸고, WebKit 은 선택을 스스로 `(줄, 1)` 로 옮긴다. `updateSelection` 은 그것을 보고 「이미 제자리」 라며 커서를 쓰지 않는다. 그런데 WebKit 이 글자를 넣는 자리는 다음 `selectionchange` 때까지 첫 글자 앞이다. 패치는 커서가 있던 노드가 다시 그리며 빠졌으면(조합 중이 아닐 때) 커서를 꼭 다시 쓴다.
+
+- **Why:** 칸이 다시 보이며 편집기가 포커스를 받은 직후 첫 색(하이라이트 decoration)이 오면, 커서가 있던 텍스트 노드가 span 으로 옮겨지고 WebKit 이 DOM 선택을 `(줄, 0)` 으로 접는다. 패치가 없으면 다음 measure 가 그 선택을 사람의 선택으로 받아 커서가 줄 머리로 가고, 다음 글자가 줄 머리에 들어간다. 상위 최신판에도 같은 코드가 있다. 둘째 것이 없으면 컴퓨터가 바빠 `selectionchange` 가 늦을 때 둘째 글자가 첫 글자 앞에 들어간다. 「장보기」 가 「보기장」 이 된다.
 - **How to apply:**
-  - 이 패치를 지키는 시험은 `tests/e2e/highlight.spec.ts` 「colours that land just after the editor takes the focus leave the cursor in place」 다. 패치를 빼면 결정적으로 실패한다.
+  - 이 패치를 지키는 시험은 `tests/e2e/highlight.spec.ts` 「colours that land just after the editor takes the focus leave the cursor in place」 와 `tests/e2e/typing.spec.ts` 다. 패치를 빼면 결정적으로 실패한다.
   - `node_modules` 의 파일을 직접 고치지 않는다. pnpm 저장소의 하드 링크라 다른 워크트리까지 바뀐다. 고칠 것은 `pnpm patch @codemirror/view@<판> --edit-dir <임시 폴더>` 로 풀고 고친 뒤 `pnpm patch-commit <임시 폴더>` 로 만든다.
-  - `@codemirror/view` 를 올리면 패치의 판 이름이 맞지 않아 `pnpm install` 이 실패한다. 새 판의 `readSelectionRange` 를 보고, 그 분기가 `updateSelection` 전에 `selectionRange.setRange(range)` 를 하면(상위가 고쳤으면) `patchedDependencies` 항목과 패치 파일을 지운다. 아니면 새 판에 같은 한 줄로 패치를 다시 만들고 옛 패치를 지운다. 어느 쪽이든 위 시험을 돌린다.
+  - `@codemirror/view` 를 올리면 패치의 판 이름이 맞지 않아 `pnpm install` 이 실패한다. 새 판을 패치 없이 깔고 위 두 시험을 돌린다. 둘 다 통과하면(상위가 고쳤으면) `patchedDependencies` 항목과 패치 파일을 지운다. 아니면 떨어진 쪽의 고침을 새 판에 다시 넣어 패치를 만들고 옛 패치를 지운다.
   - 패치는 `pnpm install` 때 적용된다. post-checkout·post-merge·post-rewrite 훅이 설치를 돌린다. 훅을 처음 받은 체크아웃은 `pnpm install` 을 한 번 돌려 훅을 등록한다.
 
 ## 편집기 명령의 이름은 `Function.name` 이 아니라 import 이름에서 얻는다

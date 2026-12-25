@@ -1,8 +1,28 @@
 diff --git a/dist/index.cjs b/dist/index.cjs
-index b20aa9d84be6ff4b85b126bdd930065277668a26..d3533e04763a334e83ddca5e07dbc547f4b732dc 100644
+index b20aa9d84be6ff4b85b126bdd930065277668a26..6fdcfbe6b7f91092acfd60accc8b9bc31b286483 100644
 --- a/dist/index.cjs
 +++ b/dist/index.cjs
-@@ -7316,6 +7316,9 @@ class DOMObserver {
+@@ -3061,6 +3061,7 @@ class DocView {
+     }
+     // Sync the DOM selection to this.state.selection
+     updateSelection(mustRead = false, fromPointer = false) {
++        let last = this.view.observer.selectionRange.focusNode;
+         if (mustRead || !this.view.observer.selectionRange.focusNode)
+             this.view.observer.readSelectionRange();
+         let { dom } = this.tile;
+@@ -3071,6 +3072,11 @@ class DocView {
+             return;
+         let force = this.forceSelection;
+         this.forceSelection = false;
++        // tote: the redraw took out the node the cursor was in. WebKit says it is
++        // where it should be now, but goes on typing where it was until it next
++        // sends selectionchange: write it all the same
++        if (browser.safari && last && !last.isConnected && !this.hasComposition)
++            force = true;
+         let main = this.view.state.selection.main, anchor, head;
+         if (main.empty) {
+             head = anchor = this.inlineDOMNearPos(main.anchor, main.assoc || 1);
+@@ -7316,6 +7322,9 @@ class DOMObserver {
              view.inputState.lastTouchTime < Date.now() - 300 &&
              atElementStart(this.dom, range)) {
              this.view.inputState.lastFocusTime = 0;
@@ -13,10 +33,30 @@ index b20aa9d84be6ff4b85b126bdd930065277668a26..d3533e04763a334e83ddca5e07dbc547
              return false;
          }
 diff --git a/dist/index.js b/dist/index.js
-index 216f754db06f65f7f17f056b47d8f6fab45067bf..fd665522551aa73a2c8fc302d8960e864aa3a836 100644
+index 216f754db06f65f7f17f056b47d8f6fab45067bf..5657cdba90c22a77fe0bbc701440eca0bf386734 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -7311,6 +7311,9 @@ class DOMObserver {
+@@ -3057,6 +3057,7 @@ class DocView {
+     }
+     // Sync the DOM selection to this.state.selection
+     updateSelection(mustRead = false, fromPointer = false) {
++        let last = this.view.observer.selectionRange.focusNode;
+         if (mustRead || !this.view.observer.selectionRange.focusNode)
+             this.view.observer.readSelectionRange();
+         let { dom } = this.tile;
+@@ -3067,6 +3068,11 @@ class DocView {
+             return;
+         let force = this.forceSelection;
+         this.forceSelection = false;
++        // tote: the redraw took out the node the cursor was in. WebKit says it is
++        // where it should be now, but goes on typing where it was until it next
++        // sends selectionchange: write it all the same
++        if (browser.safari && last && !last.isConnected && !this.hasComposition)
++            force = true;
+         let main = this.view.state.selection.main, anchor, head;
+         if (main.empty) {
+             head = anchor = this.inlineDOMNearPos(main.anchor, main.assoc || 1);
+@@ -7311,6 +7317,9 @@ class DOMObserver {
              view.inputState.lastTouchTime < Date.now() - 300 &&
              atElementStart(this.dom, range)) {
              this.view.inputState.lastFocusTime = 0;
