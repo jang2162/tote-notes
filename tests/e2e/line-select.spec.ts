@@ -19,6 +19,9 @@ function gutterPoint(page: Page, n: number, row = 0.5) {
   return page.evaluate(
     ([line, at]) => {
       const { view } = window;
+      // `lineBlockAt` goes by guessed line heights until the first measure; this reads the page
+      // first, as a press on the gutter does.
+      view.coordsAtPos(0);
       const block = view.lineBlockAt(view.state.doc.line(line).from);
       const gutter = view.dom.querySelector(".cm-lineNumbers")!.getBoundingClientRect();
       return {
