@@ -34,3 +34,6 @@ export function placeChildren(parent: HTMLElement, wanted: readonly HTMLElement[
     else parent.insertBefore(el, at);
   }
 }
+
+/** What a class shows the rest of the app, for another class to stand in for it. */
+export type Public<T> = Pick<T, keyof T>;

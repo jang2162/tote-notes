@@ -6,9 +6,10 @@ import { splitName } from "../core/names";
 import { settleComposition } from "../editor/compose";
 import type { Registry } from "../extensions/registry";
 import type { ThemeManager } from "../theme/manager";
-import { h } from "../ui/dom";
+import { h, type Public } from "../ui/dom";
+import type { Screens } from "../ui/screens";
 import type { StatusBar } from "../ui/status-bar";
-import type { TabBarActions, TabDrag, TabStrip } from "../ui/tab-bar";
+import type { TabDrag, TabStrip } from "../ui/tab-bar";
 import { dragsWindow } from "../ui/window-drag";
 import { colorCode, type CodeHighlighter } from "../viewer/code-colors";
 import { ViewerHost, type PreviewRequests } from "../viewer/host";
@@ -77,7 +78,7 @@ export interface PaneHost {
    * stays (`AppController.leave`). */
   readonly leaving: boolean;
   /** The status bar while it speaks for `pane` (the focused pane), else null. */
-  statusOf(pane: Pane): StatusBar | null;
+  statusOf(pane: Pane): Public<StatusBar> | null;
   /** `pane` now shows `doc`, or nothing: the memo list and the status bar's language follow. */
   showing(pane: Pane, doc: Doc | null): void;
   /** Tells the highlight worker which documents are on screen: every pane's active tab. */
@@ -97,8 +98,8 @@ export interface PaneHost {
    * running, so two viewers in one window must not reuse a number. */
   nextTextSearch(): number;
   closeTab(tabId: string): Promise<void>;
-  /** A tab bar for a pane (`Screens`). */
-  tabBar(actions: TabBarActions): TabStrip;
+  /** What the pane's own parts are drawn with. */
+  readonly screens: Screens;
   /** Tab `tabId` of a pane has started to be dragged: the window says where it may go. */
   dragTab(tabId: string): TabDrag;
   /** Tab `tabId` was moved within `pane`'s bar. */
@@ -123,7 +124,7 @@ export interface PaneHost {
 export class Pane {
   readonly view = new EditorView();
   readonly tabs = new Tabs();
-  readonly surface = new Surface(this.view);
+  readonly surface: Surface;
   readonly tabBar: TabStrip;
   /** The pane's top row: the tab bar, and in front of it the lead when this is the top left pane
    * (`attachLead`), whatever the sidebar's state; the lead shows only while it is collapsed. */
@@ -145,7 +146,8 @@ export class Pane {
     private readonly host: PaneHost,
   ) {
     // Not field initializers: those run before `host` is assigned.
-    this.tabBar = host.tabBar({
+    this.surface = new Surface(this.view, host.screens);
+    this.tabBar = host.screens.tabBar({
       select: (tab) => void this.activateTab(tab),
       close: (tab) => void this.host.closeTab(tab),
       drag: (tab) => this.host.dragTab(tab),

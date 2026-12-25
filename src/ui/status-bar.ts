@@ -3,6 +3,14 @@ import type { EditorState } from "@codemirror/state";
 import { CharCounter } from "../editor/char-count";
 import { h } from "./dom";
 
+/** 「줄 3, 열 5」, with how many cursors there are when there are several. */
+export function positionText(state: EditorState): string {
+  const head = state.selection.main.head;
+  const line = state.doc.lineAt(head);
+  const cursors = state.selection.ranges.length;
+  return `줄 ${line.number}, 열 ${head - line.from + 1}${cursors > 1 ? ` · 커서 ${cursors}개` : ""}`;
+}
+
 export class StatusBar {
   private readonly message = h("span", { class: "status-message" });
   private readonly position = h("span", { class: "status-position" });
@@ -15,7 +23,7 @@ export class StatusBar {
     type: "button",
     disabled: true,
   });
-  readonly el = h(
+  readonly el: HTMLElement = h(
     "footer",
     { class: "statusbar" },
     this.message,
@@ -47,14 +55,7 @@ export class StatusBar {
   setPosition(state: EditorState | null, { edited = false }: { edited?: boolean } = {}): void {
     this.shown = state;
     if (this.counting) this.counter.request(state, { edited });
-    if (!state) {
-      this.position.textContent = "";
-      return;
-    }
-    const head = state.selection.main.head;
-    const line = state.doc.lineAt(head);
-    const cursors = state.selection.ranges.length;
-    this.position.textContent = `줄 ${line.number}, 열 ${head - line.from + 1}${cursors > 1 ? ` · 커서 ${cursors}개` : ""}`;
+    this.position.textContent = state ? positionText(state) : "";
   }
 
   /** Shows the character count of what `setPosition` is given, or stops counting. */

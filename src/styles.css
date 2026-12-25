@@ -964,7 +964,7 @@ p.memo-none {
   min-height: 0;
 }
 
-.banner {
+.banner:where(:not([data-ui-density] *)) {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -977,21 +977,21 @@ p.memo-none {
   display: none;
 }
 
-.banner-conflict,
-.banner-deleted {
+.banner-conflict:where(:not([data-ui-density] *)),
+.banner-deleted:where(:not([data-ui-density] *)) {
   border-left: 3px solid var(--danger);
 }
 
-.banner-info {
+.banner-info:where(:not([data-ui-density] *)) {
   border-left: 3px solid var(--accent);
 }
 
 /* The trashed memo's banner says where it is; nothing is wrong with it. */
-.banner-trash {
+.banner-trash:where(:not([data-ui-density] *)) {
   border-left: 3px solid var(--muted);
 }
 
-.banner-text {
+.banner-text:where(:not([data-ui-density] *)) {
   flex: 1;
   min-width: 0;
 }
@@ -1155,7 +1155,7 @@ p.memo-none {
   gap: 8px;
 }
 
-.statusbar {
+.statusbar:where(:not([data-ui-density] *)) {
   display: flex;
   gap: 16px;
   padding: 3px 12px;
@@ -1166,11 +1166,11 @@ p.memo-none {
 
 /* With nothing to say (an empty pane) the bar would shrink to its padding and border: a stray
  * line under the placeholder. It goes until something is said. */
-.statusbar:not(:has(> :not(:empty))) {
+.statusbar:where(:not([data-ui-density] *)):not(:has(> :not(:empty))) {
   display: none;
 }
 
-.status-message {
+.status-message:where(:not([data-ui-density] *)) {
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1178,17 +1178,17 @@ p.memo-none {
 }
 
 /* Off, the character count takes no room: an empty flex item still adds a gap. */
-.status-count:empty {
+.status-count:empty:where(:not([data-ui-density] *)) {
   display: none;
 }
 
-.status-message.error {
+.status-message.error:where(:not([data-ui-density] *)) {
   color: var(--danger);
 }
 
 /* A button for the keys and for assistive technology (list keyboard spec 「상태 표시줄」), drawn as
    the text it was. */
-.status-language {
+.status-language:where(:not([data-ui-density] *)) {
   padding: 0 4px;
   border: none;
   border-radius: 4px;

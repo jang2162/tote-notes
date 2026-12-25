@@ -1,8 +1,10 @@
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 
-import { Banner } from "../ui/banner";
-import { h } from "../ui/dom";
+import type { Banner } from "../ui/banner";
+import { h, type Public } from "../ui/dom";
+import type { Placeholder, PlaceholderAction } from "../ui/placeholder";
+import type { Screens } from "../ui/screens";
 
 /** What the view holds while the editor is hidden. */
 const DETACHED = EditorState.create({ extensions: EditorView.editable.of(false) });
@@ -12,21 +14,27 @@ const DETACHED = EditorState.create({ extensions: EditorView.editable.of(false) 
 export class Surface {
   // CodeMirror's own CSS sets `display` on .cm-editor with !important, so its host is what hides.
   private readonly editorHost: HTMLElement;
-  private readonly placeholder = h("div", { class: "editor-placeholder" });
+  private readonly placeholderHost: HTMLElement;
+  private readonly placeholder: Public<Placeholder>;
   private readonly panelHost = h("div", { class: "panel-host" });
-  readonly banner: Banner;
+  readonly banner: Public<Banner>;
   readonly el: HTMLElement;
 
-  constructor(private readonly view: EditorView) {
+  constructor(
+    private readonly view: EditorView,
+    screens: Pick<Screens, "banner" | "placeholder">,
+  ) {
     this.editorHost = h("div", { class: "editor-host" }, view.dom);
-    this.banner = new Banner(() => {
+    this.placeholder = screens.placeholder();
+    this.placeholderHost = h("div", { class: "editor-placeholder" }, this.placeholder.el);
+    this.banner = screens.banner(() => {
       if (this.showsEditor) this.view.focus();
     });
     this.el = h(
       "div",
       { class: "surface" },
       this.banner.el,
-      h("div", { class: "editor-area" }, this.editorHost, this.placeholder, this.panelHost),
+      h("div", { class: "editor-area" }, this.editorHost, this.placeholderHost, this.panelHost),
     );
     this.showNothing();
   }
@@ -54,15 +62,9 @@ export class Surface {
     this.view.requestMeasure();
   }
 
-  showPlaceholder(text: string, action?: { label: string; run: () => void }): void {
-    this.only(this.placeholder);
-    const children: (Node | string)[] = [h("p", { textContent: text })];
-    if (action) {
-      const button = h("button", { textContent: action.label });
-      button.addEventListener("click", action.run);
-      children.push(button);
-    }
-    this.placeholder.replaceChildren(h("div", { class: "editor-placeholder-body" }, ...children));
+  showPlaceholder(text: string, action?: PlaceholderAction): void {
+    this.only(this.placeholderHost);
+    this.placeholder.show(text, action);
   }
 
   showPanel(el: HTMLElement): void {
@@ -81,14 +83,17 @@ export class Surface {
     hint: string;
     action: { label: string; run: () => void };
   }): void {
-    this.showPlaceholder(view.title, view.action);
-    const button = this.placeholder.querySelector("button")!;
-    button.classList.add("primary");
-    button.title = view.hint;
+    this.showPlaceholder(view.title, { ...view.action, primary: { hint: view.hint } });
+  }
+
+  /** The pane is gone from the page for good. */
+  destroy(): void {
+    this.banner.destroy();
+    this.placeholder.destroy();
   }
 
   private only(shown: HTMLElement): void {
-    for (const part of [this.editorHost, this.placeholder, this.panelHost])
+    for (const part of [this.editorHost, this.placeholderHost, this.panelHost])
       part.hidden = part !== shown;
     if (shown !== this.panelHost) this.panelHost.replaceChildren();
     // A hidden editor still takes keys in WebKit, blurred or not, and the tab whose state it

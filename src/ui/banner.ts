@@ -19,12 +19,17 @@ export interface BannerState {
 export class Banner {
   private readonly text = h("span", { class: "banner-text" });
   private readonly buttons = h("span", { class: "banner-actions" });
-  readonly el = h("div", { class: "banner", role: "alert", hidden: true }, this.text, this.buttons);
+  readonly el: HTMLElement = h(
+    "div",
+    { class: "banner", role: "alert", hidden: true },
+    this.text,
+    this.buttons,
+  );
 
   /** `acted` runs after any button's action: the editor takes the keys back. */
   constructor(private readonly acted: () => void = () => {}) {}
 
-  show(kind: BannerKind, text: string, actions: BannerAction[]): void {
+  private show(kind: BannerKind, text: string, actions: BannerAction[]): void {
     this.el.className = `banner banner-${kind}`;
     this.text.textContent = text;
     this.buttons.replaceChildren(
@@ -44,6 +49,8 @@ export class Banner {
     this.el.hidden = true;
     this.buttons.replaceChildren();
   }
+
+  destroy(): void {}
 
   render(state: BannerState | null): void {
     if (state) this.show(state.kind, state.text, state.actions);

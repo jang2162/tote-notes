@@ -67,7 +67,7 @@ import {
 import { ThemeManager } from "../theme/manager";
 import { tokenTheme } from "../theme/vscode-theme";
 import { askUnsaved, confirm, giveKeysHomeWith, modalOpen, promptText } from "../ui/dialogs";
-import { h } from "../ui/dom";
+import { h, type Public } from "../ui/dom";
 import { MemoList } from "../ui/memo-list";
 import { isMemoSort, SORT_ITEMS } from "../ui/memo-order";
 import { commandItems } from "../ui/quick-open-match";
@@ -79,10 +79,10 @@ import { UpdateButton } from "../ui/update-button";
 import { Sidebar } from "../ui/sidebar";
 import { SidebarToggle, tabLead } from "../ui/sidebar-toggle";
 import { dragsWindow } from "../ui/window-drag";
-import { StatusBar } from "../ui/status-bar";
+import type { StatusBar } from "../ui/status-bar";
+import type { TabDrag } from "../ui/tab-bar";
 import { TrashButton } from "../ui/trash-button";
 import { TrashList } from "../ui/trash-list";
-import type { TabBarActions, TabDrag, TabStrip } from "../ui/tab-bar";
 import {
   switcherItems,
   switcherShortcut,
@@ -402,7 +402,7 @@ export class AppController implements DocHost, PaneHost {
   /** Its name as the window opened it: the button keeps it when the list leaves the workspace out
    * (a new root lists only its own). */
   private workspaceName = "";
-  private readonly statusBar: StatusBar;
+  private readonly statusBar: Public<StatusBar>;
   /** Numbers the panes of this window, for their ids. */
   private paneCount = 0;
   /** Numbers the large text searches of this window (`PaneHost.nextTextSearch`). */
@@ -426,7 +426,7 @@ export class AppController implements DocHost, PaneHost {
   constructor(
     root: HTMLElement,
     readonly backend: Backend,
-    private readonly screens: Screens = PLAIN_SCREENS,
+    readonly screens: Screens = PLAIN_SCREENS,
   ) {
     // Not field initializers: those run before the parameter properties are assigned.
     this.theme = new ThemeManager(backend, () => this.registry);
@@ -498,7 +498,7 @@ export class AppController implements DocHost, PaneHost {
       this.trashButton,
       this.updateButton,
     );
-    this.statusBar = new StatusBar();
+    this.statusBar = screens.statusBar();
     this.windowStart = backend.windowStart();
     // Before the first frame, so the top row is never drawn the other way first.
     document.documentElement.classList.toggle("mac-titlebar", this.windowStart.macTitlebar);
@@ -698,7 +698,7 @@ export class AppController implements DocHost, PaneHost {
     return this.paneOf(doc).tabs.active === doc;
   }
 
-  statusOf(pane: Pane): StatusBar | null {
+  statusOf(pane: Pane): Public<StatusBar> | null {
     return pane === this.focused ? this.statusBar : null;
   }
 
@@ -1654,10 +1654,6 @@ export class AppController implements DocHost, PaneHost {
       if (from.tabs.list.length === 0) this.closePane(from);
       this.saveSessionSoon();
     }
-  }
-
-  tabBar(actions: TabBarActions): TabStrip {
-    return this.screens.tabBar(actions);
   }
 
   placeTab(tabId: string, pane: Pane, index: number): void {

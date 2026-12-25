@@ -4,6 +4,7 @@ import { WRAP_LIMIT } from "../../src/app/docs";
 import { defaultFakeData, fakeMemo } from "../../src/backend/fake";
 import { DEFAULT_EDITOR_SETTINGS, type SettingsPatch } from "../../src/backend/types";
 import {
+  drawnWithReact,
   flip,
   menu,
   nextWindow,
@@ -267,6 +268,7 @@ test("saved editor settings apply from the start, in a new window too", async ({
 test("with the count off the status bar is laid out as before it, one gap between its items", async ({
   page,
 }) => {
+  test.skip(drawnWithReact("bars"), "the part lays its own items out");
   await start(page, { memos, session: openA });
   await expect(page.locator(".status-position")).not.toBeEmpty();
   const gap = (from: string, to: string) =>

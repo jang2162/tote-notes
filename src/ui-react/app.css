@@ -212,6 +212,15 @@
   }
 }
 
+/* The status bar's line and the banner run the width of what they stand in. */
+.tn-statusbar:has(> * > [hidden]) {
+  display: none;
+}
+
+.tn-line {
+  margin: 0;
+}
+
 /* The list panes round the app's own rows. In no layer: styles.css is in none, and would win. To go
  * into the layer with the plain lists' rules gone. */
 .tn-island-scope {

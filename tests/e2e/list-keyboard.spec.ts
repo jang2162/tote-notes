@@ -761,5 +761,5 @@ test("the character count stands outside the status the status bar reads out", a
   await expect(page.locator(".status-count")).not.toBeEmpty();
   await expect(status(page)).toHaveCount(1);
   await expect(status(page).locator(".status-count")).toHaveCount(0);
-  await expect(page.locator(".statusbar > .status-count")).toHaveCount(1);
+  await expect(page.locator(".statusbar .status-count")).toHaveCount(1);
 });
