@@ -105,10 +105,6 @@ function Sections({
         orientation={narrow ? "horizontal" : "vertical"}
         selectedKey={section}
         onSelectionChange={(key) => {
-          // The section goes before the press takes the keys from a field in it: left now, the field
-          // saves what was typed, as it does on every other way out of it.
-          const field = document.activeElement;
-          if (field instanceof HTMLElement && field.closest("[role=tabpanel]")) field.blur();
           setSection(key as SettingsSection);
           onSection?.(key as SettingsSection);
         }}

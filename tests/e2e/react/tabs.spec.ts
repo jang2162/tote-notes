@@ -114,14 +114,16 @@ test("a tab dragged in its bar shows the order it would leave, and is dropped in
   await start(page, { memos, session: three() });
   const lefts = () =>
     tabs(page).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().left));
-  const [, second] = await lefts();
+  const before = await lefts();
+  const [, second] = before;
   const over = await centre(tab(page, "다다다"));
   await drag(page, tab(page, "가"), { x: over.x + 30, y: over.y }, false);
   // The tab passed has stepped aside.
   await expect.poll(async () => (await lefts())[1]).toBeLessThan(second);
   await page.keyboard.press("Escape");
   await page.mouse.up();
-  await expect.poll(async () => (await lefts())[1]).toBe(second);
+  // All of them back, the dragged one too: it slides, and the next press is where it stands.
+  await expect.poll(lefts).toEqual(before);
   await expect(tabs(page)).toHaveText(["가", "나나", "다다다"]);
   await drag(page, tab(page, "가"), { x: over.x + 30, y: over.y });
   await expect(tabs(page)).toHaveText(["나나", "다다다", "가"]);

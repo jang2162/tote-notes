@@ -8,7 +8,7 @@ import type { Registry } from "../extensions/registry";
 import type { ThemeManager } from "../theme/manager";
 import { h } from "../ui/dom";
 import type { StatusBar } from "../ui/status-bar";
-import type { TabBar, TabBarActions, TabDrag } from "../ui/tab-bar";
+import type { TabBarActions, TabDrag, TabStrip } from "../ui/tab-bar";
 import { dragsWindow } from "../ui/window-drag";
 import { colorCode, type CodeHighlighter } from "../viewer/code-colors";
 import { ViewerHost, type PreviewRequests } from "../viewer/host";
@@ -98,9 +98,11 @@ export interface PaneHost {
   nextTextSearch(): number;
   closeTab(tabId: string): Promise<void>;
   /** A tab bar for a pane (`Screens`). */
-  tabBar(actions: TabBarActions): TabBar;
+  tabBar(actions: TabBarActions): TabStrip;
   /** Tab `tabId` of a pane has started to be dragged: the window says where it may go. */
   dragTab(tabId: string): TabDrag;
+  /** Tab `tabId` was moved within `pane`'s bar. */
+  placeTab(tabId: string, pane: Pane, index: number): void;
   /** Tab `tabId` of a pane was right-clicked: its context menu. */
   tabMenu(tabId: string): Promise<void>;
   /** A new memo in `pane`, which takes the focus: after its active tab, or as its last tab. */
@@ -122,7 +124,7 @@ export class Pane {
   readonly view = new EditorView();
   readonly tabs = new Tabs();
   readonly surface = new Surface(this.view);
-  readonly tabBar: TabBar;
+  readonly tabBar: TabStrip;
   /** The pane's top row: the tab bar, and in front of it the lead when this is the top left pane
    * (`attachLead`), whatever the sidebar's state; the lead shows only while it is collapsed. */
   readonly head: HTMLElement;
@@ -147,6 +149,7 @@ export class Pane {
       select: (tab) => void this.activateTab(tab),
       close: (tab) => void this.host.closeTab(tab),
       drag: (tab) => this.host.dragTab(tab),
+      place: (tab, index) => this.host.placeTab(tab, this, index),
       menu: (tab) => void this.host.tabMenu(tab),
       newTab: () => void this.host.newMemoIn(this, "end"),
     });

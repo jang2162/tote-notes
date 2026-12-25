@@ -112,13 +112,6 @@
     padding-left: 16px;
   }
 
-  /* The row under the pointer goes over the ones that step aside for it. */
-  .tn-dragged {
-    z-index: 1;
-    background: var(--ui-bg);
-    user-select: none;
-  }
-
   .tn-workspace {
     display: flex;
     flex-wrap: wrap;
@@ -155,25 +148,6 @@
     background: none;
   }
 
-  .tn-strip [role="presentation"] {
-    transition: transform 150ms ease;
-  }
-
-  /* The dragged tab follows the pointer as it is, over the tabs it passes. */
-  .tn-strip [role="presentation"].dragging {
-    z-index: 1;
-    background: var(--ui-bg);
-    transition: none;
-  }
-
-  .tn-strip [role="presentation"].dragging-out {
-    opacity: 0.4;
-  }
-
-  .tn-tabbar.drop-into {
-    box-shadow: inset 0 -2px 0 var(--ui-focus);
-  }
-
   /* With panes side by side, the line on top says which one has the keys. */
   .panes.split .pane.focused .tn-tabbar {
     box-shadow:
@@ -183,11 +157,5 @@
 
   .tn-hint {
     white-space: pre-line;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .tn-strip [role="presentation"] {
-      transition: none;
-    }
   }
 }

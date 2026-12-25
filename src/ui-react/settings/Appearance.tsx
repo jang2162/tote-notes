@@ -46,7 +46,7 @@ export function Appearance() {
   const themes = themeOptions(settings.theme.mode, registry);
   return (
     <>
-      <SettingsGroup title={<h2 className="tn-heading">테마</h2>}>
+      <SettingsGroup title={<h2 className="tn-heading">화면</h2>}>
         <SelectRow
           name="themeMode"
           label="테마"
@@ -56,6 +56,12 @@ export function Appearance() {
           {themes.modes.map(option)}
           <optgroup label="테마">{themes.themes.map(option)}</optgroup>
         </SelectRow>
+        <SwitchRow
+          name="sidebarPreview"
+          label="메모 목록에 내용 표시"
+          saved={settings.sidebar.preview}
+          patch={(on) => ({ sidebarPreview: on })}
+        />
       </SettingsGroup>
       <SettingsGroup title={<h2 className="tn-heading">편집기</h2>}>
         <SwitchRow
@@ -103,14 +109,6 @@ export function Appearance() {
           label="글자 수 표시"
           saved={editor.charCount}
           patch={(on) => ({ editorCharCount: on })}
-        />
-      </SettingsGroup>
-      <SettingsGroup title={<h2 className="tn-heading">사이드바</h2>}>
-        <SwitchRow
-          name="sidebarPreview"
-          label="메모 목록에 내용 표시"
-          saved={settings.sidebar.preview}
-          patch={(on) => ({ sidebarPreview: on })}
         />
       </SettingsGroup>
     </>

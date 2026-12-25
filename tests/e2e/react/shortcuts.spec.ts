@@ -46,7 +46,7 @@ test("a key recorded is saved as the whole map, and 초기화 brings the default
   expect(await patches()).toEqual([
     { shortcuts: { "new-memo": "CmdOrCtrl+Shift+M" }, shortcutsExpected: {} },
   ]);
-  await dialog.getByRole("button", { name: "초기화" }).click();
+  await dialog.getByRole("button", { name: "초기화", exact: true }).click();
   await expect.poll(() => savedMap(page)).toEqual({});
   await expect(keys(dialog, "새 메모")).toHaveAccessibleName("새 메모 Command N");
 });
@@ -104,7 +104,7 @@ test("fixed keys and global ones are refused, an editor key is saved with a warn
 }) => {
   const dialog = await startShortcuts(page);
   await record(dialog, "새 메모", "Meta+Q");
-  await expect(dialog.getByText(/에 고정된 단축키입니다/)).toBeVisible();
+  await expect(dialog.getByText(/의 단축키라 변경할 수 없습니다/)).toBeVisible();
   await record(dialog, "새 메모", "Control+Alt+N");
   await expect(dialog.getByText("전역 단축키 ‘빠른 메모’에서 사용 중입니다")).toBeVisible();
   await record(dialog, "빠른 메모", "Meta+N");
@@ -203,9 +203,9 @@ const resetButton = (dialog: Locator, name: string) =>
   dialog
     .locator("div")
     .filter({ has: dialog.page().getByText(name, { exact: true }) })
-    .filter({ has: dialog.page().getByRole("button", { name: /초기화/ }) })
+    .filter({ has: dialog.page().getByRole("button", { name: "초기화", exact: true }) })
     .last()
-    .getByRole("button", { name: /초기화/ });
+    .getByRole("button", { name: "초기화", exact: true });
 const STALE = "저장하지 못했습니다. 다른 창에서 단축키를 변경했습니다. 다시 시도하세요.";
 
 test("초기화 offers 덮어쓰기 for a default another command took on the way", async ({ page }) => {

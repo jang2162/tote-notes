@@ -1,7 +1,7 @@
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 
-import { holdWindow, isCompositionKey } from "../../ui/dialogs";
+import { holdWindow } from "../../ui/dialogs";
 import { h } from "../../ui/dom";
 import { PLAIN_SCREENS } from "../../ui/screens";
 import type { SettingsOptions } from "../../ui/settings";
@@ -24,12 +24,6 @@ export function openSettings(options: SettingsOptions): Promise<void> {
         });
       },
     });
-    // The Esc that cancels a Korean syllable is not the dialog's (`isCompositionKey`), which the part
-    // does not know.
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && isCompositionKey(event)) event.stopPropagation();
-    };
-    document.addEventListener("keydown", onKey, true);
     const release = holdWindow({
       takeKeys: () =>
         document.querySelector<HTMLElement>(`.${SETTINGS_DIALOG} [role=dialog]`)?.focus(),
@@ -41,7 +35,6 @@ export function openSettings(options: SettingsOptions): Promise<void> {
       open = false;
       root.unmount();
       holder.remove();
-      document.removeEventListener("keydown", onKey, true);
       release();
       return true;
     };

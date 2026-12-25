@@ -1,6 +1,5 @@
 import {
   Alert,
-  Badge,
   Button,
   Radio,
   RadioGroup,
@@ -35,7 +34,6 @@ function ExtensionRow({ ext, backend }: { ext: ExtensionSummary; backend: Backen
       description={`${ext.id}@${ext.version}`}
       error={state.errors[ext.id]}
     >
-      <Badge>{ext.source === "bundled" ? "기본" : "직접 설치"}</Badge>
       {ext.source === "user" ? (
         <>
           <Switch isSelected={enabled} onChange={setEnabled} />
@@ -117,11 +115,21 @@ export function Extensions({ backend }: { backend: Backend }) {
           </ul>
         </Alert>
       ) : null}
-      <SettingsGroup title={<h2 className="tn-heading">설치한 확장</h2>}>
-        {registry.extensions.map((ext) => (
-          <ExtensionRow key={`${ext.source}:${ext.id}`} ext={ext} backend={backend} />
-        ))}
-      </SettingsGroup>
+      {(["user", "bundled"] as const).map((source) => {
+        const extensions = registry.extensions.filter((ext) => ext.source === source);
+        return extensions.length > 0 ? (
+          <SettingsGroup
+            key={source}
+            title={
+              <h2 className="tn-heading">{source === "user" ? "직접 설치한 확장" : "기본 확장"}</h2>
+            }
+          >
+            {extensions.map((ext) => (
+              <ExtensionRow key={ext.id} ext={ext} backend={backend} />
+            ))}
+          </SettingsGroup>
+        ) : null;
+      })}
       <SettingsGroup title={<h2 className="tn-heading">우선순위</h2>}>
         <SettingsRow label="같은 파일 형식을 여러 확장이 지원하면" error={state.errors.precedence}>
           <RadioGroup

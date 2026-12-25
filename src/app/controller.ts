@@ -91,7 +91,7 @@ import { dragsWindow } from "../ui/window-drag";
 import { StatusBar } from "../ui/status-bar";
 import { TrashButton } from "../ui/trash-button";
 import { TrashList } from "../ui/trash-list";
-import type { TabBar, TabBarActions, TabDrag } from "../ui/tab-bar";
+import type { TabBarActions, TabDrag, TabStrip } from "../ui/tab-bar";
 import { openVersions } from "../ui/versions";
 import {
   switcherItems,
@@ -1652,8 +1652,13 @@ export class AppController implements DocHost, PaneHost {
     }
   }
 
-  tabBar(actions: TabBarActions): TabBar {
+  tabBar(actions: TabBarActions): TabStrip {
     return this.screens.tabBar(actions);
+  }
+
+  placeTab(tabId: string, pane: Pane, index: number): void {
+    const doc = this.docs.find((each) => each.tabId === tabId);
+    if (doc) void this.moveTab(doc, pane, index).catch((error: unknown) => this.report(error));
   }
 
   dragTab(tabId: string): TabDrag {

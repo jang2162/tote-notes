@@ -35,8 +35,8 @@ importers:
         specifier: ^6.43.14
         version: 6.43.14(patch_hash=2ac5fbbe48d2b917d018cb92d459af0e0b6a7064e92349daff0512a47675d181)
       '@develma/ui':
-        specifier: 0.9.0
-        version: 0.9.0(react-aria-components@1.23.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-aria@3.54.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+        specifier: 0.11.0
+        version: 0.11.0(react-aria-components@1.23.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-aria@3.54.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       '@shikijs/engine-oniguruma':
         specifier: ^4.5.0
         version: 4.5.0
@@ -149,8 +149,8 @@ packages:
   '@codemirror/view@6.43.14':
     resolution: {integrity: sha512-hC45YnmJNR1rz42OF57BLoQNFMV12/13drnvibDsR2quNDmldcb4WvYVV81hFQg56i9lcqQMEDqilhX2QDcGQQ==}
 
-  '@develma/ui@0.9.0':
-    resolution: {integrity: sha512-lxc/hhB9brLH9XHCPo4kQ/DQs/bMZbkQX6kAWzqyAgatmvXl22aYjYJAmBICxFUTOho6lxStnQCYzYOM8Q0l7w==}
+  '@develma/ui@0.11.0':
+    resolution: {integrity: sha512-+rRD01N95FFU9oAS/hTl9pH/aHBhSo3b8zfuwNP1AXms7pHFPEHchqdsCwM85Mg8GEIKQ91lMOZ9DY9FzY8iuw==}
     hasBin: true
     peerDependencies:
       '@storybook/addon-docs': '>=10.5.10'
@@ -1330,7 +1330,7 @@ snapshots:
       style-mod: 4.1.4
       w3c-keyname: 2.2.8
 
-  '@develma/ui@0.9.0(react-aria-components@1.23.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-aria@3.54.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)':
+  '@develma/ui@0.11.0(react-aria-components@1.23.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-aria@3.54.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)':
     dependencies:
       '@internationalized/date': 3.12.4
       cva: 1.0.0-beta.12(typescript@6.0.3)
