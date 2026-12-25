@@ -21,7 +21,7 @@ function editorWithKeys(active: Element | null): EditorView | null {
   return editor && EditorView.findFromDOM(editor);
 }
 
-/** 편집 › 실행 취소·실행 복귀 (an app item, not the system one: src-tauri/src/app/menu.rs).
+/** 편집 › 실행 취소·다시 실행 (an app item, not the system one: src-tauri/src/app/menu.rs).
  * WebKit's undo stack only holds what the browser itself edited, never a CodeMirror transaction
  * (모두 바꾸기, a pasted text, Enter), so the editor with the keys steps through its own history.
  * Keys on nothing in particular (the page, the focused pane itself) mean that pane's editor, when

@@ -228,7 +228,7 @@ test("a deleted memo keeps its text and 다시 저장 brings it back", async ({ 
   });
   await outside(page, { kind: "removed", id: "a", file: "장보기.md" });
   await expect(banner(page).locator(".banner-text")).toHaveText(
-    "파일이 삭제되었습니다. 계속 쓰려면 다시 저장하세요.",
+    "파일이 삭제되었습니다. 계속 작성하려면 다시 저장하세요.",
   );
   await expect(page.locator(".cm-content")).toHaveText("우유");
   await expect(page.locator(".memo-row")).toHaveCount(0);

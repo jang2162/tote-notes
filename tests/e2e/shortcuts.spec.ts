@@ -230,7 +230,7 @@ test("a fixed key is refused", async ({ page }) => {
   await record(panel, "new-memo");
   await page.keyboard.press("Meta+C");
   await expect(row(panel, "new-memo").locator(".shortcut-note")).toHaveText(
-    "‘복사하기’의 단축키라 변경할 수 없습니다",
+    "‘복사’의 단축키라 변경할 수 없습니다",
   );
   await expect(
     row(panel, "new-memo").getByRole("button", { name: "덮어쓰기", exact: true }),
@@ -461,11 +461,11 @@ test("the fixed group lists the fixed keys and cannot be edited", async ({ page 
   await expect(rows).toHaveCount(21);
   await expect(rows.first()).toHaveText(/설정….*⌘,/);
   await expect(rows.nth(1)).toHaveText(/Tote Notes 종료.*⌘Q/);
-  await expect(rows.filter({ hasText: "복사하기" })).toContainText("⌘C");
+  await expect(rows.filter({ hasText: "복사" })).toContainText("⌘C");
   await expect(rows.filter({ hasText: "워크스페이스 1" })).toContainText("⌃1");
-  await expect(rows.filter({ hasText: "전체 화면" })).toContainText("⌃⌘F");
+  await expect(rows.filter({ hasText: "전체 화면 전환" })).toContainText("⌃⌘F");
   await expect(fixed.locator("button, input")).toHaveCount(0);
-  await rows.filter({ hasText: "복사하기" }).click();
+  await rows.filter({ hasText: "복사" }).click();
   expect(await suspendCalls(page)).toEqual([]);
 });
 

@@ -265,7 +265,7 @@ describe("conflict", () => {
       id: "new-memo",
       label: "새 메모",
     });
-    expect(conflict(table(), "rename", "CmdOrCtrl+C")).toEqual({ kind: "fixed", name: "복사하기" });
+    expect(conflict(table(), "rename", "CmdOrCtrl+C")).toEqual({ kind: "fixed", name: "복사" });
     expect(conflict(table(), "rename", "CmdOrCtrl+L")).toEqual({
       kind: "editor",
       name: "selectLine",

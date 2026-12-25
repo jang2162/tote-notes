@@ -81,7 +81,7 @@ enum Slot {
     /// An app command, by its id in `shortcuts::COMMANDS`: its name and shortcut come from there.
     Command(&'static str),
     /// An item with a name and a shortcut of its own that no setting changes: 설정…, tote 종료,
-    /// 실행 취소, 실행 복귀.
+    /// 실행 취소, 다시 실행.
     Fixed {
         id: &'static str,
         text: &'static str,
@@ -121,7 +121,7 @@ const QUIT_ITEM: Slot = Slot::Fixed {
     accelerator: QUIT_ACCELERATOR,
 };
 
-/// The ids of 실행 취소 and 실행 복귀: the page of the focused window steps the history of what has
+/// The ids of 실행 취소 and 다시 실행: the page of the focused window steps the history of what has
 /// the keys (src/editor/history-menu.ts).
 const UNDO: &str = "undo";
 const REDO: &str = "redo";
@@ -134,7 +134,7 @@ const UNDO_ITEM: Slot = Slot::Fixed {
 
 const REDO_ITEM: Slot = Slot::Fixed {
     id: REDO,
-    text: "실행 복귀",
+    text: "다시 실행",
     accelerator: REDO_ACCELERATOR,
 };
 
@@ -332,7 +332,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
                 Slot::Cut => menu.cut_with_text("잘라내기"),
                 Slot::Copy => menu.copy_with_text("복사"),
                 Slot::Paste => menu.paste_with_text("붙여넣기"),
-                Slot::SelectAll => menu.select_all_with_text("전체 선택"),
+                Slot::SelectAll => menu.select_all_with_text("모두 선택"),
                 Slot::Fullscreen => menu.fullscreen_with_text("전체 화면 전환"),
                 Slot::Minimize => menu.minimize_with_text("최소화"),
                 Slot::Maximize => menu.maximize_with_text("확대/축소"),
@@ -679,7 +679,7 @@ fn run(app: &AppHandle, id: &str, window: Option<WebviewWindow>) {
     }
 }
 
-/// 실행 취소, 실행 복귀: the focused window's page steps a history. With no tote window in front
+/// 실행 취소, 다시 실행: the focused window's page steps a history. With no tote window in front
 /// (a dialog's own window has the keys) the key window gets the system action, as the system item
 /// gave it.
 fn history(app: &AppHandle, id: &str) {
@@ -1309,7 +1309,7 @@ mod tests {
             .filter(|item| item.menu == "편집")
             .map(|item| (item.id, item.label))
             .collect();
-        assert_eq!(edit, [("undo", "실행 취소"), ("redo", "실행 복귀")]);
+        assert_eq!(edit, [("undo", "실행 취소"), ("redo", "다시 실행")]);
         // The settings screen's fixed list names them as the menu does, with the same keys.
         for (id, name) in edit {
             let accelerator = fixed_items()

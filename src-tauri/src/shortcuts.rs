@@ -163,7 +163,7 @@ pub const SETTINGS_ACCELERATOR: &str = "CmdOrCtrl+,";
 /// shortcuts. Recording takes it off too.
 pub const QUIT_ACCELERATOR: &str = "CmdOrCtrl+Q";
 
-/// 실행 취소's and 실행 복귀's shortcuts. The menu items are the app's, not the system's, so that the
+/// 실행 취소's and 다시 실행's shortcuts. The menu items are the app's, not the system's, so that the
 /// editor's own history answers them (src/app/menu.rs); their keys stay the system's.
 pub const UNDO_ACCELERATOR: &str = "CmdOrCtrl+Z";
 pub const REDO_ACCELERATOR: &str = "CmdOrCtrl+Shift+Z";
@@ -183,15 +183,15 @@ pub const FIXED: &[Fixed] = &[
     fixed("워크스페이스 8", "Ctrl+8"),
     fixed("워크스페이스 9", "Ctrl+9"),
     fixed("실행 취소", UNDO_ACCELERATOR),
-    fixed("실행 복귀", REDO_ACCELERATOR),
-    fixed("오려두기", "CmdOrCtrl+X"),
-    fixed("복사하기", "CmdOrCtrl+C"),
+    fixed("다시 실행", REDO_ACCELERATOR),
+    fixed("잘라내기", "CmdOrCtrl+X"),
+    fixed("복사", "CmdOrCtrl+C"),
     fixed("붙여넣기", "CmdOrCtrl+V"),
     fixed("모두 선택", "CmdOrCtrl+A"),
-    fixed("숨기기", "CmdOrCtrl+H"),
-    fixed("기타 숨기기", "Alt+CmdOrCtrl+H"),
+    fixed("Tote Notes 가리기", "CmdOrCtrl+H"),
+    fixed("기타 가리기", "Alt+CmdOrCtrl+H"),
     fixed("최소화", "CmdOrCtrl+M"),
-    fixed("전체 화면", "Ctrl+CmdOrCtrl+F"),
+    fixed("전체 화면 전환", "Ctrl+CmdOrCtrl+F"),
 ];
 
 /// Read the way `MenuItem::set_accelerator` reads it. Tauri turns a string this fails on into no

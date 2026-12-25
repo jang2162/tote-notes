@@ -55,7 +55,7 @@ export const WRAP_LIMIT = 20_000;
 export const RECOVERED_NOTICE = "원래 파일이 없어 새 메모로 저장했습니다";
 // Spec 「외부 변경」.
 export const CONFLICT_TEXT = "다른 앱에서 이 파일을 변경했습니다. 사용할 버전을 선택하세요.";
-export const DELETED_TEXT = "파일이 삭제되었습니다. 계속 쓰려면 다시 저장하세요.";
+export const DELETED_TEXT = "파일이 삭제되었습니다. 계속 작성하려면 다시 저장하세요.";
 export const DISK_VERSION = "파일 버전 사용";
 export const MY_VERSION = "내 변경 사항 사용";
 export const RESAVE = "다시 저장";

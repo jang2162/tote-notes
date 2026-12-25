@@ -2249,7 +2249,7 @@ export class AppController implements DocHost, PaneHost {
   private async onMenu(id: string): Promise<void> {
     // The native menu works under a dialog, which has the window until it is answered: a command
     // on the tabs, the panes or the sidebar behind it, or one that asks something more, is
-    // dropped. 실행 취소·실행 복귀 stay, as WebKit's own — what was typed into the dialog, never the
+    // dropped. 실행 취소·다시 실행 stay, as WebKit's own — what was typed into the dialog, never the
     // memo behind it (`historyStaysWithTheKeys`); so does 「백업 폴더 열기」, which leaves the
     // window alone.
     if (modalOpen() && id !== "reveal-backups") {

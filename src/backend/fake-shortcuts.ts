@@ -71,15 +71,15 @@ export const FAKE_FIXED_SHORTCUTS: FixedShortcut[] = [
   { name: "워크스페이스 8", accelerator: "Ctrl+8" },
   { name: "워크스페이스 9", accelerator: "Ctrl+9" },
   { name: "실행 취소", accelerator: "CmdOrCtrl+Z" },
-  { name: "실행 복귀", accelerator: "CmdOrCtrl+Shift+Z" },
-  { name: "오려두기", accelerator: "CmdOrCtrl+X" },
-  { name: "복사하기", accelerator: "CmdOrCtrl+C" },
+  { name: "다시 실행", accelerator: "CmdOrCtrl+Shift+Z" },
+  { name: "잘라내기", accelerator: "CmdOrCtrl+X" },
+  { name: "복사", accelerator: "CmdOrCtrl+C" },
   { name: "붙여넣기", accelerator: "CmdOrCtrl+V" },
   { name: "모두 선택", accelerator: "CmdOrCtrl+A" },
-  { name: "숨기기", accelerator: "CmdOrCtrl+H" },
-  { name: "기타 숨기기", accelerator: "Alt+CmdOrCtrl+H" },
+  { name: "Tote Notes 가리기", accelerator: "CmdOrCtrl+H" },
+  { name: "기타 가리기", accelerator: "Alt+CmdOrCtrl+H" },
   { name: "최소화", accelerator: "CmdOrCtrl+M" },
-  { name: "전체 화면", accelerator: "Ctrl+CmdOrCtrl+F" },
+  { name: "전체 화면 전환", accelerator: "Ctrl+CmdOrCtrl+F" },
 ];
 
 type Overrides = Record<string, string | null>;

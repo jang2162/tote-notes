@@ -212,7 +212,7 @@ test("a reload in another pane leaves the focus where it is", async ({ page }) =
   await expect(findInput(right)).toHaveValue("beta");
 });
 
-// 편집 › 실행 취소 and 실행 복귀 are the app's items (src/editor/history-menu.ts): WebKit's undo
+// 편집 › 실행 취소 and 다시 실행 are the app's items (src/editor/history-menu.ts): WebKit's undo
 // stack holds the bar's typing but never 모두 바꾸기, which CodeMirror makes itself.
 
 /** One memo, `text`, in the only pane, its editor with the keys at the end. */

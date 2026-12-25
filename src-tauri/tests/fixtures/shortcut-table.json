@@ -251,15 +251,15 @@
       "accelerator": "CmdOrCtrl+Z"
     },
     {
-      "name": "실행 복귀",
+      "name": "다시 실행",
       "accelerator": "CmdOrCtrl+Shift+Z"
     },
     {
-      "name": "오려두기",
+      "name": "잘라내기",
       "accelerator": "CmdOrCtrl+X"
     },
     {
-      "name": "복사하기",
+      "name": "복사",
       "accelerator": "CmdOrCtrl+C"
     },
     {
@@ -271,11 +271,11 @@
       "accelerator": "CmdOrCtrl+A"
     },
     {
-      "name": "숨기기",
+      "name": "Tote Notes 가리기",
       "accelerator": "CmdOrCtrl+H"
     },
     {
-      "name": "기타 숨기기",
+      "name": "기타 가리기",
       "accelerator": "Alt+CmdOrCtrl+H"
     },
     {
@@ -283,7 +283,7 @@
       "accelerator": "CmdOrCtrl+M"
     },
     {
-      "name": "전체 화면",
+      "name": "전체 화면 전환",
       "accelerator": "Ctrl+CmdOrCtrl+F"
     }
   ]
