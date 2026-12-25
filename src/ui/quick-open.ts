@@ -26,7 +26,7 @@ export interface QuickOpenSource {
 }
 
 /** What a query starts with to look for an app command instead of a memo. */
-const COMMAND_PREFIX = ">";
+export const COMMAND_PREFIX = ">";
 
 let lists = 0;
 
@@ -97,7 +97,11 @@ export function quickOpen(source: QuickOpenSource): Promise<QuickOpenChoice | nu
     const list = h("ul", { class: "quick-open-list", id: listId, role: "listbox" });
     const scroller = h("div", { class: "quick-open-scroll" }, list);
     // A div, not a paragraph: `modal` would name the dialog after the first paragraph.
-    const none = h("div", { class: "quick-open-none", hidden: true });
+    const none = h("div", {
+      class: "quick-open-none",
+      hidden: true,
+      textContent: "검색 결과가 없습니다",
+    });
 
     // Made ready once: each keystroke only searches it (spec 「성능」).
     const files = new FileIndex(source.memos);
@@ -159,9 +163,6 @@ export function quickOpen(source: QuickOpenSource): Promise<QuickOpenChoice | nu
       drawn = new Map();
       list.style.height = `${rows.length * ROW_HEIGHT}px`;
       if (!keepPick) scroller.scrollTop = 0;
-      none.textContent = input.value.startsWith(COMMAND_PREFIX)
-        ? "검색 결과가 없습니다"
-        : "검색 결과가 없습니다";
       none.hidden = rows.length > 0;
       scroller.hidden = rows.length === 0;
       pick(keepPick ? picked : 0);

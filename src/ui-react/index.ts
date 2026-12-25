@@ -6,6 +6,7 @@ import type { ReactPart } from "../ui/react-parts";
 import { PLAIN_SCREENS, type Screens } from "../ui/screens";
 import { pickLanguage } from "./language";
 import { REACT_QUESTIONS } from "./questions";
+import { quickOpen } from "./quick-open";
 import { openUpdateDialog } from "./update";
 import { openVersions } from "./versions";
 import { openSettings } from "./settings/open";
@@ -18,6 +19,7 @@ export function reactScreens(parts: ReadonlySet<ReactPart>): Screens {
   return {
     ...PLAIN_SCREENS,
     ...(parts.has("dialogs") && { pickLanguage, openVersions, openUpdateDialog }),
+    ...(parts.has("quick") && { quickOpen }),
     openSettings: parts.has("settings") ? openSettings : PLAIN_SCREENS.openSettings,
     tabBar: parts.has("tabs") ? (actions) => new ReactTabBar(actions) : PLAIN_SCREENS.tabBar,
     onTheme: applyUiTheme,

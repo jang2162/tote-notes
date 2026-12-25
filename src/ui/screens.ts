@@ -1,5 +1,6 @@
 import type { ActiveTheme } from "../theme/manager";
 import { pickLanguage } from "./dialogs";
+import { quickOpen } from "./quick-open";
 import { openSettings } from "./settings";
 import { openUpdateDialog } from "./update-dialog";
 import { openVersions } from "./versions";
@@ -11,6 +12,7 @@ export interface Screens {
   pickLanguage: typeof pickLanguage;
   openVersions: typeof openVersions;
   openUpdateDialog: typeof openUpdateDialog;
+  quickOpen: typeof quickOpen;
   tabBar(actions: TabBarActions): TabStrip;
   /** Hears the theme as it is put on the page. */
   onTheme?(active: ActiveTheme): void;
@@ -21,5 +23,6 @@ export const PLAIN_SCREENS: Screens = {
   pickLanguage,
   openVersions,
   openUpdateDialog,
+  quickOpen,
   tabBar: (actions) => new TabBar(actions),
 };

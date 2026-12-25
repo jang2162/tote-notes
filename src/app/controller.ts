@@ -70,7 +70,6 @@ import { askUnsaved, confirm, giveKeysHomeWith, modalOpen, promptText } from "..
 import { h } from "../ui/dom";
 import { MemoList } from "../ui/memo-list";
 import { isMemoSort, SORT_ITEMS } from "../ui/memo-order";
-import { quickOpen } from "../ui/quick-open";
 import { commandItems } from "../ui/quick-open-match";
 import { SearchPanel } from "../ui/search-panel";
 import { PLAIN_SCREENS, type Screens } from "../ui/screens";
@@ -2586,7 +2585,7 @@ export class AppController implements DocHost, PaneHost {
   private async quickOpen(): Promise<void> {
     // The window answered a close or a switch: what it lists is the workspace it leaves.
     if (this.leaving) return;
-    const choice = await quickOpen({
+    const choice = await this.screens.quickOpen({
       memos: this.memoList.all,
       externals: this.backend.listOpenExternals(),
       commands: this.shortcuts ? commandItems(this.shortcuts) : [],
