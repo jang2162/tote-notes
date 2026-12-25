@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Merged into the bundle's Info.plist by tauri. The app speaks Korean alone: without these macOS
+     takes it for an English one, and names what it adds to the menus (AutoFill, Start Dictation) in
+     English. -->
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>ko</string>
+  <key>CFBundleLocalizations</key>
+  <array>
+    <string>ko</string>
+  </array>
+</dict>
+</plist>

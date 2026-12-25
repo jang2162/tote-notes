@@ -319,22 +319,24 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
                 menu = menu.item(made.item.as_item());
                 continue;
             }
+            // The system items' names are muda's, in English, unless given here. The ones macOS adds
+            // by itself follow Info.plist.
             menu = match slot {
                 Slot::Command(_) | Slot::Fixed { .. } => unreachable!("an item with a shortcut"),
                 Slot::Separator => menu.separator(),
-                Slot::About => menu.about(None),
-                Slot::Services => menu.services(),
-                Slot::Hide => menu.hide(),
-                Slot::HideOthers => menu.hide_others(),
-                Slot::ShowAll => menu.show_all(),
-                Slot::Cut => menu.cut(),
-                Slot::Copy => menu.copy(),
-                Slot::Paste => menu.paste(),
-                Slot::SelectAll => menu.select_all(),
-                Slot::Fullscreen => menu.fullscreen(),
-                Slot::Minimize => menu.minimize(),
-                Slot::Maximize => menu.maximize(),
-                Slot::BringAllToFront => menu.bring_all_to_front(),
+                Slot::About => menu.about_with_text("Tote Notes 정보", None),
+                Slot::Services => menu.services_with_text("서비스"),
+                Slot::Hide => menu.hide_with_text("Tote Notes 가리기"),
+                Slot::HideOthers => menu.hide_others_with_text("기타 가리기"),
+                Slot::ShowAll => menu.show_all_with_text("모두 보기"),
+                Slot::Cut => menu.cut_with_text("잘라내기"),
+                Slot::Copy => menu.copy_with_text("복사"),
+                Slot::Paste => menu.paste_with_text("붙여넣기"),
+                Slot::SelectAll => menu.select_all_with_text("전체 선택"),
+                Slot::Fullscreen => menu.fullscreen_with_text("전체 화면 전환"),
+                Slot::Minimize => menu.minimize_with_text("최소화"),
+                Slot::Maximize => menu.maximize_with_text("확대/축소"),
+                Slot::BringAllToFront => menu.bring_all_to_front_with_text("모두 앞으로 가져오기"),
             };
         }
         bar = bar.item(&menu.build()?);

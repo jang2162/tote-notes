@@ -14,6 +14,7 @@ What changed for people who use Tote Notes. Dates are those of the GitHub releas
 
 - The second character typed into an empty line no longer lands in front of the first when the computer is busy, as right after starting a quick note.
 - The trashed memo on show is marked in the trash's list, as a memo is in the memo list.
+- The menu bar is in Korean throughout, with the items macOS adds to it.
 - An installed extension's name and its remove button in the settings stay on one line, and the choice of which extension wins sits beside its button.
 - The buttons at the foot of a dialog look off while they are, as during an update's download.
 
