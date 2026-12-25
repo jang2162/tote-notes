@@ -43,17 +43,22 @@ const saved = (page: Page) =>
 test("a row is moved with the keys, and the order is saved", async ({ page }) => {
   const dialog = await open(page);
   await expect.poll(() => names(dialog)).toEqual(["업무", "개인", "가계부"]);
-  await rows(dialog)
-    .nth(2)
-    .getByRole("button", { name: /가계부/ })
-    .first()
-    .focus();
-  // Each place it can land is named; the first offered is the one above its own.
+  // To the grip by way of its row, as the keys and the mouse go: the list keeps the row they are on.
+  // Focused straight from outside, it keeps the first row, and drawn again it gives that the keys.
+  await rows(dialog).first().focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(rows(dialog).nth(2)).toBeFocused();
+  await page.keyboard.press("Alt+Tab");
+  await expect(grip(dialog, "가계부")).toBeFocused();
+  // Each place it can land is named, from its own on.
   const place = (name: string) => dialog.getByRole("button", { name, exact: true });
   await page.keyboard.press("Enter");
-  await expect(place("업무 및 개인 사이에 삽입")).toBeFocused();
-  await page.keyboard.press("ArrowUp");
-  await expect(place("업무 이전에 삽입")).toBeFocused();
+  await expect(place("가계부 이후에 삽입")).toBeFocused();
+  for (const above of ["개인 및 가계부 사이에", "업무 및 개인 사이에", "업무 이전에"]) {
+    await page.keyboard.press("ArrowUp");
+    await expect(place(`${above} 삽입`)).toBeFocused();
+  }
   await page.keyboard.press("Enter");
   await expect.poll(() => names(dialog)).toEqual(["가계부", "업무", "개인"]);
   await expect
