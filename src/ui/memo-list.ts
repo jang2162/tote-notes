@@ -212,7 +212,7 @@ export class MemoList {
     private readonly host: MemoListHost,
     private readonly controls: Controls = PLAIN_CONTROLS,
   ) {
-    const search = controls.search("메모 검색");
+    const search = controls.search("메모 검색", "memo-filter");
     this.filter = search.input;
     this.el = h(
       "div",

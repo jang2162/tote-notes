@@ -49,7 +49,7 @@ export function switcherShortcut(
  * it, then 「새 워크스페이스…」 and 「워크스페이스 관리…」, which opens the settings at their
  * 워크스페이스 section. The 파일 menu's 「워크스페이스 열기…」 opens this list (`open`). */
 export class WorkspaceSwitcher {
-  readonly el = h("div", { class: "ws-switcher" });
+  readonly el: HTMLElement = h("div", { class: "ws-switcher" });
   private readonly button = h("button", {
     type: "button",
     class: "ws-switcher-button",

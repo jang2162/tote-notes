@@ -4,6 +4,7 @@ import { fakeMemo, type FakeData } from "../../src/backend/fake";
 import type { WorkspaceInfo } from "../../src/backend/types";
 import { parseSessionFile, sessionPanes } from "../../src/core/session";
 import {
+  drawnWithReact,
   hold,
   menu,
   nextWindow,
@@ -63,6 +64,16 @@ async function open(page: Page, patch: Partial<FakeData> = {}): Promise<void> {
   await start(page, seed(patch));
 }
 
+const inMenu = drawnWithReact("sidebar");
+/** The ⌃ key an entry shows. */
+const KEY = inMenu ? "kbd" : ".ws-switcher-key";
+/** The entry the keys are on: marked in the plain list, focused in React's menu. */
+const highlighted = (page: Page) =>
+  page.locator(
+    inMenu ? ".ws-switcher-list [role^=menuitem]:focus" : ".ws-switcher-list .highlight",
+  );
+/** What has the keys while the list is open: the list, or an entry of React's menu. */
+const listKeys = (page: Page) => (inMenu ? highlighted(page) : page.locator(".ws-switcher-list"));
 const button = (page: Page) => page.locator(".ws-switcher-button");
 const option = (page: Page, name: string) =>
   page.locator(".ws-switcher-item", { has: page.locator(".ws-switcher-label", { hasText: name }) });
@@ -95,22 +106,27 @@ test("the switcher lists the workspaces in the set order with the current one ma
 }) => {
   await open(page);
   await expect(button(page)).toContainText("업무");
-  await expect(button(page)).toHaveAttribute("aria-haspopup", "listbox");
+  await expect(button(page)).toHaveAttribute("aria-haspopup", inMenu ? "true" : "listbox");
   await expect(button(page)).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator(".ws-switcher-list")).toBeHidden();
   await button(page).click();
   await expect(button(page)).toHaveAttribute("aria-expanded", "true");
   const items = page.locator(".ws-switcher-item .ws-switcher-label");
   await expect(items).toHaveText(["업무", "개인", "가계부"]);
-  await expect(page.locator(".ws-switcher-item .ws-switcher-key")).toHaveText(["⌃1", "⌃2", "⌃3"]);
-  await expect(page.locator(".ws-switcher-item").first()).toHaveAttribute(
-    "aria-keyshortcuts",
-    "Control+1",
-  );
-  await expect(page.locator(".ws-switcher-command .ws-switcher-key")).toHaveCount(0);
+  await expect(page.locator(".ws-switcher-item").locator(KEY)).toHaveText(["⌃1", "⌃2", "⌃3"]);
+  // React's menu has the key in the entry's own text.
+  if (!inMenu)
+    await expect(page.locator(".ws-switcher-item").first()).toHaveAttribute(
+      "aria-keyshortcuts",
+      "Control+1",
+    );
+  await expect(page.locator(".ws-switcher-command").locator(KEY)).toHaveCount(0);
   await expect(page.locator(".ws-switcher-item.current")).toHaveCount(1);
   await expect(page.locator(".ws-switcher-item.current")).toContainText("업무");
-  await expect(page.locator(".ws-switcher-item.current")).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".ws-switcher-item.current")).toHaveAttribute(
+    inMenu ? "aria-checked" : "aria-selected",
+    "true",
+  );
   await expect(page.locator(".ws-switcher-dot")).toHaveCount(0);
   await expect(page.locator(".ws-switcher-command")).toHaveText([
     "새 워크스페이스…",
@@ -122,10 +138,10 @@ test("the shortcut hint sits after the dot at the far right", async ({ page }) =
   await open(page, { workspaces: [listed("업무", 1), listed("개인"), listed("가계부", 1)] });
   await button(page).click();
   const row = option(page, "가계부");
-  await expect(row.locator(".ws-switcher-dot + .ws-switcher-key")).toHaveText("⌃3");
-  expect(await row.evaluate((each) => each.lastElementChild?.className)).toBe("ws-switcher-key");
+  await expect(row.locator(KEY)).toHaveText("⌃3");
+  expect(await row.evaluate((each, key) => each.lastElementChild?.matches(key), KEY)).toBe(true);
   const dot = (await row.locator(".ws-switcher-dot").boundingBox())!;
-  const key = (await row.locator(".ws-switcher-key").boundingBox())!;
+  const key = (await row.locator(KEY).boundingBox())!;
   expect(key.x).toBeGreaterThanOrEqual(dot.x + dot.width);
 });
 
@@ -134,10 +150,10 @@ test("ten workspaces show hints on the first nine only", async ({ page }) => {
   await open(page, { workspaces: names.map((name, index) => listed(name, index === 0 ? 1 : 0)) });
   await button(page).click();
   await expect(page.locator(".ws-switcher-item .ws-switcher-label")).toHaveText(names);
-  await expect(page.locator(".ws-switcher-item .ws-switcher-key")).toHaveText(
+  await expect(page.locator(".ws-switcher-item").locator(KEY)).toHaveText(
     names.slice(0, 9).map((_, index) => `⌃${index + 1}`),
   );
-  await expect(option(page, "열").locator(".ws-switcher-key")).toHaveCount(0);
+  await expect(option(page, "열").locator(KEY)).toHaveCount(0);
   await expect(option(page, "열")).not.toHaveAttribute("aria-keyshortcuts");
 });
 
@@ -145,7 +161,7 @@ test("hidden workspaces leave the list and give up their number", async ({ page 
   await open(page, { workspaces: [listed("업무", 1), listed("개인", 0, true), listed("가계부")] });
   await button(page).click();
   await expect(page.locator(".ws-switcher-item .ws-switcher-label")).toHaveText(["업무", "가계부"]);
-  await expect(page.locator(".ws-switcher-item .ws-switcher-key")).toHaveText(["⌃1", "⌃2"]);
+  await expect(page.locator(".ws-switcher-item").locator(KEY)).toHaveText(["⌃1", "⌃2"]);
   await page.keyboard.press("Escape");
   await page.keyboard.press("Control+Digit2");
   await switchedTo(page, "가계부");
@@ -157,8 +173,10 @@ test("hiding this window's workspace keeps its name on the button", async ({ pag
   await button(page).click();
   await expect(page.locator(".ws-switcher-item .ws-switcher-label")).toHaveText(["개인", "가계부"]);
   await expect(page.locator(".ws-switcher-item.current")).toHaveCount(0);
-  await expect(page.locator(".ws-switcher-list .highlight")).toHaveText(/개인/);
-  await expect(page.locator(".ws-switcher-item").first()).toHaveClass(/highlight/);
+  await expect(highlighted(page)).toHaveText(/개인/);
+  const first = page.locator(".ws-switcher-item").first();
+  if (inMenu) await expect(first).toBeFocused();
+  else await expect(first).toHaveClass(/highlight/);
   await page.keyboard.press("Escape");
   await page.keyboard.press("Control+Digit1");
   await switchedTo(page, "개인");
@@ -195,7 +213,7 @@ test("another window's new order reaches this switcher", async ({ context }) => 
     ),
   );
   await expect(labels).toHaveText(["가계부", "업무"]);
-  await expect(first.locator(".ws-switcher-item .ws-switcher-key")).toHaveText(["⌃1", "⌃2"]);
+  await expect(first.locator(".ws-switcher-item").locator(KEY)).toHaveText(["⌃1", "⌃2"]);
   // The window that saved it follows too.
   await button(second).click();
   await expect(second.locator(".ws-switcher-item .ws-switcher-label")).toHaveText([
@@ -212,7 +230,7 @@ test("the switcher sits above the title filter and stays while searching", async
   expect((await switcher.boundingBox())!.y).toBeLessThan((await list.boundingBox())!.y);
   expect((await switcher.boundingBox())!.x).toBe((await page.locator(".sidebar").boundingBox())!.x);
   await menu(page, "search-workspace");
-  await expect(page.locator(".search-input")).toBeFocused();
+  await expect(page.getByPlaceholder("워크스페이스 검색")).toBeFocused();
   await expect(switcher).toBeVisible();
   await expect(button(page)).toContainText("업무");
 });
@@ -255,7 +273,7 @@ test("arrow keys and Enter switch, Esc closes without switching", async ({ page 
   // 업무 is the first; one down is 개인.
   await button(page).click();
   await page.keyboard.press("ArrowDown");
-  await expect(page.locator(".ws-switcher-list .highlight")).toContainText("개인");
+  await expect(highlighted(page)).toContainText("개인");
   await page.keyboard.press("Enter");
   await switchedTo(page, "개인");
 });
@@ -268,13 +286,15 @@ test("typed keys go nowhere, ArrowDown stops at the end, Enter runs a command", 
   await button(page).click();
   await page.keyboard.type("zq");
   await expect(page.locator(".cm-content")).toHaveText("안건");
-  for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowDown");
-  const highlight = page.locator(".ws-switcher-list .highlight");
+  // Past the end React's menu starts over.
+  for (let i = 0; i < (inMenu ? 4 : 6); i++) await page.keyboard.press("ArrowDown");
+  const highlight = highlighted(page);
   await expect(highlight).toHaveText("워크스페이스 관리…");
-  await expect(page.locator(".ws-switcher-list")).toHaveAttribute(
-    "aria-activedescendant",
-    (await highlight.getAttribute("id"))!,
-  );
+  if (!inMenu)
+    await expect(page.locator(".ws-switcher-list")).toHaveAttribute(
+      "aria-activedescendant",
+      (await highlight.getAttribute("id"))!,
+    );
   await page.keyboard.press("ArrowUp");
   await expect(highlight).toHaveText("새 워크스페이스…");
   await page.keyboard.press("Enter");
@@ -285,7 +305,7 @@ test("typed keys go nowhere, ArrowDown stops at the end, Enter runs a command", 
 test("a list opened from the search box gives it the keys back on Esc", async ({ page }) => {
   await open(page);
   await menu(page, "search-workspace");
-  const search = page.locator(".search-input");
+  const search = page.getByPlaceholder("워크스페이스 검색");
   await expect(search).toBeFocused();
   await button(page).click();
   await expect(page.locator(".ws-switcher-list")).toBeVisible();
@@ -340,7 +360,7 @@ test("a list left with the app closes on the window's blur alone and gives the k
   await expect(page.locator(".cm-content")).toBeFocused();
   await button(page).click();
   await expect(page.locator(".ws-switcher-list")).toBeVisible();
-  await expect(page.locator(".ws-switcher-list")).toBeFocused();
+  await expect(listKeys(page)).toBeFocused();
   // As WKWebView does when another app comes to the front: the window blurs, and the list keeps
   // the focus, so no focusout comes.
   await page.evaluate(() => window.dispatchEvent(new FocusEvent("blur")));
@@ -385,13 +405,13 @@ test("워크스페이스 열기… opens the switcher's list as its button does,
   await menu(page, "open-workspace");
   const list = page.locator(".ws-switcher-list");
   await expect(list).toBeVisible();
-  await expect(list).toBeFocused();
+  await expect(listKeys(page)).toBeFocused();
   await expect(button(page)).toHaveAttribute("aria-expanded", "true");
-  await expect(page.locator(".ws-switcher-list .highlight")).toContainText("업무");
+  await expect(highlighted(page)).toContainText("업무");
   await expect(page.locator(".modal")).toHaveCount(0);
   // The keys work as they do on a list the button opened, and Esc gives them back to the editor.
   await page.keyboard.press("ArrowDown");
-  await expect(page.locator(".ws-switcher-list .highlight")).toContainText("개인");
+  await expect(highlighted(page)).toContainText("개인");
   await page.keyboard.press("Escape");
   await expect(list).toBeHidden();
   await expect(page.locator(".cm-content")).toBeFocused();
@@ -403,8 +423,8 @@ test("워크스페이스 열기… on an open list leaves it open where it was",
   await page.keyboard.press("ArrowDown");
   await menu(page, "open-workspace");
   await expect(page.locator(".ws-switcher-list")).toBeVisible();
-  await expect(page.locator(".ws-switcher-list")).toBeFocused();
-  await expect(page.locator(".ws-switcher-list .highlight")).toContainText("개인");
+  await expect(listKeys(page)).toBeFocused();
+  await expect(highlighted(page)).toContainText("개인");
 });
 
 test("워크스페이스 열기… expands a collapsed sidebar first, and it stays expanded", async ({
@@ -416,7 +436,7 @@ test("워크스페이스 열기… expands a collapsed sidebar first, and it sta
   await menu(page, "open-workspace");
   await expect(page.locator("html")).not.toHaveClass(/\bsidebar-collapsed\b/);
   await expect(page.locator(".ws-switcher-list")).toBeVisible();
-  await expect(page.locator(".ws-switcher-list")).toBeFocused();
+  await expect(listKeys(page)).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.locator(".ws-switcher-list")).toBeHidden();
   await expect(page.locator("html")).not.toHaveClass(/\bsidebar-collapsed\b/);
@@ -426,12 +446,12 @@ test("워크스페이스 열기… expands a collapsed sidebar first, and it sta
 test("워크스페이스 열기… beside the search panel leaves the search on", async ({ page }) => {
   await open(page);
   await menu(page, "search-workspace");
-  await expect(page.locator(".search-input")).toBeFocused();
+  await expect(page.getByPlaceholder("워크스페이스 검색")).toBeFocused();
   await menu(page, "open-workspace");
-  await expect(page.locator(".ws-switcher-list")).toBeFocused();
-  await expect(page.locator(".search-input")).toBeVisible();
+  await expect(listKeys(page)).toBeFocused();
+  await expect(page.getByPlaceholder("워크스페이스 검색")).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.locator(".search-input")).toBeFocused();
+  await expect(page.getByPlaceholder("워크스페이스 검색")).toBeFocused();
 });
 
 test("clicking a workspace switches this window to it and restores its session", async ({
@@ -558,6 +578,8 @@ test("a switch whose write does not end is not carried out when its round times 
     app.view.dispatch({ changes: { from: 2, insert: " 셋" }, userEvent: "input.type" });
   });
   await pickWorkspace(page, "개인");
+  // The menu runs what was picked two frames after it closes.
+  if (inMenu) await page.clock.runFor(100);
   const said = () => page.evaluate(() => window.__tote.backend.data.flushWriting ?? []);
   await expect.poll(said).toEqual([{ id: 1_000_001, unwritten: "저장하지 못한 메모 1개" }]);
   await page.clock.runFor(3000);
@@ -662,7 +684,7 @@ test("a cancelled switch gives focus back to the search box", async ({ page }) =
   await page.evaluate(() => window.__tote.app.view.dispatch({ selection: { anchor: 2 } }));
   await page.keyboard.insertText(" 셋");
   await menu(page, "search-workspace");
-  const search = page.locator(".search-input");
+  const search = page.getByPlaceholder("워크스페이스 검색");
   await expect(search).toBeFocused();
   await pickWorkspace(page, "개인");
   await expect
@@ -670,9 +692,9 @@ test("a cancelled switch gives focus back to the search box", async ({ page }) =
     .toEqual(["저장하지 못한 메모 1개"]);
   await expect(page.locator(".cm-content")).toHaveAttribute("contenteditable", "true");
   await expect(search).toBeFocused();
-  expect(
-    await page.evaluate(() => document.activeElement?.classList.contains("search-input")),
-  ).toBe(true);
+  expect(await page.evaluate(() => document.activeElement?.getAttribute("placeholder"))).toBe(
+    "워크스페이스 검색",
+  );
 });
 
 /** Starts on `seed(patch)`; the search box has the keys; the window answers switch round 77 and
@@ -681,7 +703,7 @@ async function leaveFromSearch(page: Page, patch: Partial<FakeData> = {}): Promi
   await open(page, patch);
   await expect(page.locator(".pane")).toHaveCount(1);
   await menu(page, "search-workspace");
-  const search = page.locator(".search-input");
+  const search = page.getByPlaceholder("워크스페이스 검색");
   await expect(search).toBeFocused();
   await page.evaluate(() => window.__tote.backend.requestFlush(77, "switch"));
   await expect
@@ -825,6 +847,7 @@ test("a workspace that cannot be found leaves the switcher after a failed switch
   await option(page, "개인").click();
   await expect(option(page, "개인")).toHaveCount(0);
   await expect(page.locator(".status-message")).toHaveText("워크스페이스가 아닌 폴더입니다");
+  if (inMenu) await button(page).click();
   await expect(option(page, "가계부")).toHaveCount(1);
 });
 

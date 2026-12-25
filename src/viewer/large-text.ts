@@ -1,5 +1,6 @@
 import { describeError } from "../app/errors";
 import { errorCode, type TextQuery, type TextScan, type TextSearch } from "../backend/types";
+import { type Controls, PLAIN_CONTROLS, type Switchable } from "../ui/controls";
 import { h } from "../ui/dom";
 
 export const LINE_HEIGHT = 20;
@@ -126,6 +127,7 @@ interface Options {
   scan: TextScan;
   fileName: string;
   search: (query: TextQuery, fromLine: number) => Promise<TextSearch>;
+  controls?: Controls;
 }
 
 /** The read-only screen for files the editor must not load (spec 「크기별 단계」): lines come in
@@ -136,9 +138,10 @@ export class LargeTextViewer {
   private readonly rows = h("div", { class: "large-text-rows" });
   private readonly scroller = h("div", { class: "large-text-scroller", tabIndex: 0 }, this.rows);
   private readonly count = h("span", { class: "large-text-count" });
-  private readonly input = h("input", { type: "search", placeholder: "파일에서 찾기" });
-  private readonly caseBox = h("input", { type: "checkbox" });
-  private readonly regexBox = h("input", { type: "checkbox" });
+  private readonly controls: Controls;
+  private readonly input: HTMLInputElement;
+  private readonly matchCase: Switchable;
+  private readonly regex: Switchable;
   private readonly resize = new ResizeObserver(() => this.moveTo(this.top));
   /** The pages read, or being read, the one used longest ago first (`page`, `trimPages`). */
   private readonly pages = new Map<number, Promise<string[]>>();
@@ -156,11 +159,11 @@ export class LargeTextViewer {
   private destroyed = false;
 
   constructor(private readonly options: Options) {
-    this.input.spellcheck = false;
-    const next = h("button", { textContent: "다음" });
-    const prev = h("button", { textContent: "이전" });
-    next.addEventListener("click", () => void this.step(1));
-    prev.addEventListener("click", () => void this.step(-1));
+    const controls = (this.controls = options.controls ?? PLAIN_CONTROLS);
+    const field = controls.search("파일에서 찾기", "");
+    this.input = field.input;
+    this.matchCase = controls.check("대소문자 구분");
+    this.regex = controls.check("정규식");
     this.input.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
       event.preventDefault();
@@ -169,11 +172,11 @@ export class LargeTextViewer {
     const search = h(
       "div",
       { class: "large-text-search" },
-      this.input,
-      h("label", {}, this.caseBox, "대소문자 구분"),
-      h("label", {}, this.regexBox, "정규식"),
-      prev,
-      next,
+      field.el,
+      this.matchCase.el,
+      this.regex.el,
+      controls.button("이전", "", () => void this.step(-1)).el,
+      controls.button("다음", "", () => void this.step(1)).el,
       this.count,
     );
     const info = h("span", {
@@ -201,6 +204,7 @@ export class LargeTextViewer {
   destroy(): void {
     this.destroyed = true;
     this.resize.disconnect();
+    this.controls.destroy(this.el);
     this.el.remove();
   }
 
@@ -365,8 +369,8 @@ export class LargeTextViewer {
   private query(): TextQuery {
     return {
       query: this.input.value,
-      caseSensitive: this.caseBox.checked,
-      regex: this.regexBox.checked,
+      caseSensitive: this.matchCase.on,
+      regex: this.regex.on,
     };
   }
 

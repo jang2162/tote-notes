@@ -379,18 +379,18 @@ export class AppController implements DocHost, PaneHost {
   private memoFilters = 0;
   private readonly memoList: MemoList;
   private readonly searchPanel: SearchPanel;
-  private readonly switcher: WorkspaceSwitcher;
+  private readonly switcher: Public<WorkspaceSwitcher>;
   private readonly trashList: TrashList;
-  private readonly trashButton: TrashButton;
+  private readonly trashButton: Public<TrashButton>;
   /** Numbers the trash's reads: only the latest one's answer is shown. */
   private trashReads = 0;
   /** Another window's change to the trash is waiting to be read (`MEMOS_GATHER_MS`). */
   private trashChangedSoon: number | null = null;
   /** Goes by the menu item's id, so `showSettings`'s one-screen guard holds for it too. */
-  private readonly settingsButton: SettingsButton;
-  private readonly updateButton: UpdateButton;
-  private readonly collapseButton: SidebarToggle;
-  private readonly expandButton: SidebarToggle;
+  private readonly settingsButton: Public<SettingsButton>;
+  private readonly updateButton: Public<UpdateButton>;
+  private readonly collapseButton: Public<SidebarToggle>;
+  private readonly expandButton: Public<SidebarToggle>;
   /** In front of the top left pane's tab bar (`layoutPanes`); shown while the sidebar is
    * collapsed. */
   private readonly lead: HTMLElement;
@@ -450,17 +450,20 @@ export class AppController implements DocHost, PaneHost {
       },
       screens.listControls,
     );
-    this.searchPanel = new SearchPanel({
-      search: (query, onEvent) =>
-        this.backend.searchWorkspace(query, ++this.workspaceSearches, onEvent),
-      cancel: () =>
-        void this.backend.cancelWorkspaceSearch().catch((error: unknown) => console.warn(error)),
-      open: (id, line, column) =>
-        void this.openMatch(id, line, column).catch((error: unknown) => this.report(error)),
-      onEscape: () => this.closeSearch(),
-      mark: (name) => this.mark(name),
-    });
-    this.switcher = new WorkspaceSwitcher({
+    this.searchPanel = new SearchPanel(
+      {
+        search: (query, onEvent) =>
+          this.backend.searchWorkspace(query, ++this.workspaceSearches, onEvent),
+        cancel: () =>
+          void this.backend.cancelWorkspaceSearch().catch((error: unknown) => console.warn(error)),
+        open: (id, line, column) =>
+          void this.openMatch(id, line, column).catch((error: unknown) => this.report(error)),
+        onEscape: () => this.closeSearch(),
+        mark: (name) => this.mark(name),
+      },
+      screens.searchControls,
+    );
+    this.switcher = screens.switcher({
       pick: (item) => void this.switchTo(item.path),
       create: () => void this.newWorkspace(),
       manage: () =>
@@ -477,16 +480,16 @@ export class AppController implements DocHost, PaneHost {
       },
       screens.listControls,
     );
-    this.trashButton = new TrashButton(
+    this.trashButton = screens.trashButton(
       () => void this.toggleTrash().catch((error: unknown) => this.report(error)),
     );
-    this.settingsButton = new SettingsButton(() => void this.onMenu("settings"));
-    this.updateButton = new UpdateButton(
+    this.settingsButton = screens.settingsButton(() => void this.onMenu("settings"));
+    this.updateButton = screens.updateButton(
       () => void this.openCurrentUpdate().catch((error: unknown) => this.report(error)),
       (shown) => this.expandButton.setUpdate(shown),
     );
-    this.collapseButton = new SidebarToggle("collapse", () => this.setSidebarCollapsed(true));
-    this.expandButton = new SidebarToggle("expand", () => this.setSidebarCollapsed(false));
+    this.collapseButton = screens.sidebarToggle("collapse", () => this.setSidebarCollapsed(true));
+    this.expandButton = screens.sidebarToggle("expand", () => this.setSidebarCollapsed(false));
     this.lead = tabLead(this.expandButton);
     this.sidebar = new Sidebar(
       this.collapseButton,
@@ -574,7 +577,7 @@ export class AppController implements DocHost, PaneHost {
     root.classList.toggle("sidebar-collapsed", collapsed);
     this.sidebar.el.inert = collapsed;
     if (collapsed && this.sidebar.el.contains(document.activeElement)) this.focused.takeKeys();
-    if (keysOnLead) this.collapseButton.el.focus();
+    if (keysOnLead) this.collapseButton.focus();
     storeCollapsed(() => sessionStorage, this.windowStart.label, collapsed);
     this.saveSessionSoon();
   }
@@ -1913,7 +1916,7 @@ export class AppController implements DocHost, PaneHost {
     pane.tabBar.destroy();
     this.arrange(removeLeaf(this.layout, pane.id));
     if (this.focused === pane) this.setFocused(heir ?? this.panes[0]);
-    if (keysOnLead) this.expandButton.el.focus();
+    if (keysOnLead) this.expandButton.focus();
     this.saveSessionSoon();
   }
 

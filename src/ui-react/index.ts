@@ -13,6 +13,13 @@ import { openUpdateDialog } from "./update";
 import { openVersions } from "./versions";
 import { openSettings } from "./settings/open";
 import { ReactTabBar } from "./tab-bar";
+import {
+  ReactSettingsButton,
+  ReactSidebarToggle,
+  ReactTrashButton,
+  ReactUpdateButton,
+} from "./sidebar-buttons";
+import { ReactSwitcher } from "./switcher";
 import { applyUiTheme } from "./theme";
 
 /** The window's parts with `parts` drawn by React and the rest as they are. */
@@ -24,6 +31,14 @@ export function reactScreens(parts: ReadonlySet<ReactPart>): Screens {
     ...(parts.has("quick") && { quickOpen }),
     openSettings: parts.has("settings") ? openSettings : PLAIN_SCREENS.openSettings,
     tabBar: parts.has("tabs") ? (actions) => new ReactTabBar(actions) : PLAIN_SCREENS.tabBar,
+    ...(parts.has("sidebar") && {
+      switcher: (actions) => new ReactSwitcher(actions),
+      settingsButton: (onPress) => new ReactSettingsButton(onPress),
+      trashButton: (onPress) => new ReactTrashButton(onPress),
+      updateButton: (onPress, onShown) => new ReactUpdateButton(onPress, onShown),
+      sidebarToggle: (role, onPress) => new ReactSidebarToggle(role, onPress),
+      searchControls: REACT_CONTROLS,
+    }),
     ...(parts.has("bars") && {
       statusBar: () => new ReactStatusBar(),
       banner: (acted) => new ReactBanner(acted),

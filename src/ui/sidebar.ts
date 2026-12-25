@@ -1,4 +1,4 @@
-import { h } from "./dom";
+import { h, type Public } from "./dom";
 import type { MemoList } from "./memo-list";
 import type { SearchPanel } from "./search-panel";
 import type { SettingsButton } from "./settings-button";
@@ -22,14 +22,14 @@ export class Sidebar {
   readonly head: HTMLElement;
 
   constructor(
-    collapse: SidebarToggle,
-    switcher: WorkspaceSwitcher,
+    collapse: Public<SidebarToggle>,
+    switcher: Public<WorkspaceSwitcher>,
     private readonly memoList: MemoList,
     private readonly search: SearchPanel,
     private readonly trash: TrashList,
-    settings: SettingsButton,
-    private readonly trashButton: TrashButton,
-    update: UpdateButton,
+    settings: Public<SettingsButton>,
+    private readonly trashButton: Public<TrashButton>,
+    update: Public<UpdateButton>,
   ) {
     this.head = h(
       "div",

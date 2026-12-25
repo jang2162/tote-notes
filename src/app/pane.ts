@@ -595,6 +595,7 @@ export class Pane {
         url,
         scan,
         fileName: doc.fileName,
+        controls: this.host.screens.searchControls,
         search: (query, fromLine) =>
           this.host.backend.searchText(source, query, fromLine, this.host.nextTextSearch()),
       });

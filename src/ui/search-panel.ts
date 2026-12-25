@@ -1,6 +1,7 @@
 import { displayName } from "../app/docs";
 import { describeError } from "../app/errors";
 import { errorCode, type SearchEvent, type SearchMatch, type SearchQuery } from "../backend/types";
+import { type Controls, PLAIN_CONTROLS, type Switchable } from "./controls";
 import { h } from "./dom";
 
 /** Spec 「워크스페이스 검색」: a search starts once typing pauses this long. */
@@ -55,22 +56,6 @@ export interface SearchPanelOptions {
   mark?(name: string): void;
 }
 
-function toggle(label: string, title: string, name: string): HTMLButtonElement {
-  const button = h("button", {
-    type: "button",
-    class: `search-toggle ${name}`,
-    textContent: label,
-    title,
-  });
-  button.setAttribute("aria-pressed", "false");
-  button.addEventListener("click", () =>
-    button.setAttribute("aria-pressed", String(!pressed(button))),
-  );
-  return button;
-}
-
-const pressed = (button: HTMLButtonElement) => button.getAttribute("aria-pressed") === "true";
-
 function resultLine(index: number, text: string, kind: "hit" | "context"): HTMLElement {
   return h(
     "div",
@@ -83,23 +68,12 @@ function resultLine(index: number, text: string, kind: "hit" | "context"): HTMLE
 /** The sidebar's search across the workspace's memos (spec 「워크스페이스 검색」): results stream
  * in grouped by memo, each match with the lines around it; a click opens the memo there. */
 export class SearchPanel {
-  // Not type="search": WebKit clears such a field on Escape, and Escape here closes the panel.
-  private readonly input = h("input", {
-    type: "text",
-    placeholder: "워크스페이스 검색",
-    class: "search-input",
-  });
-  private readonly caseToggle = toggle("Aa", "대소문자 구분", "search-toggle-case");
-  private readonly regexToggle = toggle(".*", "정규식", "search-toggle-regex");
+  private readonly input: HTMLInputElement;
+  private readonly caseToggle: Switchable;
+  private readonly regexToggle: Switchable;
   private readonly status = h("div", { class: "search-status" });
   private readonly results = h("div", { class: "search-results" });
-  readonly el = h(
-    "div",
-    { class: "search-panel" },
-    h("div", { class: "search-bar" }, this.input, this.caseToggle, this.regexToggle),
-    this.status,
-    this.results,
-  );
+  readonly el: HTMLElement;
   /** Numbers this panel's searches: only the latest one's events are drawn. A late event of an
    * earlier one — the native side stops it only at its next file — would mix two queries. */
   private runs = 0;
@@ -110,12 +84,24 @@ export class SearchPanel {
    * panel again runs it. */
   private interrupted = false;
 
-  constructor(private readonly options: SearchPanelOptions) {
-    this.input.spellcheck = false;
+  constructor(
+    private readonly options: SearchPanelOptions,
+    controls: Controls = PLAIN_CONTROLS,
+  ) {
+    const now = () => this.searchNow();
+    // Not a search field: Escape empties such a one, and Escape here closes the panel.
+    const field = controls.text("워크스페이스 검색", "search-input");
+    this.input = field.input;
+    this.caseToggle = controls.toggle("Aa", "대소문자 구분", "search-toggle-case", now);
+    this.regexToggle = controls.toggle(".*", "정규식", "search-toggle-regex", now);
+    this.el = h(
+      "div",
+      { class: `search-panel ${controls.paneClass}`.trim() },
+      h("div", { class: "search-bar" }, field.el, this.caseToggle.el, this.regexToggle.el),
+      this.status,
+      this.results,
+    );
     this.input.addEventListener("input", () => this.searchSoon());
-    for (const button of [this.caseToggle, this.regexToggle]) {
-      button.addEventListener("click", () => this.searchNow());
-    }
     this.el.addEventListener("keydown", (event) => {
       // Escape while composing Hangul only ends the composition.
       if (event.key !== "Escape" || event.isComposing) return;
@@ -128,7 +114,7 @@ export class SearchPanel {
   /** Searches `query` at once, as typed with the regex toggle set to `regex`. */
   run(query: string, regex: boolean): void {
     this.input.value = query;
-    this.regexToggle.setAttribute("aria-pressed", String(regex));
+    this.regexToggle.on = regex;
     this.searchNow();
   }
 
@@ -151,8 +137,8 @@ export class SearchPanel {
     this.interrupted = false;
     const query: SearchQuery = {
       query: this.input.value,
-      caseSensitive: pressed(this.caseToggle),
-      regex: pressed(this.regexToggle),
+      caseSensitive: this.caseToggle.on,
+      regex: this.regexToggle.on,
     };
     if (!query.query) {
       if (this.searching) this.options.cancel();

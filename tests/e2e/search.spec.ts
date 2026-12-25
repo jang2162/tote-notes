@@ -9,7 +9,7 @@ import { menu, paneSession, start } from "./helpers";
 
 async function openSearch(page: Page): Promise<void> {
   await menu(page, "search-workspace");
-  await expect(page.locator(".search-input")).toBeFocused();
+  await expect(page.getByPlaceholder("워크스페이스 검색")).toBeFocused();
 }
 
 const lastQuery = (page: Page) =>
@@ -177,7 +177,7 @@ test("a bad regex says so and the next keystroke searches again", async ({ page 
   await start(page, { memos: { a: fakeMemo("가.md", "foo") } });
   await openSearch(page);
   await page.locator(".search-toggle-regex").click();
-  await page.locator(".search-input").focus();
+  await page.getByPlaceholder("워크스페이스 검색").focus();
   await page.keyboard.type("(");
   await expect(page.locator(".search-status")).toHaveText("잘못된 정규식");
   await expect(page.locator(".search-file")).toHaveCount(0);

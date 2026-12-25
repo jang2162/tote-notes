@@ -6,7 +6,7 @@ const SVG = "http://www.w3.org/2000/svg";
  * menu's 설정… does. An icon alone, so the update button beside it keeps the width for its
  * version; the name is in `aria-label`, and `title` names the shortcut too. */
 export class SettingsButton {
-  readonly el: HTMLButtonElement;
+  readonly el: HTMLElement;
 
   constructor(onPress: () => void) {
     this.el = h("button", { class: "settings-button", type: "button", ariaLabel: "설정" }, gear());

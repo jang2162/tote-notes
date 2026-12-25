@@ -284,3 +284,50 @@
 .tn-lists .memo-zone {
   font-size: var(--ui-text-sub);
 }
+
+.tn-cut {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-head .sidebar-toggle-box {
+  margin-left: auto;
+}
+
+/* As wide as the button it opens from. */
+.tn-switcher-menu {
+  width: var(--trigger-width);
+}
+
+.tn-switcher-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tn-lists .search-bar {
+  align-items: center;
+}
+
+.tn-lists .search-match:hover,
+.tn-lists .search-file-summary:hover {
+  background: var(--ui-hover);
+}
+
+.tn-lists .search-file-count,
+.tn-lists .search-status {
+  font-size: var(--ui-text-sub);
+}
+
+.tn-icon {
+  flex: none;
+}
+
+/* What react-aria puts a tooltip or a menu in, straight under `body`: no item of the window's grid,
+ * which would give it a row and push the window up while it shows. */
+body > [data-overlay-container] {
+  display: contents;
+}

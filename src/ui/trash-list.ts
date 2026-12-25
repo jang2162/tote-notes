@@ -95,7 +95,7 @@ export class TrashList {
     controls: Controls = PLAIN_CONTROLS,
   ) {
     this.none = controls.nothing(TRASH_EMPTY, "trash-none");
-    this.emptyButton = controls.button("휴지통 비우기", () => this.host.empty());
+    this.emptyButton = controls.button("휴지통 비우기", "trash-empty", () => this.host.empty());
     this.el = h(
       "div",
       { class: `trash-pane ${controls.paneClass}`.trim() },

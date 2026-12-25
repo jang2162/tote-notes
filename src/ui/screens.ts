@@ -7,6 +7,11 @@ import { Placeholder } from "./placeholder";
 import { quickOpen } from "./quick-open";
 import { openSettings } from "./settings";
 import { StatusBar } from "./status-bar";
+import { SettingsButton } from "./settings-button";
+import { SidebarToggle } from "./sidebar-toggle";
+import { TrashButton } from "./trash-button";
+import { UpdateButton } from "./update-button";
+import { WorkspaceSwitcher } from "./workspace-switcher";
 import { openUpdateDialog } from "./update-dialog";
 import { openVersions } from "./versions";
 import { TabBar, type TabBarActions, type TabStrip } from "./tab-bar";
@@ -19,6 +24,13 @@ export interface Screens {
   openUpdateDialog: typeof openUpdateDialog;
   quickOpen: typeof quickOpen;
   tabBar(actions: TabBarActions): TabStrip;
+  switcher(...args: ConstructorParameters<typeof WorkspaceSwitcher>): Public<WorkspaceSwitcher>;
+  settingsButton(...args: ConstructorParameters<typeof SettingsButton>): Public<SettingsButton>;
+  trashButton(...args: ConstructorParameters<typeof TrashButton>): Public<TrashButton>;
+  updateButton(...args: ConstructorParameters<typeof UpdateButton>): Public<UpdateButton>;
+  sidebarToggle(...args: ConstructorParameters<typeof SidebarToggle>): Public<SidebarToggle>;
+  /** In the workspace search and the large text viewer's find row. */
+  searchControls: Controls;
   statusBar(): Public<StatusBar>;
   banner(...args: ConstructorParameters<typeof Banner>): Public<Banner>;
   placeholder(): Public<Placeholder>;
@@ -35,6 +47,12 @@ export const PLAIN_SCREENS: Screens = {
   openUpdateDialog,
   quickOpen,
   tabBar: (actions) => new TabBar(actions),
+  switcher: (...args) => new WorkspaceSwitcher(...args),
+  settingsButton: (...args) => new SettingsButton(...args),
+  trashButton: (...args) => new TrashButton(...args),
+  updateButton: (...args) => new UpdateButton(...args),
+  sidebarToggle: (...args) => new SidebarToggle(...args),
+  searchControls: PLAIN_CONTROLS,
   statusBar: () => new StatusBar(),
   banner: (...args) => new Banner(...args),
   placeholder: () => new Placeholder(),

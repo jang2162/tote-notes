@@ -361,6 +361,17 @@ export async function flip(panel: Locator, name: string): Promise<void> {
 export const drawnWithReact = (part: ReactPart): boolean =>
   (process.env.TOTE_REACT_PARTS ?? "").split(",").includes(part);
 
+/** What `button` says of itself when pointed at: its title, or the tooltip of React's. */
+export async function expectHint(button: Locator, text: string): Promise<void> {
+  if (!drawnWithReact("sidebar")) return expect(button).toHaveAttribute("title", text);
+  const page = button.page();
+  await page.mouse.move(0, 0);
+  await button.hover();
+  await expect(page.getByRole("tooltip")).toHaveText(text);
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+}
+
 /** For a test of the plain settings screen's own markup: left out of a run that draws the screen
  * with React. Its like is in tests/e2e/react, which runs always. */
 export function plainSettingsOnly(): void {

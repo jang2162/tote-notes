@@ -7,6 +7,12 @@ export interface SearchField {
   readonly input: HTMLInputElement;
 }
 
+/** On or off as the person leaves it. */
+export interface Switchable {
+  readonly el: HTMLElement;
+  on: boolean;
+}
+
 export interface OfferedButton {
   readonly el: HTMLElement;
   /** Whether there is anything for it to do now. */
@@ -20,16 +26,29 @@ export interface Controls {
   readonly paneClass: string;
   /** A pinned row carries a mark of its own, beside the zone's name. */
   readonly marksPins: boolean;
-  search(label: string): SearchField;
+  search(label: string, className: string): SearchField;
+  /** A field Escape does not empty. */
+  text(label: string, className: string): SearchField;
+  /** A small button that stays pressed: `mark` on it, `title` to say what it is. */
+  toggle(mark: string, title: string, className: string, onChange: () => void): Switchable;
+  check(label: string): Switchable;
   sort(label: string, onPress: () => void): HTMLElement;
   back(label: string, onPress: () => void): HTMLElement;
-  button(label: string, onPress: () => void): OfferedButton;
+  button(label: string, className: string, onPress: () => void): OfferedButton;
   /** What a list with nothing in it says; hidden and shown by `hidden`. */
   nothing(text: string, className: string): HTMLElement;
+  /** What is in `el` is gone from the page for good. */
+  destroy(el: HTMLElement): void;
 }
 
 /** Arrows up and down. */
 export const SORT_PATH = "M5 2v10.5M2 9.5l3 3 3-3M11 14V3.5M8 6.5l3-3 3 3";
+
+function field(type: "search" | "text", placeholder: string, className: string): SearchField {
+  const input = h("input", { type, placeholder, class: className });
+  input.spellcheck = false;
+  return { el: input, input };
+}
 
 function pressed(button: HTMLButtonElement, onPress: () => void): HTMLButtonElement {
   button.type = "button";
@@ -40,10 +59,37 @@ function pressed(button: HTMLButtonElement, onPress: () => void): HTMLButtonElem
 export const PLAIN_CONTROLS: Controls = {
   paneClass: "",
   marksPins: true,
-  search(label) {
-    const input = h("input", { type: "search", placeholder: label, class: "memo-filter" });
-    input.spellcheck = false;
-    return { el: input, input };
+  search: (label, className) => field("search", label, className),
+  text: (label, className) => field("text", label, className),
+  toggle(mark, title, className, onChange) {
+    const el = h("button", { class: `search-toggle ${className}`, textContent: mark, title });
+    const toggled = {
+      el,
+      get on() {
+        return el.getAttribute("aria-pressed") === "true";
+      },
+      set on(on) {
+        el.setAttribute("aria-pressed", String(on));
+      },
+    };
+    toggled.on = false;
+    pressed(el, () => {
+      toggled.on = !toggled.on;
+      onChange();
+    });
+    return toggled;
+  },
+  check(label) {
+    const box = h("input", { type: "checkbox" });
+    return {
+      el: h("label", {}, box, label),
+      get on() {
+        return box.checked;
+      },
+      set on(on) {
+        box.checked = on;
+      },
+    };
   },
   sort: (label, onPress) =>
     pressed(
@@ -56,9 +102,10 @@ export const PLAIN_CONTROLS: Controls = {
     ),
   back: (label, onPress) =>
     pressed(h("button", { class: "trash-back", textContent: label }), onPress),
-  button(label, onPress) {
-    const el = pressed(h("button", { class: "trash-empty", textContent: label }), onPress);
+  button(label, className, onPress) {
+    const el = pressed(h("button", { class: className, textContent: label }), onPress);
     return { el, offer: (on) => (el.disabled = !on) };
   },
   nothing: (text, className) => h("p", { class: className, textContent: text }),
+  destroy() {},
 };

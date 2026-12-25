@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { defaultFakeData, fakeMemo } from "../../src/backend/fake";
-import { boxOf, centre, menu, start } from "./helpers";
+import { expectHint, boxOf, centre, menu, start } from "./helpers";
 
 // Collapsing the sidebar and bringing it back (spec 「사이드바 접기」): the button at the right end
 // of the sidebar's top row, the one in front of the top left pane's tab bar while it is collapsed
@@ -143,18 +143,18 @@ test("expanding by the menu with the keys on the lead's button puts them on the 
 
 test("the toggles name the shortcut they have", async ({ page, context }) => {
   await start(page);
-  await expect(toggle(page, COLLAPSE)).toHaveAttribute("title", "사이드바 접기 (⌘B)");
+  await expectHint(toggle(page, COLLAPSE), "사이드바 접기 (⌘B)");
   await menu(page, "toggle-sidebar");
-  await expect(toggle(page, EXPAND)).toHaveAttribute("title", "사이드바 펼치기 (⌘B)");
+  await expectHint(toggle(page, EXPAND), "사이드바 펼치기 (⌘B)");
 
   // ⌘B saved for another command keeps it: the toggle starts with no key.
   const other = await context.newPage();
   await start(other, {
     settings: { ...defaultFakeData().settings, shortcuts: { rename: "CmdOrCtrl+B" } },
   });
-  await expect(toggle(other, COLLAPSE)).toHaveAttribute("title", "사이드바 접기");
+  await expectHint(toggle(other, COLLAPSE), "사이드바 접기");
   await menu(other, "toggle-sidebar");
-  await expect(toggle(other, EXPAND)).toHaveAttribute("title", "사이드바 펼치기");
+  await expectHint(toggle(other, EXPAND), "사이드바 펼치기");
 });
 
 test("the top row is one height in the sidebar and in the tab bar", async ({ page }) => {
@@ -281,7 +281,7 @@ test("searching the workspace expands a collapsed sidebar, which stays so after 
   await menu(page, "search-workspace");
   await expectExpanded(page);
   await expect(page.locator(".search-panel")).toBeVisible();
-  await expect(page.locator(".search-panel .search-input")).toBeFocused();
+  await expect(page.getByPlaceholder("워크스페이스 검색")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.locator(".memo-pane")).toBeVisible();
   await expectExpanded(page);
@@ -339,7 +339,7 @@ const announce = (page: Page) =>
 async function expectMarked(page: Page): Promise<void> {
   await expect(leadButton(page)).toHaveClass(/\bhas-update\b/);
   await expect(leadButton(page)).toHaveAttribute("aria-label", MARKED);
-  await expect(leadButton(page)).toHaveAttribute("title", `${MARKED.replace(" · ", " (⌘B) · ")}`);
+  await expectHint(leadButton(page), `${MARKED.replace(" · ", " (⌘B) · ")}`);
 }
 
 test("an update found while collapsed marks the lead's button, and expanding shows the update button", async ({

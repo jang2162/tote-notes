@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { fakeMemo } from "../../src/backend/fake";
-import { menu, settingsScreen, sidebarWidth, start } from "./helpers";
+import { expectHint, menu, settingsScreen, sidebarWidth, start } from "./helpers";
 
 // The row at the foot of the sidebar: the settings button always, the update button beside it
 // when there is a newer version. What the update button does is update.spec.ts's.
@@ -22,7 +22,7 @@ test("the settings button sits at the window's bottom left with no update, and o
   await expect(updateButton(page)).toBeHidden();
   await expect(settingsButton(page)).toBeVisible();
   // The shortcut is the fixed one, from the shortcut table.
-  await expect(settingsButton(page)).toHaveAttribute("title", "설정 (⌘,)");
+  await expectHint(settingsButton(page), "설정 (⌘,)");
   const own = (await settingsButton(page).boundingBox())!;
   const sidebar = await box(page, ".sidebar");
   expect(own.x).toBeGreaterThanOrEqual(sidebar.x);

@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { FAKE_STORAGE_KEY, fakeMemo, type FakeTrashed } from "../../src/backend/fake";
 import {
+  expectHint,
   drawnWithReact,
   menu,
   openShopping,
@@ -177,7 +178,7 @@ test("the trash button swaps the memo list for the trash and back", async ({ pag
     memos: { a: fakeMemo("가.md", "첫째") },
     trash: { old: trashed("옛것.md", "x", 5), recent: trashed("최근.txt", "y", 9) },
   });
-  await expect(trashButton(page)).toHaveAttribute("title", "휴지통 (2개)");
+  await expectHint(trashButton(page), "휴지통 (2개)");
   // At the foot, right of the settings button, as tall and on its line.
   const footer = await box(page, ".sidebar-footer");
   const settings = (await settingsButton(page).boundingBox())!;
@@ -242,7 +243,7 @@ test("a trashed row's menu restores it into the memo list", async ({ page }) => 
   await expect(trashNames(page)).toHaveCount(0);
   await expect(page.locator(".trash-none")).toHaveText("휴지통이 비어 있습니다");
   await nothingToEmpty(page);
-  await expect(trashButton(page)).toHaveAttribute("title", "휴지통 (0개)");
+  await expectHint(trashButton(page), "휴지통 (0개)");
   expect(await page.evaluate(() => window.__tote.backend.data.popupMenus?.at(-1))).toMatchObject([
     { id: "restore", text: "복원" },
     { id: "reveal-in-finder", text: "Finder에서 보기" },
@@ -290,7 +291,7 @@ test("영구 삭제 asks once and removes for good", async ({ page }) => {
   expect(await page.evaluate(() => Object.keys(window.__tote.backend.data.trash ?? {}))).toEqual([
     "u",
   ]);
-  await expect(trashButton(page)).toHaveAttribute("title", "휴지통 (1개)");
+  await expectHint(trashButton(page), "휴지통 (1개)");
 });
 
 test("the trashed memo on show is marked in the list, and only while it is", async ({ page }) => {
@@ -348,14 +349,14 @@ test("another window's trash change shows here", async ({ context }) => {
   await row(second, "장보기").click({ button: "right" });
   await expect(trashNames(first)).toHaveText(["장보기"]);
   await expect(first.locator(".trash-heading")).toHaveText("휴지통 1");
-  await expect(trashButton(first)).toHaveAttribute("title", "휴지통 (1개)");
-  await expect(trashButton(second)).toHaveAttribute("title", "휴지통 (1개)");
+  await expectHint(trashButton(first), "휴지통 (1개)");
+  await expectHint(trashButton(second), "휴지통 (1개)");
 
   await trashButton(second).click();
   await pick(second, "restore");
   await trashRow(second, "장보기").click({ button: "right" });
   await expect(first.locator(".trash-none")).toBeVisible();
-  await expect(trashButton(first)).toHaveAttribute("title", "휴지통 (0개)");
+  await expectHint(trashButton(first), "휴지통 (0개)");
   await trashButton(first).click();
   await expect(row(first, "장보기")).toHaveCount(1);
 });
@@ -376,14 +377,14 @@ test("switching workspaces shows the new workspace's trash", async ({ page }) =>
     ],
     otherWorkspaces: { "/fake/개인": other },
   });
-  await expect(trashButton(page)).toHaveAttribute("title", "휴지통 (2개)");
+  await expectHint(trashButton(page), "휴지통 (2개)");
   await trashButton(page).click();
   await expect(trashNames(page)).toHaveText(["회의록", "다른"]);
   await page.locator(".ws-switcher-button").click();
   await page.locator(".ws-switcher-item", { hasText: "개인" }).click();
   await expect(page).toHaveTitle("개인");
   await ready(page);
-  await expect(trashButton(page)).toHaveAttribute("title", "휴지통 (1개)");
+  await expectHint(trashButton(page), "휴지통 (1개)");
   await trashButton(page).click();
   await expect(trashNames(page)).toHaveText(["일기"]);
 });
@@ -455,7 +456,7 @@ test("복구 in the banner turns the tab into the memo", async ({ page }) => {
   await expect(page.locator(".tab.trashed")).toHaveCount(0);
   await expect(editor(page)).not.toHaveAttribute("aria-readonly", "true");
   await expect(page.locator(".memo-pinned .memo-row.active .memo-name")).toHaveText(["회의록"]);
-  await expect(trashButton(page)).toHaveAttribute("title", "휴지통 (0개)");
+  await expectHint(trashButton(page), "휴지통 (0개)");
   expect(await page.evaluate(() => window.__tote.backend.data.places)).toMatchObject({
     "memo:t": expect.any(String),
   });

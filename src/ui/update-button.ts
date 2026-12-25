@@ -2,13 +2,13 @@ import { h } from "./dom";
 import { strokeIcon } from "./icons";
 
 /** The icon: an arrow down onto a line (`strokeIcon`). */
-const ARROW = "M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10";
+export const ARROW = "M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10";
 
 /** The button at the foot of the sidebar for a newer version found (`updateFound`): the check at
  * launch puts it up instead of asking, and it stays after 「나중에」 so the dialog can be opened
  * again. A download arrow, then the words; the words alone name it. */
 export class UpdateButton {
-  readonly el: HTMLButtonElement;
+  readonly el: HTMLElement;
   private readonly label: HTMLSpanElement;
 
   constructor(

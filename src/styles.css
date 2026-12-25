@@ -162,7 +162,7 @@ html.sidebar-collapsed .sidebar-divider {
   border-bottom: 1px solid var(--border);
 }
 
-.ws-switcher-button {
+.ws-switcher-button:where(:not([data-ui-density], [data-ui-density] *)) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -179,7 +179,7 @@ html.sidebar-collapsed .sidebar-divider {
   cursor: default;
 }
 
-.ws-switcher-button:hover {
+.ws-switcher-button:where(:not([data-ui-density], [data-ui-density] *)):hover {
   background: color-mix(in srgb, var(--accent) 8%, var(--bg));
 }
 
@@ -194,7 +194,7 @@ html.sidebar-collapsed .sidebar-divider {
   color: var(--muted);
 }
 
-.ws-switcher-list {
+.ws-switcher-list:where(:not([data-ui-density], [data-ui-density] *)) {
   position: absolute;
   z-index: 20;
   top: calc(100% - 4px);
@@ -212,8 +212,8 @@ html.sidebar-collapsed .sidebar-divider {
     sans-serif;
 }
 
-.ws-switcher-item,
-.ws-switcher-command {
+.ws-switcher-item:where(:not([data-ui-density], [data-ui-density] *)),
+.ws-switcher-command:where(:not([data-ui-density], [data-ui-density] *)) {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -222,13 +222,13 @@ html.sidebar-collapsed .sidebar-divider {
   cursor: default;
 }
 
-.ws-switcher-item:hover,
-.ws-switcher-command:hover,
-.ws-switcher-list .highlight {
+.ws-switcher-item:where(:not([data-ui-density], [data-ui-density] *)):hover,
+.ws-switcher-command:where(:not([data-ui-density], [data-ui-density] *)):hover,
+.ws-switcher-list:where(:not([data-ui-density], [data-ui-density] *)) .highlight {
   background: color-mix(in srgb, var(--accent) 12%, var(--bg));
 }
 
-.ws-switcher-item.current {
+.ws-switcher-item:where(:not([data-ui-density], [data-ui-density] *)).current {
   background: var(--active-bg);
 }
 
@@ -238,7 +238,7 @@ html.sidebar-collapsed .sidebar-divider {
   color: var(--accent);
 }
 
-.ws-switcher-label {
+.ws-switcher-label:where(:not([data-ui-density], [data-ui-density] *)) {
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -268,7 +268,7 @@ html.sidebar-collapsed .sidebar-divider {
   border-top: 1px solid var(--border);
 }
 
-.ws-switcher-command {
+.ws-switcher-command:where(:not([data-ui-density], [data-ui-density] *)) {
   color: var(--muted);
 }
 
@@ -321,7 +321,7 @@ html.sidebar-collapsed .sidebar {
 }
 
 /* The space between the app's name and the button is the row's own: free, it drags the window. */
-.sidebar-head .sidebar-toggle {
+.sidebar-head .sidebar-toggle:where(:not([data-ui-density] *)) {
   margin-left: auto;
 }
 
@@ -1231,16 +1231,16 @@ button:where(:not([data-ui-density] *)) {
 
 /* One height, so the two sit level as one row. It alone would keep the row's height too: the row
  * moves only when both this and the set height above are gone. */
-.settings-button,
-.trash-button,
-.update-button {
+.settings-button:where(:not([data-ui-density] *)),
+.trash-button:where(:not([data-ui-density] *)),
+.update-button:where(:not([data-ui-density] *)) {
   box-sizing: border-box;
   height: 28px;
 }
 
-.settings-button,
-.trash-button,
-.sidebar-toggle {
+.settings-button:where(:not([data-ui-density] *)),
+.trash-button:where(:not([data-ui-density] *)),
+.sidebar-toggle:where(:not([data-ui-density] *)) {
   display: grid;
   flex: none;
   place-items: center;
@@ -1252,33 +1252,33 @@ button:where(:not([data-ui-density] *)) {
   cursor: default;
 }
 
-.settings-button:hover,
-.trash-button:hover,
-.sidebar-toggle:hover {
+.settings-button:where(:not([data-ui-density] *)):hover,
+.trash-button:where(:not([data-ui-density] *)):hover,
+.sidebar-toggle:where(:not([data-ui-density] *)):hover {
   background: color-mix(in srgb, var(--accent) 8%, transparent);
   color: var(--fg);
 }
 
 /* Pressed while the trash is in the memo list's place. */
-.trash-button[aria-pressed="true"] {
+.trash-button:where(:not([data-ui-density] *))[aria-pressed="true"] {
   background: var(--active-bg);
   color: var(--fg);
 }
 
 /* Smaller than the foot's buttons, so the top row less its line leaves more than
  * --focus-ring-room above and below: the sidebar and the pane cut what sticks out. */
-.sidebar-toggle {
+.sidebar-toggle:where(:not([data-ui-density] *)) {
   box-sizing: border-box;
   width: 26px;
   height: 26px;
 }
 
 /* The dot: an update waits in the sidebar's foot, which is out of sight. */
-.sidebar-toggle {
+.sidebar-toggle:where(:not([data-ui-density] *)) {
   position: relative;
 }
 
-.sidebar-toggle.has-update::after {
+.sidebar-toggle:where(:not([data-ui-density] *)).has-update::after {
   position: absolute;
   top: 3px;
   right: 3px;
@@ -1292,7 +1292,7 @@ button:where(:not([data-ui-density] *)) {
 /* The icon and the words sit in the middle of the room the row leaves; a long version cuts the
  * words short, not the icon. The gap and padding are as small as they go so 「업데이트 0.5.1」 fits
  * the narrowest sidebar (200px) whole. */
-.update-button {
+.update-button:where(:not([data-ui-density] *)) {
   display: flex;
   flex: 1;
   align-items: center;
@@ -1312,11 +1312,11 @@ button:where(:not([data-ui-density] *)) {
   cursor: pointer;
 }
 
-.update-button svg {
+.update-button:where(:not([data-ui-density] *)) svg {
   flex: none;
 }
 
-.update-label {
+.update-label:where(:not([data-ui-density] *)) {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1329,13 +1329,13 @@ button.primary {
 }
 
 button.primary:hover,
-.update-button:hover {
+.update-button:where(:not([data-ui-density] *)):hover {
   border-color: var(--accent-hover);
   background: var(--accent-hover);
 }
 
 button.primary:active,
-.update-button:active {
+.update-button:where(:not([data-ui-density] *)):active {
   border-color: var(--accent-pressed);
   background: var(--accent-pressed);
 }

@@ -1,20 +1,20 @@
-import { h } from "./dom";
+import { h, type Public } from "./dom";
 
 const SVG = "http://www.w3.org/2000/svg";
 
-const NAMES = { collapse: "사이드바 접기", expand: "사이드바 펼치기" } as const;
+export const TOGGLE_NAMES = { collapse: "사이드바 접기", expand: "사이드바 펼치기" } as const;
 
 /** A button that collapses the sidebar (at the right end of the sidebar's top row) or expands it
  * again (in the lead, while it is collapsed). Like the settings button: an icon alone, the name in
  * `aria-label`, and `title` names the shortcut too. */
 export class SidebarToggle {
-  readonly el: HTMLButtonElement;
+  readonly el: HTMLElement;
   private readonly name: string;
   private shortcut: string | null | undefined;
   private update = false;
 
   constructor(role: "collapse" | "expand", onPress: () => void) {
-    this.name = NAMES[role];
+    this.name = TOGGLE_NAMES[role];
     this.el = h(
       "button",
       {
@@ -27,6 +27,10 @@ export class SidebarToggle {
     );
     this.el.addEventListener("click", onPress);
     this.setShortcut(undefined);
+  }
+
+  focus(): void {
+    this.el.focus();
   }
 
   /** `shortcut` as the screen writes it; null or undefined (the table not read yet) for none. */
@@ -54,7 +58,7 @@ export class SidebarToggle {
 /** In front of the top left pane's tab bar while the sidebar is collapsed: the room for the
  * traffic lights (macOS) and the button that expands the sidebar. No tab: it stays out of the tab
  * bar, which draws its tabs anew. */
-export function tabLead(expand: SidebarToggle): HTMLElement {
+export function tabLead(expand: Public<SidebarToggle>): HTMLElement {
   return h("div", { class: "tab-lead" }, h("span", { class: "traffic-lights-room" }), expand.el);
 }
 
