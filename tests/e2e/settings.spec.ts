@@ -53,8 +53,11 @@ test("the settings screen shows the root, the themes and the extensions, and sav
   await expect
     .poll(() => page.evaluate(() => window.__tote.backend.data.settings.workspaceRoot))
     .toBe("~/노트");
-  // No notes under the root and the update switch (user request 2026-11-02).
-  await expect(panel.locator("#settings-panel-general .settings-note")).toHaveCount(0);
+  // No notes under the root and the update switch (user request 2026-11-02); the update channel's,
+  // asked for with it (2026-12-26), is the one there is.
+  await expect(panel.locator("#settings-panel-general .settings-note")).toHaveText([
+    /^시험을 선택하면/,
+  ]);
   await section(panel, "모양");
   await panel.getByRole("combobox", { name: "테마" }).selectOption({ label: "다크" });
   await expect
