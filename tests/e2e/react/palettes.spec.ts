@@ -4,9 +4,9 @@ import { fakeMemo } from "../../../src/backend/fake";
 import { menu, start } from "../helpers";
 import { expect, test } from "./parts";
 
-// What 빠른 열기 and the language picker do with the keys beyond the part itself
-// (src/ui-react/palette-keys.ts). The rest is quick-open and language.spec.ts's, run with the
-// parts on too.
+// That 빠른 열기 and the language picker always have an entry picked for Enter, however the text was
+// edited: the part's own doing, watched here through upgrades of `@develma/ui`. The rest is
+// quick-open and language.spec.ts's, run with the parts on too.
 
 test.use({ parts: ["quick", "dialogs"] });
 

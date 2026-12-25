@@ -3,7 +3,6 @@ import { CommandItem, CommandPalette } from "@develma/ui";
 import type { LanguageInfo } from "../backend/types";
 import { pickLanguage as plainPickLanguage } from "../ui/dialogs";
 import { ask } from "./ask";
-import { usePaletteKeys } from "./palette-keys";
 
 function Languages({
   languages,
@@ -14,18 +13,13 @@ function Languages({
   currentId: string | null;
   answer: (language: LanguageInfo | null) => void;
 }) {
-  usePaletteKeys(
-    Math.max(
-      0,
-      languages.findIndex(({ id }) => id === currentId),
-    ),
-  );
   return (
     <CommandPalette
       isOpen
       shortcut={null}
       aria-label="언어"
       placeholder="언어 검색"
+      defaultFocusedKey={currentId ?? undefined}
       onOpenChange={() => answer(null)}
     >
       {languages.map((language) => (
