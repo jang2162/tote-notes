@@ -3,6 +3,12 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { FAKE_STORAGE_KEY, fakeFile, fakeMemo, type FakeData } from "../../src/backend/fake";
 import type { WorkspaceInfo } from "../../src/backend/types";
 import {
+  ACTIVE_TAB,
+  CONFIRM,
+  MODAL,
+  TAB,
+  expectAsked,
+  expectTab,
   memoWrites,
   menu,
   openWindow,
@@ -154,7 +160,7 @@ test("a tab's menu shows its file; an external file that is not there says so", 
   await open(page, { files: { "/x/a.sh": fakeFile("echo") } });
   await row(page, "회의").click();
   await page.evaluate(() => (window.__tote.backend.data.popupMenuPick = "copy-path"));
-  await page.locator(".tab", { hasText: "회의" }).click({ button: "right" });
+  await page.locator(TAB, { hasText: "회의" }).click({ button: "right" });
   await expect(status(page)).toHaveText("경로를 복사했습니다");
   expect((await data(page)).copiedPaths).toEqual(["/fake/업무/회의.md"]);
   // The memo tab's menu: its splits, its move to a new window, then its copy and its file.
@@ -166,16 +172,16 @@ test("a tab's menu shows its file; an external file that is not there says so", 
   ]);
 
   await page.evaluate(() => window.__tote.app.openExternal("/x/a.sh"));
-  await expect(page.locator(".tab.active")).toHaveClass(/external/);
+  await expectTab(page.locator(ACTIVE_TAB), "external");
   await pick(page, "reveal-in-finder");
-  await page.locator(".tab.active").click({ button: "right" });
+  await page.locator(ACTIVE_TAB).click({ button: "right" });
   await expect.poll(async () => (await data(page)).revealedFiles).toEqual(["/x/a.sh"]);
   // An external tab is not copied.
   expect((await lastMenu(page))!.some((item) => item.id === "duplicate")).toBe(false);
 
   await page.evaluate(() => window.__tote.app.openExternal("/x/없음.sh"));
-  await expect(page.locator(".tab.active")).toContainText("없음");
-  await page.locator(".tab.active").click({ button: "right" });
+  await expect(page.locator(ACTIVE_TAB)).toContainText("없음");
+  await page.locator(ACTIVE_TAB).click({ button: "right" });
   await expect(status(page)).toHaveText(NOT_IN_FINDER);
   expect((await data(page)).revealedFiles).toEqual(["/x/a.sh"]);
 });
@@ -205,7 +211,7 @@ test("a copy takes the next number, the language and not the pin, and is not ope
   await row(page, "회의").click({ button: "right" });
   await expect(row(page, "회의 2")).toHaveCount(1);
   await expect(status(page)).toHaveText("‘회의 2.md’ 파일로 복제했습니다");
-  await expect(page.locator(".tab")).toHaveCount(0);
+  await expect(page.locator(TAB)).toHaveCount(0);
   const copy = Object.values((await data(page)).memos).find((memo) => memo.file === "회의 2.md")!;
   expect(copy).toMatchObject({ autoTitle: false, language: "markdown" });
   expect(copy.pinned).toBeUndefined();
@@ -223,15 +229,15 @@ test("a copy of an open memo holds the text as typed, before its save", async ({
   await page.keyboard.insertText(" 빨래");
   // At once, before the save's timer.
   await pick(page, "duplicate");
-  await page.locator(".tab", { hasText: "할 일" }).click({ button: "right" });
+  await page.locator(TAB, { hasText: "할 일" }).click({ button: "right" });
   await expect(row(page, "할 일 2")).toHaveCount(1);
   expect(await page.evaluate(() => window.__tote.backend.memoTextByFile("할 일 2.txt"))).toBe(
     "청소 빨래",
   );
   expect((await data(page)).duplicateCalls).toEqual([{ id: "t", withText: true }]);
   // The tab stays on the original.
-  await expect(page.locator(".tab")).toHaveCount(1);
-  await expect(page.locator(".tab.active")).toContainText("할 일");
+  await expect(page.locator(TAB)).toHaveCount(1);
+  await expect(page.locator(ACTIVE_TAB)).toContainText("할 일");
 });
 
 test("a memo moves to another workspace under a free name, and the switch finds it there", async ({
@@ -268,7 +274,7 @@ test("an open memo is saved and its tab closed before it moves", async ({ page }
   await page.keyboard.insertText(" 빨래");
   await pick(page, "move-to:/fake/가계부");
   await row(page, "할 일").click({ button: "right" });
-  await expect(page.locator(".tab")).toHaveCount(0);
+  await expect(page.locator(TAB)).toHaveCount(0);
   await expect(row(page, "할 일")).toHaveCount(0);
   await expect(status(page)).toHaveText("가계부로 이동했습니다");
   expect(await memosOf(page, "가계부")).toEqual({ "할 일.txt": "청소 빨래" });
@@ -285,7 +291,7 @@ test("a memo whose save failed does not move", async ({ page }) => {
   await pick(page, "move-to:/fake/가계부");
   await row(page, "할 일").click({ button: "right" });
   await expect(status(page)).toHaveText(NOT_MOVED_UNSAVED);
-  await expect(page.locator(".tab")).toHaveCount(1);
+  await expect(page.locator(TAB)).toHaveCount(1);
   await expect(page.locator(".cm-content")).toHaveText("청소 빨래");
   await expect(row(page, "할 일")).toHaveCount(1);
   expect(await memosOf(page, "가계부")).toEqual({});
@@ -307,7 +313,7 @@ test("a memo whose tab asks about a change elsewhere stays, unsaved over that ch
   });
   await row(page, "장보기").click({ button: "right" });
   await expect(status(page)).toHaveText(NOT_MOVED_BANNER);
-  await expect(page.locator(".tab")).toHaveCount(1);
+  await expect(page.locator(TAB)).toHaveCount(1);
   await expect(page.locator(".banner")).toBeVisible();
   await expect(page.locator(".cm-content")).toHaveText("우유 계란");
   expect(await memosOf(page, "가계부")).toEqual({});
@@ -336,7 +342,7 @@ test("a memo open in another window is saved and closed there, then moved", asyn
     ["move-to:/fake/가계부", FAKE_STORAGE_KEY] as const,
   );
   await row(second, "할 일").click({ button: "right" });
-  await expect(first.locator(".tab")).toHaveCount(0);
+  await expect(first.locator(TAB)).toHaveCount(0);
   await expect(row(first, "할 일")).toHaveCount(0);
   await expect(first.locator(".status-message")).toHaveText("가계부로 이동했습니다");
   expect(await memosOf(first, "가계부")).toEqual({ "할 일.txt": "청소 빨래" });
@@ -385,7 +391,7 @@ test("a closed workspace is renamed, and the switcher follows", async ({ page })
   await open(page);
   const panel = await openSection(page);
   await settingsRow(panel, "개인").getByRole("button", { name: "개인 이름 바꾸기" }).click();
-  const prompt = page.locator(".modal").last();
+  const prompt = page.locator(MODAL).last();
   await expect(prompt.locator("input")).toHaveValue("개인");
   await prompt.locator("input").fill("집");
   await prompt.locator("input").press("Enter");
@@ -407,7 +413,7 @@ test("a name another workspace has is refused and said", async ({ page }) => {
   await open(page);
   const panel = await openSection(page);
   await settingsRow(panel, "개인").getByRole("button", { name: "개인 이름 바꾸기" }).click();
-  const prompt = page.locator(".modal").last();
+  const prompt = page.locator(MODAL).last();
   await prompt.locator("input").fill("가계부");
   await prompt.locator("input").press("Enter");
   await expect(panel.locator(".modal-error")).toHaveText("같은 이름이 이미 있습니다");
@@ -418,8 +424,8 @@ test("a workspace goes to the trash after the question names its memos", async (
   await open(page);
   const panel = await openSection(page);
   await settingsRow(panel, "개인").getByRole("button", { name: "개인 휴지통으로 이동" }).click();
-  const question = page.locator(".modal.confirm");
-  await expect(question.locator("p")).toHaveText([
+  const question = page.locator(CONFIRM);
+  await expectAsked(question, [
     "‘개인’ 워크스페이스를 휴지통으로 이동할까요?",
     "메모 1개도 함께 이동합니다.",
   ]);
@@ -442,7 +448,7 @@ test("a workspace opened in another window meanwhile is refused and said", async
     Object.assign(listed, { open: true, windows: 1 });
   });
   await settingsRow(panel, "개인").getByRole("button", { name: "개인 이름 바꾸기" }).click();
-  const prompt = page.locator(".modal").last();
+  const prompt = page.locator(MODAL).last();
   await prompt.locator("input").fill("집");
   await prompt.locator("input").press("Enter");
   await expect(panel.locator(".modal-error")).toHaveText(

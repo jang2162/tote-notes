@@ -7,7 +7,18 @@ import {
   sessionPanes,
   type WindowSession,
 } from "../../src/core/session";
-import { dragOut, menu, nextWindow, openWindow, panesByPosition, startWindows } from "./helpers";
+import {
+  ACTIVE_TITLE,
+  TAB,
+  TAB_TITLE,
+  TITLE,
+  dragOut,
+  menu,
+  nextWindow,
+  openWindow,
+  panesByPosition,
+  startWindows,
+} from "./helpers";
 
 // Windows of one workspace on the fake backend: each page is a window (`FakeHub`), sharing the
 // fake's data and hearing what the native side would tell it.
@@ -19,8 +30,8 @@ const memos = {
   b: fakeMemo("나.md", "둘째", { modifiedMs: 1 }),
 };
 
-const titles = (page: Page) => page.locator(".tab .tab-title");
-const activeTitle = (page: Page) => page.locator(".tab.active .tab-title");
+const titles = (page: Page) => page.locator(TAB_TITLE);
+const activeTitle = (page: Page) => page.locator(ACTIVE_TITLE);
 
 /** The memo tabs of a window's layout, in its order. */
 const memoTabs = (window: WindowSession) =>
@@ -56,10 +67,10 @@ test("a torn-off tab opens in the new window with its text", async ({ context })
   expect(new URL(second.url()).searchParams.get("window")).toBe("ws-2");
   await expect(activeTitle(second)).toHaveText("가");
   await expect(second.locator(".cm-content")).toHaveText("첫째 더");
-  await expect(first.locator(".tab")).toHaveCount(0);
+  await expect(first.locator(TAB)).toHaveCount(0);
   // The new window holds the tab: opening it from the first one brings the second forward.
   await first.locator(".memo-row", { hasText: "가" }).click();
-  await expect(first.locator(".tab")).toHaveCount(0);
+  await expect(first.locator(TAB)).toHaveCount(0);
   await expect
     .poll(() => first.evaluate(() => window.__tote.backend.data.hub?.focused))
     .toBe("ws-2");
@@ -70,7 +81,7 @@ test("⌥⌘N opens an empty window of the same workspace", async ({ context }) 
   await openMemo(first, "가");
   const [second] = await Promise.all([nextWindow(first), menu(first, "new-window")]);
   expect(new URL(second.url()).searchParams.get("window")).toBe("ws-2");
-  await expect(second.locator(".tab")).toHaveCount(0);
+  await expect(second.locator(TAB)).toHaveCount(0);
   await expect(second.locator(".memo-row .memo-name")).toHaveText(["가", "나"]);
   await expect(titles(first)).toHaveText(["가"]);
 });
@@ -103,7 +114,7 @@ test("opening a memo shown in the other window brings that window forward", asyn
   await second.locator(".memo-row", { hasText: "가" }).click();
   await expect(activeTitle(first)).toHaveText("가");
   await expect(first.locator(".cm-content")).toHaveText("첫째");
-  await expect(second.locator(".tab")).toHaveCount(0);
+  await expect(second.locator(TAB)).toHaveCount(0);
   expect(await second.evaluate(() => window.__tote.backend.data.hub?.focused)).toBe("ws-1");
 });
 
@@ -168,7 +179,7 @@ const fourMemos = {
 };
 
 const tab = (page: Page, title: string) =>
-  page.locator(".tab", { has: page.locator(".tab-title", { hasText: title }) });
+  page.locator(TAB, { has: page.locator(TITLE, { hasText: title }) });
 
 /** Changes the fake's data that `page` and the other windows share, as a write of the fake does. */
 async function share(page: Page, patch: Partial<FakeData>): Promise<void> {
@@ -220,13 +231,13 @@ test("a tab dropped on another window of the workspace joins it", async ({ conte
   // A window closed since stands in front of it: only the open windows take a tab.
   await standAt(first, "ws-2", at, inLeft, { inFront: ["ws-9"] });
   await first.mouse.up();
-  await expect(first.locator(".tab .tab-title")).toHaveText(["나"]);
+  await expect(first.locator(TAB_TITLE)).toHaveText(["나"]);
   // The last tab of the pane it was let go over, shown and focused, with its text.
-  await expect(left.locator(".tab .tab-title")).toHaveText(["다", "가"]);
-  await expect(left.locator(".tab.active .tab-title")).toHaveText("가");
+  await expect(left.locator(TAB_TITLE)).toHaveText(["다", "가"]);
+  await expect(left.locator(ACTIVE_TITLE)).toHaveText("가");
   await expect(left).toHaveClass(/\bfocused\b/);
   await expect(left.locator(".cm-content")).toHaveText("첫째 더");
-  await expect(right.locator(".tab .tab-title")).toHaveText(["라"]);
+  await expect(right.locator(TAB_TITLE)).toHaveText(["라"]);
   // The window it went to comes forward, and has its new tab in the session at once.
   expect(await first.evaluate(() => window.__tote.backend.data.hub?.focused)).toBe("ws-2");
   expect(await second.evaluate(() => window.__tote.backend.data.places)).toMatchObject({
@@ -255,9 +266,9 @@ test("a tab dropped on a window of another workspace opens in a new window", asy
   await standAt(first, "ws-2", at, { x: 400, y: 300 }, { workspace: "/fake/다른" });
   const [third] = await Promise.all([nextWindow(first), first.mouse.up()]);
   expect(new URL(third.url()).searchParams.get("window")).toBe("ws-3");
-  await expect(third.locator(".tab .tab-title")).toHaveText(["가"]);
-  await expect(first.locator(".tab .tab-title")).toHaveText(["나"]);
-  await expect(second.locator(".tab .tab-title")).toHaveText(["다"]);
+  await expect(third.locator(TAB_TITLE)).toHaveText(["가"]);
+  await expect(first.locator(TAB_TITLE)).toHaveText(["나"]);
+  await expect(second.locator(TAB_TITLE)).toHaveText(["다"]);
   const tornOff = await first.evaluate(() => window.__tote.backend.data.tornOff);
   expect(tornOff).toEqual([{ tab: expect.objectContaining({ memoId: "a" }), at }]);
 });
@@ -267,9 +278,9 @@ test("a window holding a tab it never showed opens it when another asks", async 
   const [second] = await Promise.all([nextWindow(first), menu(first, "new-window")]);
   // The second window's place, and no tab: it was moved there before its page listened.
   await share(first, { places: { "memo:a": "ws-2" } });
-  await expect(second.locator(".tab")).toHaveCount(0);
+  await expect(second.locator(TAB)).toHaveCount(0);
   await first.locator(".memo-row", { hasText: "가" }).click();
-  await expect(second.locator(".tab .tab-title")).toHaveText(["가"]);
+  await expect(second.locator(TAB_TITLE)).toHaveText(["가"]);
   await expect(second.locator(".cm-content")).toHaveText("첫째");
-  await expect(first.locator(".tab")).toHaveCount(0);
+  await expect(first.locator(TAB)).toHaveCount(0);
 });

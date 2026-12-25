@@ -1,7 +1,16 @@
 import { expect, test } from "@playwright/test";
 
 import { fakeMemo } from "../../src/backend/fake";
-import { quietErrors, ready, sessionPane, start } from "./helpers";
+import {
+  ACTIVE_TITLE,
+  TAB,
+  TAB_BAR,
+  TAB_TITLE,
+  quietErrors,
+  ready,
+  sessionPane,
+  start,
+} from "./helpers";
 
 const LISTING_FAILED = "the workspace could not be read";
 
@@ -34,11 +43,11 @@ test("a failed memo listing at start keeps the session file as it was", async ({
   expect(await page.evaluate(() => window.__tote.backend.data.session)).toBe(session);
 
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가", "나"]);
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("나");
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가", "나"]);
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("나");
   await expect(message).not.toHaveClass(/error/);
   // From here on the session is written.
-  await page.locator(".tab", { hasText: "가" }).click();
+  await page.locator(TAB, { hasText: "가" }).click();
   await expect.poll(async () => (await sessionPane(page)).activeTab).toBe(0);
 });
 
@@ -51,14 +60,14 @@ test("a restart writes the session as version 2", async ({ page }) => {
     },
     session: twoTabSession,
   });
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가", "나"]);
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가", "나"]);
   await page.locator(".memo-row", { hasText: "다" }).click();
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가", "나", "다"]);
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가", "나", "다"]);
   await expect.poll(async () => (await sessionPane(page)).tabs.length).toBe(3);
   await page.reload();
   await ready(page);
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가", "나", "다"]);
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("다");
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가", "나", "다"]);
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("다");
   expect(await page.evaluate(() => JSON.parse(window.__tote.backend.data.session!).version)).toBe(
     2,
   );
@@ -68,7 +77,7 @@ test("the window has one pane holding the tab bar and the editor", async ({ page
   await start(page, { memos: { a: fakeMemo("가.md", "첫째") }, session: twoTabSession });
   const pane = page.locator("main.main > .panes > .pane");
   await expect(pane).toHaveCount(1);
-  await expect(pane.locator(".tabbar")).toHaveCount(1);
+  await expect(pane.locator(TAB_BAR)).toHaveCount(1);
   await expect(pane.locator(".cm-editor")).toHaveCount(1);
   await expect(page.locator("main.main .statusbar")).toHaveCount(1);
 });
@@ -108,11 +117,11 @@ test("a deferred restore that fails is tried again by the next listing", async (
   const message = page.locator(".status-message");
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(message).toHaveText("오류: the session could not be read");
-  await expect(page.locator(".tab")).toHaveCount(0);
+  await expect(page.locator(TAB)).toHaveCount(0);
 
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가", "나"]);
-  await page.locator(".tab", { hasText: "가" }).click();
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가", "나"]);
+  await page.locator(TAB, { hasText: "가" }).click();
   await expect.poll(async () => (await sessionPane(page)).activeTab).toBe(0);
 });
 

@@ -3,7 +3,14 @@ import { expect, test, type Page } from "@playwright/test";
 import { fakeFile, fakeMemo } from "../../src/backend/fake";
 import type { OutsideChange, WorkspaceChange } from "../../src/backend/types";
 import {
+  ACTIVE_TAB,
+  ACTIVE_TITLE,
+  TAB,
+  TAB_TITLE,
+  TITLE,
   dragOut,
+  drawnWithReact,
+  expectTab,
   hold,
   memoWrites,
   menu,
@@ -58,7 +65,7 @@ function outside(page: Page, ...changes: WorkspaceChange[]): Promise<void> {
 test("탭을 새 창으로 이동 saves the memo first and hands the tab over", async ({ page }) => {
   await typeInto(page);
   await menu(page, MOVE);
-  await expect(page.locator(".tab")).toHaveCount(0);
+  await expect(page.locator(TAB)).toHaveCount(0);
   // Written before the tab went, not by the save timer after.
   expect(await memoText(page, "a")).toBe("우유 계란");
   const { tornOff, places } = await data(page);
@@ -73,7 +80,7 @@ test("a tab whose save fails stays with 저장 실패", async ({ page }) => {
   await typeInto(page, { failWrites: 1000 });
   await menu(page, MOVE);
   await expect(page.locator(".status-message")).toHaveText(NOT_MOVED);
-  await expect(page.locator(".tab.active")).toHaveClass(/\bfailed\b/);
+  await expectTab(page.locator(ACTIVE_TAB), "failed");
   await expect(page.locator(".cm-content")).toHaveText("우유 계란");
   const { tornOff, places } = await data(page);
   expect(tornOff).toBeUndefined();
@@ -92,7 +99,7 @@ test("keys typed while the tab is being torn off do not reach it", async ({ page
   // scheduling a write, so `false` means no key got in.
   expect(await page.evaluate(() => window.__tote.app.focused.tabs.active!.unwritten)).toBe(false);
   await release();
-  await expect(page.locator(".tab")).toHaveCount(0);
+  await expect(page.locator(TAB)).toHaveCount(0);
   expect(await memoText(page, "a")).toBe("우유 계란");
   expect((await data(page)).tornOff).toHaveLength(1);
 });
@@ -106,10 +113,10 @@ test("a tab being torn off does not take its editor back when shown again", asyn
   });
   await expect(page.locator(".cm-content")).toHaveText("둘째");
   const away = async () => {
-    await page.locator(".tab", { hasText: "가" }).click();
+    await page.locator(TAB, { hasText: "가" }).click();
     await expect(page.locator(".cm-content")).toHaveText("첫째");
-    await page.locator(".tab", { hasText: "나" }).click();
-    await expect(page.locator(".tab.active .tab-title")).toHaveText("나");
+    await page.locator(TAB, { hasText: "나" }).click();
+    await expect(page.locator(ACTIVE_TITLE)).toHaveText("나");
     await expect(page.locator(".cm-content")).toHaveAttribute("contenteditable", "false");
     // The tab's click leaves the keys on the tab: they go where a shown editor would take them.
     await page.evaluate(() => window.__tote.app.view.focus());
@@ -125,7 +132,7 @@ test("a tab being torn off does not take its editor back when shown again", asyn
   expect(await memoWrites(page, "b")).toBe(0);
   expect(await memoText(page, "b")).toBe("둘째");
   await release();
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가"]);
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가"]);
 
   // The backend refuses the move: the tab is editable again.
   await page.evaluate(() => {
@@ -174,7 +181,7 @@ test("a tab whose window is closing or switching stays and says why in words", a
   await expect(page.locator(".status-message")).toHaveText(
     "탭을 이동하지 못했습니다. 창을 닫거나 전환하는 중입니다.",
   );
-  await expect(page.locator(".tab")).toHaveCount(1);
+  await expect(page.locator(TAB)).toHaveCount(1);
 });
 
 test("a tab the backend does not take stays editable and says why", async ({ page }) => {
@@ -189,7 +196,7 @@ test("a tab the backend does not take stays editable and says why", async ({ pag
   await expect(page.locator(".status-message")).toHaveText(
     `작업을 완료하지 못했습니다: ${refused}`,
   );
-  await expect(page.locator(".tab")).toHaveCount(1);
+  await expect(page.locator(TAB)).toHaveCount(1);
   await page.keyboard.insertText("!");
   await expect(page.locator(".cm-content")).toHaveText("우유 계란!");
   await expect.poll(() => memoText(page, "a")).toBe("우유 계란!");
@@ -200,7 +207,7 @@ test("a tab with a conflict banner stays and says why", async ({ page }) => {
   await expect(page.locator(".banner")).toBeVisible();
   await menu(page, MOVE);
   await expect(page.locator(".status-message")).toHaveText(NOT_MOVED_WITH_BANNER);
-  await expect(page.locator(".tab")).toHaveCount(1);
+  await expect(page.locator(TAB)).toHaveCount(1);
   await expect(page.locator(".cm-content")).toHaveText("우유 계란");
   expect((await data(page)).tornOff).toBeUndefined();
 });
@@ -209,7 +216,7 @@ test("a tab with a save failure and a conflict banner says the banner", async ({
   await quietErrors(page, WRITE_FAILED);
   await typeInto(page, { failWrites: 1000 });
   // The autosave has failed before the file changes outside, so the tab holds both.
-  await expect(page.locator(".tab.active")).toHaveClass(/\bfailed\b/);
+  await expectTab(page.locator(ACTIVE_TAB), "failed");
   await page.evaluate(
     (text) => Object.assign(window.__tote.backend.data.memos.a, { data: text, modifiedMs: 900 }),
     fakeFile("두유"),
@@ -219,7 +226,7 @@ test("a tab with a save failure and a conflict banner says the banner", async ({
   await menu(page, MOVE);
   // Both hold the tab; the banner is what the person has to answer first.
   await expect(page.locator(".status-message")).toHaveText(NOT_MOVED_WITH_BANNER);
-  await expect(page.locator(".tab")).toHaveCount(1);
+  await expect(page.locator(TAB)).toHaveCount(1);
   expect((await data(page)).tornOff).toBeUndefined();
 });
 
@@ -233,7 +240,7 @@ test("an external file whose draft is over a changed file stays", async ({ page 
   await expect(page.locator(".banner")).toBeVisible();
   await menu(page, MOVE);
   await expect(page.locator(".status-message")).toHaveText(NOT_MOVED_WITH_BANNER);
-  await expect(page.locator(".tab")).toHaveCount(1);
+  await expect(page.locator(TAB)).toHaveCount(1);
   expect((await data(page)).tornOff).toBeUndefined();
 });
 
@@ -248,7 +255,7 @@ test("a memo deleted on disk stays", async ({ page }) => {
   await expect(page.locator(".banner")).toBeVisible();
   await menu(page, MOVE);
   await expect(page.locator(".status-message")).toHaveText(NOT_MOVED_WITH_BANNER);
-  await expect(page.locator(".tab")).toHaveCount(1);
+  await expect(page.locator(TAB)).toHaveCount(1);
   expect((await data(page)).tornOff).toBeUndefined();
 });
 
@@ -259,7 +266,7 @@ test("an external file's unsaved edits go with it as a draft", async ({ page }) 
   await page.keyboard.press("Meta+ArrowDown");
   await page.keyboard.insertText("echo more");
   await menu(page, MOVE);
-  await expect(page.locator(".tab")).toHaveCount(0);
+  await expect(page.locator(TAB)).toHaveCount(0);
   const { drafts, files, tornOff, watched, places } = await data(page);
   expect(drafts["/x/a.sh"].data).toBe(fakeFile("echo hi\necho more"));
   expect(files["/x/a.sh"]).toBe(fakeFile("echo hi\n"));
@@ -275,9 +282,9 @@ test("a tab never shown moves without being read", async ({ page }) => {
     session: JSON.stringify(twoTabs),
     popupMenuPick: MOVE,
   });
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("나");
-  await page.locator(".tab", { hasText: "가" }).click({ button: "right" });
-  await expect(page.locator(".tab .tab-title")).toHaveText(["나"]);
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("나");
+  await page.locator(TAB, { hasText: "가" }).click({ button: "right" });
+  await expect(page.locator(TAB_TITLE)).toHaveText(["나"]);
   const { reads, tornOff } = await data(page);
   expect(reads).toEqual({ b: 1 });
   expect(tornOff![0].tab).toMatchObject({ kind: "memo", memoId: "a" });
@@ -287,9 +294,9 @@ test("the tab's context menu offers 탭을 새 창으로 이동", async ({ page 
   await start(page, { memos: { a: fakeMemo("가.md", "첫째"), b: fakeMemo("나.md", "둘째") } });
   await page.locator(".memo-row", { hasText: "가" }).click();
   await page.locator(".memo-row", { hasText: "나" }).click();
-  await expect(page.locator(".tab")).toHaveCount(2);
+  await expect(page.locator(TAB)).toHaveCount(2);
   // Closed without a pick: nothing moves.
-  await page.locator(".tab", { hasText: "가" }).click({ button: "right" });
+  await page.locator(TAB, { hasText: "가" }).click({ button: "right" });
   await expect
     .poll(async () => (await data(page)).popupMenus)
     .toEqual([
@@ -306,12 +313,12 @@ test("the tab's context menu offers 탭을 새 창으로 이동", async ({ page 
         { id: "copy-path", text: "경로 복사" },
       ],
     ]);
-  await expect(page.locator(".tab")).toHaveCount(2);
+  await expect(page.locator(TAB)).toHaveCount(2);
   await page.evaluate((pick) => {
     window.__tote.backend.data.popupMenuPick = pick;
   }, MOVE);
-  await page.locator(".tab", { hasText: "가" }).click({ button: "right" });
-  await expect(page.locator(".tab .tab-title")).toHaveText(["나"]);
+  await page.locator(TAB, { hasText: "가" }).click({ button: "right" });
+  await expect(page.locator(TAB_TITLE)).toHaveText(["나"]);
   expect((await data(page)).tornOff![0].tab).toMatchObject({ kind: "memo", memoId: "a" });
 });
 
@@ -321,7 +328,7 @@ test("a viewer tab gives back its file token before it goes", async ({ page }) =
   await expect(page.locator("iframe.viewer-frame")).toHaveCount(1);
   expect(Object.keys((await data(page)).tokens)).toHaveLength(1);
   await menu(page, MOVE);
-  await expect(page.locator(".tab")).toHaveCount(0);
+  await expect(page.locator(TAB)).toHaveCount(0);
   await expect(page.locator("iframe.viewer-frame")).toHaveCount(0);
   expect((await data(page)).tokens).toEqual({});
 });
@@ -329,10 +336,10 @@ test("a viewer tab gives back its file token before it goes", async ({ page }) =
 test("a blank new memo moves without being deleted", async ({ page }) => {
   await start(page);
   await menu(page, "new-memo");
-  await expect(page.locator(".tab")).toHaveCount(1);
+  await expect(page.locator(TAB)).toHaveCount(1);
   const [id] = Object.keys((await data(page)).memos);
   await menu(page, MOVE);
-  await expect(page.locator(".tab")).toHaveCount(0);
+  await expect(page.locator(TAB)).toHaveCount(0);
   expect(Object.keys((await data(page)).memos)).toEqual([id]);
   expect((await data(page)).tornOff![0].tab).toMatchObject({ kind: "memo", memoId: id });
 });
@@ -342,13 +349,13 @@ test("a pane left without tabs closes", async ({ page }) => {
     memos: { a: fakeMemo("가.md", "첫째"), b: fakeMemo("나.md", "둘째") },
     session: JSON.stringify(twoTabs),
   });
-  await expect(page.locator(".tab")).toHaveCount(2);
+  await expect(page.locator(TAB)).toHaveCount(2);
   await menu(page, "split-pane");
   await expect(page.locator(".pane")).toHaveCount(2);
-  await expect(page.locator(".pane").nth(1).locator(".tab .tab-title")).toHaveText(["나"]);
+  await expect(page.locator(".pane").nth(1).locator(TAB_TITLE)).toHaveText(["나"]);
   await menu(page, MOVE);
   await expect(page.locator(".pane")).toHaveCount(1);
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가"]);
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가"]);
   await expect(page.locator(".pane").first()).toHaveClass(/\bfocused\b/);
 });
 
@@ -413,7 +420,7 @@ test("a composition in progress lands before its tab moves", async ({ page }) =>
     return { composing, movedEarly, moved: await moved };
   });
   expect(seen).toEqual({ composing: true, movedEarly: false, moved: true });
-  await expect(page.locator(".tab")).toHaveCount(0);
+  await expect(page.locator(TAB)).toHaveCount(0);
   expect(await memoText(page, "a")).toBe("첫째가");
 });
 
@@ -421,20 +428,20 @@ test("a composition in progress lands before its tab moves", async ({ page }) =>
 // backend the screen point it was let go at.
 
 const tab = (page: Page, title: string) =>
-  page.locator(".tab", { has: page.locator(".tab-title", { hasText: title }) });
+  page.locator(TAB, { has: page.locator(TITLE, { hasText: title }) });
 
 test("a tab dropped outside every window opens in a new window there", async ({ page }) => {
   await start(page, {
     memos: { a: fakeMemo("가.md", "첫째"), b: fakeMemo("나.md", "둘째") },
     session: JSON.stringify(twoTabs),
   });
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가", "나"]);
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가", "나"]);
   const at = await dragOut(page, tab(page, "가"), false);
   // Out of the window: no mask, and the tab is left dimmed where it is.
-  await expect(tab(page, "가")).toHaveClass(/\bdragging-out\b/);
+  await expectTab(tab(page, "가"), "dragging-out");
   await expect(page.locator(".drop-mask")).toHaveCount(0);
   await page.mouse.up();
-  await expect(page.locator(".tab .tab-title")).toHaveText(["나"]);
+  await expect(page.locator(TAB_TITLE)).toHaveText(["나"]);
   const { tornOff, places } = await data(page);
   expect(tornOff).toEqual([{ tab: expect.objectContaining({ memoId: "a" }), at }]);
   expect(places).toMatchObject({ "memo:a": "ws-2" });
@@ -445,13 +452,13 @@ test("Esc outside the window calls the drag off", async ({ page }) => {
     memos: { a: fakeMemo("가.md", "첫째"), b: fakeMemo("나.md", "둘째") },
     session: JSON.stringify(twoTabs),
   });
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가", "나"]);
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가", "나"]);
   await dragOut(page, tab(page, "가"), false);
-  await expect(tab(page, "가")).toHaveClass(/\bdragging-out\b/);
+  await expectTab(tab(page, "가"), "dragging-out");
   await page.keyboard.press("Escape");
   await expect(page.locator(".tab.dragging-out")).toHaveCount(0);
   await page.mouse.up();
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가", "나"]);
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가", "나"]);
   await expect(page.locator(".pane")).toHaveCount(1);
   expect((await data(page)).tornOff).toBeUndefined();
 });
@@ -463,9 +470,9 @@ test("a drag whose pointerup never came is called off by the next move without a
     memos: { a: fakeMemo("가.md", "첫째"), b: fakeMemo("나.md", "둘째") },
     session: JSON.stringify(twoTabs),
   });
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가", "나"]);
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가", "나"]);
   await dragOut(page, tab(page, "가"), false);
-  await expect(tab(page, "가")).toHaveClass(/\bdragging-out\b/);
+  await expectTab(tab(page, "가"), "dragging-out");
   // The release out there was lost: the pointer comes back with no button down, and a later click
   // would end with a pointerup on the pane's right edge.
   const edge = (await page.locator(".pane").boundingBox())!;
@@ -482,7 +489,7 @@ test("a drag whose pointerup never came is called off by the next move without a
   );
   await expect(page.locator(".tab.dragging-out")).toHaveCount(0);
   await expect(page.locator(".drop-mask")).toHaveCount(0);
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가", "나"]);
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가", "나"]);
   await expect(page.locator(".pane")).toHaveCount(1);
   expect((await data(page)).tornOff).toBeUndefined();
 });
@@ -494,16 +501,17 @@ test("dragging back over the tab bar and letting go keeps the tab where it was",
     memos: { a: fakeMemo("가.md", "첫째"), b: fakeMemo("나.md", "둘째") },
     session: JSON.stringify(twoTabs),
   });
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가", "나"]);
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가", "나"]);
   const box = (await tab(page, "가").boundingBox())!;
   await dragOut(page, tab(page, "가"), false);
-  await expect(tab(page, "가")).toHaveClass(/\bdragging-out\b/);
+  await expectTab(tab(page, "가"), "dragging-out");
   await page.mouse.move(box.x + box.width / 4, box.y + box.height / 2, { steps: 8 });
   // Back in the window: no longer dimmed, it follows the pointer in its bar.
   await expect(page.locator(".tab.dragging-out")).toHaveCount(0);
-  await expect(tab(page, "가")).toHaveClass(/(^|\s)dragging(\s|$)/);
+  // (React's bar has no word for it.)
+  if (!drawnWithReact("tabs")) await expect(tab(page, "가")).toHaveClass(/(^|\s)dragging(\s|$)/);
   await page.mouse.up();
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가", "나"]);
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가", "나"]);
   await expect(page.locator(".pane")).toHaveCount(1);
   expect((await data(page)).tornOff).toBeUndefined();
 });
@@ -513,7 +521,7 @@ test("a tab whose save fails stays when dropped outside", async ({ page }) => {
   await typeInto(page, { failWrites: 1000 });
   await dragOut(page, tab(page, "장보기"));
   await expect(page.locator(".status-message")).toHaveText(NOT_MOVED);
-  await expect(page.locator(".tab.active")).toHaveClass(/\bfailed\b/);
+  await expectTab(page.locator(ACTIVE_TAB), "failed");
   await expect(page.locator(".tab.dragging-out")).toHaveCount(0);
   await expect(page.locator(".cm-content")).toHaveText("우유 계란");
   const { tornOff, places } = await data(page);
@@ -529,7 +537,7 @@ test("a tab dragged out again while it is being written goes once", async ({ pag
   await expect(page.locator(".cm-content")).toHaveAttribute("contenteditable", "false");
   await dragOut(page, tab(page, "장보기"));
   await release();
-  await expect(page.locator(".tab")).toHaveCount(0);
+  await expect(page.locator(TAB)).toHaveCount(0);
   // Past the memo save delay: anything the second drop set off has landed.
   await page.waitForTimeout(600);
   await expect(page.locator(".status-message")).not.toHaveText(/오류/);

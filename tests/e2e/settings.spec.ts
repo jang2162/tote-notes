@@ -4,6 +4,9 @@ import { LONG_LINE_LIMIT } from "../../src/app/docs";
 import { fakeFile, fakeMemo } from "../../src/backend/fake";
 import { DEFAULT_EDITOR_SETTINGS } from "../../src/backend/types";
 import {
+  CONFIRM,
+  CONFIRM_BUTTON,
+  TAB,
   flip,
   menu,
   nextWindow,
@@ -79,10 +82,10 @@ test("installing, replacing, disabling and removing a user extension", async ({ 
   const row = panel.locator(".extension-row", { hasText: "Night Theme" });
   await expect(row).toContainText("someone.night@1.0.0");
   await panel.locator("button", { hasText: "파일에서 설치…" }).click();
-  await expect(page.locator(".modal.confirm")).toContainText(
+  await expect(page.locator(CONFIRM)).toContainText(
     "설치된 someone.night 1.0.0 확장을 교체할까요?",
   );
-  await page.locator(".modal.confirm button", { hasText: "교체" }).click();
+  await page.locator(CONFIRM_BUTTON, { hasText: "교체" }).click();
   await expect(row).toContainText("someone.night@2.0.0");
   await row.locator("input[type=checkbox]").uncheck();
   await expect
@@ -93,7 +96,7 @@ test("installing, replacing, disabling and removing a user extension", async ({ 
     .poll(() => page.evaluate(() => window.__tote.backend.data.settings.extensions.disabled))
     .toEqual([]);
   await row.locator("button", { hasText: "제거" }).click();
-  await page.locator(".modal.confirm button", { hasText: "제거" }).click();
+  await page.locator(CONFIRM_BUTTON, { hasText: "제거" }).click();
   await expect(panel.locator(".extension-row", { hasText: "Night Theme" })).toHaveCount(0);
 });
 
@@ -134,13 +137,13 @@ test("Escape closes only the confirmation on top of the settings screen", async 
   const panel = await openSection(page, "확장");
   await panel.locator("button", { hasText: "파일에서 설치…" }).click();
   await panel.locator(".extension-row", { hasText: "Night Theme" }).locator("button").click();
-  await expect(page.locator(".modal.confirm")).toBeVisible();
+  await expect(page.locator(CONFIRM)).toBeVisible();
   // Every modal is a labelled one, not only the settings screen.
   await expect(
     page.getByRole("dialog", { name: "‘Night Theme’ 확장을 제거할까요?" }),
   ).toHaveAttribute("aria-modal", "true");
   await page.keyboard.press("Escape");
-  await expect(page.locator(".modal.confirm")).toHaveCount(0);
+  await expect(page.locator(CONFIRM)).toHaveCount(0);
   await expect(panel).toBeVisible();
   await expect(panel.getByText("Night Theme", { exact: true })).toBeVisible();
 });
@@ -617,7 +620,7 @@ test("line numbers show by default and switch off in every tab and window", asyn
   await patch(first, { editorLineNumbers: false });
   await expect(first.locator(".cm-lineNumbers")).toHaveCount(0);
   // The hidden tab was reconfigured too, not only the two on screen.
-  await first.locator(".pane").first().locator(".tab", { hasText: "다" }).click();
+  await first.locator(".pane").first().locator(TAB, { hasText: "다" }).click();
   await expect(first.locator(".cm-content", { hasText: "넷째" })).toBeVisible();
   await expect(first.locator(".cm-lineNumbers")).toHaveCount(0);
   await patch(first, { editorLineNumbers: true });
@@ -645,7 +648,7 @@ test("line numbers switch in a window whose tabs include a viewer that has no ed
   await expect(page.locator("iframe.viewer-frame")).toHaveCount(1);
   await patch(page, { editorLineNumbers: false });
   // The memo tab behind the viewer was reconfigured and nothing threw on the viewer.
-  await page.locator(".tab", { hasText: "가" }).click();
+  await page.locator(TAB, { hasText: "가" }).click();
   await expect(page.locator(".cm-content")).toContainText("첫째");
   await expect(page.locator(".cm-lineNumbers")).toHaveCount(0);
   await patch(page, { editorLineNumbers: true });
@@ -926,6 +929,7 @@ test("closing the settings, by Escape or 「닫기」, ends every config subscri
 test("the 모양 section holds the theme, editor and sidebar settings, each under its heading", async ({
   page,
 }) => {
+  plainSettingsOnly();
   await start(page);
   const panel = await openSection(page, "모양");
   const shown = panel.getByRole("tabpanel");

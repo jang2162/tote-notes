@@ -2,6 +2,10 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { defaultFakeData, fakeMemo } from "../../src/backend/fake";
 import {
+  ACTIVE_TITLE,
+  MODAL_INPUT,
+  TAB,
+  TAB_TITLE,
   drawnWithReact,
   flip,
   holdSaveAnswers,
@@ -27,7 +31,7 @@ const lastMenu = (page: Page) =>
 
 async function renameFromRow(page: Page, from: string, to: string): Promise<void> {
   await row(page, from).click({ button: "right" });
-  const input = page.locator(".modal input");
+  const input = page.locator(MODAL_INPUT);
   await expect(input).toBeVisible();
   await input.fill(to);
   await input.press("Enter");
@@ -47,7 +51,7 @@ test("renaming a memo that is not open from its context menu", async ({ page }) 
   const memo = await page.evaluate(() => window.__tote.backend.data.memos.b);
   expect(memo.file).toBe("다.md");
   expect(memo.autoTitle).toBe(false);
-  await expect(page.locator(".tab")).toHaveCount(0);
+  await expect(page.locator(TAB)).toHaveCount(0);
 });
 
 test("renaming an open memo from the sidebar saves it first and renames its tab", async ({
@@ -59,7 +63,7 @@ test("renaming an open memo from the sidebar saves it first and renames its tab"
   await page.evaluate(() => window.__tote.app.view.dispatch({ selection: { anchor: 2 } }));
   await page.keyboard.insertText(" 더");
   await renameFromRow(page, "가", "라.md");
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("라");
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("라");
   expect(await page.evaluate(() => window.__tote.backend.memoTextByFile("라.md"))).toBe("첫째 더");
 });
 
@@ -81,10 +85,10 @@ test("another window's rename reaches this window's open tab", async ({ context 
     popupMenuPick: "rename",
   });
   await row(first, "가").click();
-  await expect(first.locator(".tab.active .tab-title")).toHaveText("가");
+  await expect(first.locator(ACTIVE_TITLE)).toHaveText("가");
   const second = await openWindow(context, "ws-2");
   await renameFromRow(second, "가", "라.md");
-  await expect(first.locator(".tab.active .tab-title")).toHaveText("라");
+  await expect(first.locator(ACTIVE_TITLE)).toHaveText("라");
   // The first window's tab knows the name is the person's now: leaving it asks for no title.
   await first.locator(".cm-content").click();
   await first.keyboard.press("Enter");
@@ -357,7 +361,7 @@ test("the viewed order follows what comes on show", async ({ page }) => {
   await row(page, "나").click();
   await expect(names(page)).toHaveText(["나", "다", "가"]);
   // A click on a tab puts its memo first too.
-  await page.locator(".tab", { hasText: "다" }).click();
+  await page.locator(TAB, { hasText: "다" }).click();
   await expect(names(page)).toHaveText(["다", "나", "가"]);
   expect(await page.evaluate(() => window.__tote.backend.data.memoViewedCalls)).toEqual([
     "c",
@@ -387,7 +391,7 @@ test("a restored active tab is not counted as viewed", async ({ page }) => {
     settings: viewedOrder,
     session: paneSession([[{ kind: "memo", memoId: "c" }]]),
   });
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("다");
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("다");
   await expect(names(page)).toHaveText(["가", "나", "다"]);
   expect(await page.evaluate(() => window.__tote.backend.data.memoViewedCalls ?? [])).toEqual([]);
 });
@@ -498,7 +502,7 @@ test("clicking a content match opens the memo at its first match", async ({ page
   await start(page, { memos: shoppingMemos });
   await filter(page).fill("두 개");
   await row(page, "장보기").click();
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("장보기");
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("장보기");
   // Line 2 (0-based), column 3: 「장보기\n우유\n」 is 7 characters.
   await expect
     .poll(() => page.evaluate(() => window.__tote.app.view.state.selection.main.head))
@@ -510,7 +514,7 @@ test("a memo found by its name only opens as before", async ({ page }) => {
   await filter(page).fill("농장");
   await expect(names(page)).toHaveText(["사과 농장"]);
   await row(page, "사과 농장").click();
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("사과 농장");
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("사과 농장");
   expect(await page.evaluate(() => window.__tote.app.view.state.selection.main.head)).toBe(0);
 });
 
@@ -715,7 +719,7 @@ test("a row pressed as a save's answer comes in still opens when it is let go", 
   await page.mouse.down();
   await release();
   await page.mouse.up();
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("나");
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("나");
   await expect(page.locator(".cm-content")).toHaveText("둘");
 });
 
@@ -754,7 +758,7 @@ test("a row under one a save's answer makes anew still opens when it is let go",
   await pressThroughRedraw(page, row(page, "다"), release);
   // The save's answer is in: 가's row shows the new line.
   await expect(row(page, "가").locator(".memo-preview")).toHaveText("둘째 줄x");
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("다");
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("다");
   await expect(page.locator(".cm-content")).toHaveText("셋");
 });
 
@@ -779,7 +783,7 @@ test("a row that keeps its place as the list is put in a new order still opens",
   await expect.poll(() => memoWrites(page, "a")).toBe(1);
   await pressThroughRedraw(page, row(page, "다"), release);
   await expect(names(page)).toHaveText(["가", "나", "다"]);
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("다");
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("다");
 });
 
 test("a row pushed from under a press opens nothing, nor does the row that takes its place", async ({
@@ -803,5 +807,5 @@ test("a row pushed from under a press opens nothing, nor does the row that takes
   await expect(names(page)).toHaveText(["가", "나", "다"]);
   // A click that was coming has come by the next task.
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가"]);
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가"]);
 });

@@ -3,6 +3,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { fakeMemo, type FakeData } from "../../src/backend/fake";
 import type { WorkspaceInfo } from "../../src/backend/types";
 import {
+  ACTIVE_TITLE,
   dragSidebarTo,
   menu,
   nextWindow,
@@ -82,7 +83,7 @@ const memos = {
 
 async function openMemo(page: Page, title: string): Promise<void> {
   await page.locator(".memo-row", { hasText: title }).click();
-  await expect(page.locator(".tab.active .tab-title")).toHaveText(title);
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText(title);
 }
 
 test("a window saved collapsed opens collapsed from its first frame", async ({ page }) => {
@@ -130,7 +131,7 @@ test("a new window and a torn-off tab's window open expanded", async ({ context 
   const [second] = await Promise.all([nextWindow(first), menu(first, "new-window")]);
   await expect(second.locator("html")).not.toHaveClass(/\bsidebar-collapsed\b/);
   const [third] = await Promise.all([nextWindow(first), menu(first, "move-tab-to-new-window")]);
-  await expect(third.locator(".tab.active .tab-title")).toHaveText("나");
+  await expect(third.locator(ACTIVE_TITLE)).toHaveText("나");
   await expect(third.locator("html")).not.toHaveClass(/\bsidebar-collapsed\b/);
   await expect(collapsed(first)).toHaveCount(1);
 });
@@ -294,7 +295,7 @@ test("a new window and a torn-off tab's window open at 240", async ({ context })
   const [second] = await Promise.all([nextWindow(first), menu(first, "new-window")]);
   await expect.poll(() => sidebarWide(second)).toBe(240);
   const [third] = await Promise.all([nextWindow(first), menu(first, "move-tab-to-new-window")]);
-  await expect(third.locator(".tab.active .tab-title")).toHaveText("나");
+  await expect(third.locator(ACTIVE_TITLE)).toHaveText("나");
   await expect.poll(() => sidebarWide(third)).toBe(240);
   expect(await sidebarWide(first)).toBe(320);
 });

@@ -4,6 +4,7 @@ import { WRAP_LIMIT } from "../../src/app/docs";
 import { defaultFakeData, fakeMemo } from "../../src/backend/fake";
 import { DEFAULT_EDITOR_SETTINGS, type SettingsPatch } from "../../src/backend/types";
 import {
+  ACTIVE_TAB,
   drawnWithReact,
   flip,
   menu,
@@ -111,7 +112,7 @@ test("보기 › 줄 바꿈 switches the setting, and a line over the limit neve
   await expect.poll(() => wraps(page)).toBe(true);
   expect((await page.evaluate(() => window.__tote.backend.settings())).editor.wrap).toBe(true);
   await page.locator(".memo-row", { hasText: "다" }).click();
-  await expect(page.locator(".tab.active")).toContainText("다.txt");
+  await expect(page.locator(ACTIVE_TAB)).toContainText("다.txt");
   await expect.poll(() => text(page).then((t) => t.length)).toBe(WRAP_LIMIT + 1);
   expect(await wraps(page)).toBe(false);
 });

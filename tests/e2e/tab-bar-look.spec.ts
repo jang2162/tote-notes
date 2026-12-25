@@ -1,10 +1,12 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { fakeMemo } from "../../src/backend/fake";
-import { menu, paneSession, start } from "./helpers";
+import { menu, paneSession, plainOnly, start } from "./helpers";
 
 // How the tab bar meets the editor (사용자 결정(2026-11-18): UI 점검 시안): no focus ring round the
 // editor, a line under the bar that the active tab covers, and a line on top of the active tab.
+
+test.beforeEach(() => plainOnly("tabs"));
 
 const memos = {
   a: fakeMemo("가.md", "첫째", { modifiedMs: 2 }),

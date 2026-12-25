@@ -1,19 +1,30 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { fakeFile } from "../../src/backend/fake";
-import { menu, quietErrors, ready, sessionPane, start, writesSettled } from "./helpers";
+import {
+  ACTIVE_TAB,
+  ACTIVE_TITLE,
+  TAB,
+  expectTab,
+  menu,
+  quietErrors,
+  ready,
+  sessionPane,
+  start,
+  writesSettled,
+} from "./helpers";
 
 test("an external file keeps a draft across a restart and is written only on ⌘S", async ({
   page,
 }) => {
   await start(page, { files: { "/x/a.sh": fakeFile("echo hi\n") }, picks: ["/x/a.sh"] });
   await menu(page, "open-file");
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("a.sh");
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("a.sh");
   // The tab shows before its text, which is still being read.
   await expect(page.locator(".cm-content")).toContainText("echo hi");
   await page.keyboard.press("Meta+ArrowDown");
   await page.keyboard.type("echo more");
-  await expect(page.locator(".tab.active")).toHaveClass(/dirty/);
+  await expectTab(page.locator(ACTIVE_TAB), "dirty");
   await expect
     .poll(() => page.evaluate(() => window.__tote.backend.data.drafts["/x/a.sh"] !== undefined))
     .toBe(true);
@@ -29,9 +40,9 @@ test("an external file keeps a draft across a restart and is written only on ⌘
 
   await page.reload();
   await ready(page);
-  await expect(page.locator(".tab.active")).toHaveClass(/dirty/);
+  await expectTab(page.locator(ACTIVE_TAB), "dirty");
   await menu(page, "save");
-  await expect(page.locator(".tab.active")).not.toHaveClass(/dirty/);
+  await expectTab(page.locator(ACTIVE_TAB), "dirty", false);
   expect(await page.evaluate(() => window.__tote.backend.fileText("/x/a.sh"))).toBe(
     "echo hi\necho more",
   );
@@ -45,11 +56,11 @@ test("closing an edited external file asks first", async ({ page }) => {
   await page.keyboard.type("!");
   await menu(page, "close-tab");
   await page.getByRole("button", { name: "취소" }).click();
-  await expect(page.locator(".tab")).toHaveCount(1);
+  await expect(page.locator(TAB)).toHaveCount(1);
   await menu(page, "close-tab");
   await expect(page.getByRole("button", { name: "버리기", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "변경 사항 버리기" }).click();
-  await expect(page.locator(".tab")).toHaveCount(0);
+  await expect(page.locator(TAB)).toHaveCount(0);
   expect(await page.evaluate(() => window.__tote.backend.fileText("/x/a.sh"))).toBe("old");
   expect(await page.evaluate(() => window.__tote.backend.data.drafts)).toEqual({});
 });
@@ -85,7 +96,7 @@ test("keys typed while a file is imported do not end up unsaved in the memo", as
   await expect(page.locator(".cm-content")).toBeHidden();
   await page.keyboard.type("xy");
   await release();
-  await expect(page.locator(".tab.active")).not.toHaveClass(/external/);
+  await expectTab(page.locator(ACTIVE_TAB), "external", false);
   await expect(page.locator(".cm-content")).toBeFocused();
   await writesSettled(page);
   const saved = await page.evaluate(() => window.__tote.backend.memoTextByFile("deploy.sh"));
@@ -117,9 +128,9 @@ test("picking 가져오기 twice while the first is on its way makes one memo", 
   await menu(page, "import");
   await menu(page, "import");
   await release();
-  await expect(page.locator(".tab.active")).not.toHaveClass(/external/);
+  await expectTab(page.locator(ACTIVE_TAB), "external", false);
   await expect(page.locator(".memo-row")).toHaveCount(1);
-  await expect(page.locator(".tab")).toHaveCount(1);
+  await expect(page.locator(TAB)).toHaveCount(1);
   expect(await page.evaluate(() => Object.keys(window.__tote.backend.data.memos).length)).toBe(1);
 });
 
@@ -135,7 +146,7 @@ test("an import that fails gives the file's tab back, still editable", async ({ 
   }, refused);
   await menu(page, "import");
   await expect(page.locator(".status-message")).toHaveText(`오류: ${refused}`);
-  await expect(page.locator(".tab.active")).toHaveClass(/external/);
+  await expectTab(page.locator(ACTIVE_TAB), "external");
   await expect(page.locator(".cm-content")).toBeFocused();
   await page.keyboard.type("!");
   await expect(page.locator(".cm-content")).toHaveText("echo hi!");
@@ -144,10 +155,10 @@ test("an import that fails gives the file's tab back, still editable", async ({ 
 test("importing turns the tab into a memo and leaves the original alone", async ({ page }) => {
   await start(page, { files: { "/x/deploy.sh": fakeFile("echo hi\n") }, picks: ["/x/deploy.sh"] });
   await menu(page, "open-file");
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("deploy.sh");
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("deploy.sh");
   await menu(page, "import");
   await expect(page.locator(".memo-row .memo-name")).toHaveText(["deploy"]);
-  await expect(page.locator(".tab.active")).not.toHaveClass(/external/);
+  await expectTab(page.locator(ACTIVE_TAB), "external", false);
   expect(await page.evaluate(() => window.__tote.backend.memoTextByFile("deploy.sh"))).toBe(
     "echo hi\n",
   );
@@ -189,7 +200,7 @@ test("a video named .ts sent by a tote command says it is not text, its bytes ne
     backend.data.pending = [{ kind: "external", path: "/x/녹화.ts" }];
     backend.poke();
   });
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("녹화.ts");
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("녹화.ts");
   await expect(page.locator(".editor-placeholder p")).toHaveText("텍스트로 열 수 없는 파일입니다");
   await expect(page.getByRole("button", { name: "텍스트로 열기" })).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { sent: number[] }).sent)).toEqual([]);
@@ -244,7 +255,7 @@ test("파일 버전 사용 of an edited file turned into a video shows it is not
   await expect(page.locator(".cm-content")).toHaveText("let a;");
   await page.keyboard.press("Meta+ArrowDown");
   await page.keyboard.type(" let b;");
-  await expect(page.locator(".tab.active")).toHaveClass(/dirty/);
+  await expectTab(page.locator(ACTIVE_TAB), "dirty");
   await page.evaluate(
     ([data]) => {
       const backend = window.__tote.backend;
@@ -276,7 +287,7 @@ test("files sent by a tote command open in tabs", async ({ page }) => {
     backend.data.pending = [{ kind: "external", path: "/x/a.sh" }];
     backend.poke();
   });
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("a.sh");
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("a.sh");
 });
 
 test("a non-text file with a viewer opens it; 텍스트로 열기 falls back to the editor path", async ({
@@ -307,9 +318,9 @@ test("a non-text file with a viewer opens it; 텍스트로 열기 falls back to 
   await page.getByRole("button", { name: "텍스트로 열기" }).click();
   await expect(page.locator(".editor-placeholder p")).toHaveText("텍스트로 열 수 없는 파일입니다");
   // Leaving the image tab takes its viewer down with its token; coming back brings a new one.
-  await page.locator(".tab", { hasText: "사진.png" }).click();
+  await page.locator(TAB, { hasText: "사진.png" }).click();
   await expect(page.locator("iframe.viewer-frame")).toHaveCount(1);
-  await page.locator(".tab", { hasText: "doc.pdf" }).click();
+  await page.locator(TAB, { hasText: "doc.pdf" }).click();
   await expect(page.locator("iframe.viewer-frame")).toHaveCount(0);
   expect(await page.evaluate(() => window.__tote.backend.data.tokens)).toEqual({});
 });
@@ -373,8 +384,8 @@ test("a resolveRelative answered after its view closed leaves no token, even for
   await menu(page, "open-file");
   await expect.poll(calls).toBe(1);
   // Away and back while the first view's answer is still on its way.
-  await page.locator(".tab", { hasText: "a.txt" }).click();
-  await page.locator(".tab", { hasText: "사진.pdf" }).click();
+  await page.locator(TAB, { hasText: "a.txt" }).click();
+  await page.locator(TAB, { hasText: "사진.pdf" }).click();
   await expect.poll(calls).toBe(2);
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { resolveDone: number }).resolveDone))
@@ -387,7 +398,7 @@ test("a resolveRelative answered after its view closed leaves no token, even for
       Object.values(window.__tote.backend.data.tokens).map((urls) => urls.length),
     ),
   ).toEqual([2]);
-  await page.locator(".tab", { hasText: "a.txt" }).click();
+  await page.locator(TAB, { hasText: "a.txt" }).click();
   await expect.poll(() => page.evaluate(() => window.__tote.backend.data.tokens)).toEqual({});
 });
 
@@ -403,11 +414,11 @@ test("a draft whose file changed on disk opens with the conflict banner", async 
   await expect(banner.locator(".banner-text")).toHaveText(
     "다른 앱에서 이 파일을 변경했습니다. 사용할 버전을 선택하세요.",
   );
-  await expect(page.locator(".tab.active")).toHaveClass(/dirty/);
+  await expectTab(page.locator(ACTIVE_TAB), "dirty");
   await banner.getByRole("button", { name: "파일 버전 사용" }).click();
   await expect(page.locator(".cm-content")).toHaveText("v1");
   await expect(banner).toBeHidden();
-  await expect(page.locator(".tab.active")).not.toHaveClass(/dirty/);
+  await expectTab(page.locator(ACTIVE_TAB), "dirty", false);
   expect(await page.evaluate(() => window.__tote.backend.data.drafts)).toEqual({});
 });
 
@@ -424,7 +435,7 @@ test("내 변경 사항 사용 picked for a restored draft does not cover a chan
   const banner = page.locator(".banner");
   await banner.getByRole("button", { name: "내 변경 사항 사용" }).click();
   await expect(banner).toBeHidden();
-  await expect(page.locator(".tab.active")).toHaveClass(/dirty/);
+  await expectTab(page.locator(ACTIVE_TAB), "dirty");
   // Written again elsewhere, the watcher silent: this is not the version the choice was about.
   await page.evaluate(
     ([data]) => {
@@ -449,7 +460,7 @@ test("⌘S over another app's text the watcher has not reported asks instead of 
   await page.locator(".cm-content").focus();
   await page.keyboard.press("Meta+ArrowDown");
   await page.keyboard.insertText(" mine");
-  await expect(page.locator(".tab.active")).toHaveClass(/dirty/);
+  await expectTab(page.locator(ACTIVE_TAB), "dirty");
   // Written elsewhere, the watcher silent.
   await page.evaluate(
     ([data]) => {
@@ -464,14 +475,14 @@ test("⌘S over another app's text the watcher has not reported asks instead of 
   );
   expect(await page.evaluate(() => window.__tote.backend.fileText("/x/a.sh"))).toBe("v2");
   await expect(page.locator(".cm-content")).toHaveText("v1 mine");
-  await expect(page.locator(".tab.active")).toHaveClass(/dirty/);
+  await expectTab(page.locator(ACTIVE_TAB), "dirty");
   await expect(page.locator(".status-message")).not.toHaveClass(/error/);
   await banner.getByRole("button", { name: "내 변경 사항 사용" }).click();
   await expect
     .poll(() => page.evaluate(() => window.__tote.backend.fileText("/x/a.sh")))
     .toBe("v1 mine");
   await expect(banner).toBeHidden();
-  await expect(page.locator(".tab.active")).not.toHaveClass(/dirty/);
+  await expectTab(page.locator(ACTIVE_TAB), "dirty", false);
 });
 
 test("an external file edited elsewhere while clean is reread", async ({ page }) => {
@@ -492,8 +503,8 @@ test("an external file edited elsewhere while clean is reread", async ({ page })
   );
   await expect(page.locator(".cm-content")).toHaveText("v2");
   await expect(page.locator(".banner")).toBeHidden();
-  await expect(page.locator(".tab.active")).not.toHaveClass(/dirty/);
+  await expectTab(page.locator(ACTIVE_TAB), "dirty", false);
   await menu(page, "close-tab");
-  await expect(page.locator(".tab")).toHaveCount(0);
+  await expect(page.locator(TAB)).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => window.__tote.backend.data.watched)).toEqual({});
 });

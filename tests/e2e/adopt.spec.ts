@@ -2,7 +2,16 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { fakeMemo, type FakeData } from "../../src/backend/fake";
 import { parseWindowSession, sessionPanes } from "../../src/core/session";
-import { memoWrites, paneSession, quietErrors, sessionPane, start, startWindows } from "./helpers";
+import {
+  ACTIVE_TITLE,
+  TAB_TITLE,
+  memoWrites,
+  paneSession,
+  quietErrors,
+  sessionPane,
+  start,
+  startWindows,
+} from "./helpers";
 
 // A tab another window of the workspace let go over this one (`onAdopt`), on the fake backend:
 // the other window is not there, so a test does what it and the native side would — the place
@@ -82,8 +91,8 @@ test("a tab adopted while restoring is shown and saved after the restore", async
   await page.clock.pauseAt(Date.now() + 60_000);
   await adopt(page, "b");
   await release();
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가", "나"]);
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("나");
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가", "나"]);
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("나");
   await expect(page.locator(".cm-content")).toHaveText("둘째");
   await expect
     .poll(async () => sessionPane(page))
@@ -106,8 +115,8 @@ test("tabs adopted while restoring keep their order and the session's own is not
   await adopt(page, "a");
   await adopt(page, "c");
   await release();
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가", "나", "다"]);
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("다");
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가", "나", "다"]);
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("다");
   await expect
     .poll(async () => (await sessionPane(page)).tabs.map((tab) => "memoId" in tab && tab.memoId))
     .toEqual(["a", "b", "c"]);
@@ -119,7 +128,7 @@ test("an adopt held while restoring whose memo is gone gives its place back", as
   await adopt(page, "gone");
   await release();
   await expect(page.locator(".status-message")).toHaveText(`오류: ${NOT_FOUND}`);
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가"]);
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가"]);
   await expect
     .poll(() => page.evaluate(() => window.__tote.backend.data.places?.["memo:gone"]))
     .toBeUndefined();
@@ -163,7 +172,7 @@ test("a window closed before its restore keeps the tabs it was handed", async ({
   expect(await hubPane(page, "ws-1")).toEqual({ tabs: ["a", "b", "c"], activeTab: 2 });
   // The restore, let go on, makes them once: they are in the layout it reads now.
   await release();
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가", "나", "다"]);
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가", "나", "다"]);
 });
 
 test("a window with no layout yet keeps the tabs it was handed in a pane of their own", async ({
@@ -253,7 +262,7 @@ test("a close round waits for the tabs adopted as the restore ends", async ({ pa
   await release();
   // The restore is done, and adopting 나 waits for the listing.
   await expect.poll(listing.listings).toBe(1);
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가"]);
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가"]);
   await page.evaluate(() => window.__tote.backend.requestFlush(1, "close"));
   await listing.release();
   await wroteBeforeAnswering(listing.events);
@@ -293,8 +302,8 @@ test("a tab let go over the window as its page starts is adopted after the resto
     places: { "memo:b": "ws-1" },
     adoptOnStart: { tab: JSON.stringify({ kind: "memo", memoId: "b" }), x: 10, y: 10 },
   });
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가", "나"]);
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("나");
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가", "나"]);
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("나");
   expect(await page.evaluate(() => window.__tote.backend.data.adoptOnStart)).toBeUndefined();
 });
 
@@ -308,7 +317,7 @@ test("an adopt whose memo is gone gives its place back", async ({ page }) => {
   // Deleted in another app as it was handed over: listed nowhere, here or after a listing again.
   await adopt(page, "gone");
   await expect(page.locator(".status-message")).toHaveText(`오류: ${NOT_FOUND}`);
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가"]);
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가"]);
   await expect
     .poll(() => page.evaluate(() => window.__tote.backend.data.places?.["memo:gone"]))
     .toBeUndefined();

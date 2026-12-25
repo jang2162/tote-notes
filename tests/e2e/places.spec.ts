@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { RECOVERED_NOTICE } from "../../src/app/docs";
 import { fakeFile, fakeMemo } from "../../src/backend/fake";
-import { menu, start } from "./helpers";
+import { ACTIVE_TITLE, TAB, TAB_TITLE, menu, start } from "./helpers";
 
 // The fake is window "ws-1"; "ws-9" stands for another window holding a tab.
 
@@ -36,7 +36,7 @@ test("a file open in another window is revealed there, not opened here", async (
   await expect
     .poll(() => page.evaluate(() => window.__tote.backend.data.reveals))
     .toEqual([{ label: "ws-9", tab: { kind: "external", path: "/tmp/a.sh" } }]);
-  await expect(page.locator(".tab")).toHaveCount(0);
+  await expect(page.locator(TAB)).toHaveCount(0);
   expect(await places(page)).toEqual({ "external:/tmp/a.sh": "ws-9" });
 });
 
@@ -46,7 +46,7 @@ test("a restored tab open elsewhere is left out", async ({ page }) => {
     session: JSON.stringify(twoTabs),
     places: { "memo:b": "ws-9" },
   });
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가"]);
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가"]);
   await expect(page.locator(".cm-content")).toHaveText("첫째");
   expect(await page.evaluate(() => window.__tote.backend.data.reads)).toEqual({ a: 1 });
   expect(await places(page)).toEqual({ "memo:a": "ws-1", "memo:b": "ws-9" });
@@ -57,9 +57,9 @@ test("a reveal activates the tab", async ({ page }) => {
     memos: { a: fakeMemo("가.md", "첫째"), b: fakeMemo("나.md", "둘째") },
     session: JSON.stringify(twoTabs),
   });
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("나");
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("나");
   await page.evaluate(() => window.__tote.backend.reveal({ kind: "memo", id: "a" }));
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("가");
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("가");
   await expect(page.locator(".cm-content")).toHaveText("첫째");
 });
 
@@ -67,10 +67,10 @@ test("closing a tab gives up its place", async ({ page }) => {
   await start(page, { memos: { a: fakeMemo("가.md", "첫째"), b: fakeMemo("나.md", "둘째") } });
   await page.locator(".memo-row", { hasText: "가" }).click();
   await page.locator(".memo-row", { hasText: "나" }).click();
-  await expect(page.locator(".tab")).toHaveCount(2);
+  await expect(page.locator(TAB)).toHaveCount(2);
   expect(await places(page)).toEqual({ "memo:a": "ws-1", "memo:b": "ws-1" });
   await menu(page, "close-tab");
-  await expect(page.locator(".tab")).toHaveCount(1);
+  await expect(page.locator(TAB)).toHaveCount(1);
   await expect.poll(() => places(page)).toEqual({ "memo:a": "ws-1" });
 });
 

@@ -1,18 +1,29 @@
 import { expect, test } from "@playwright/test";
 
 import { fakeFile, fakeMemo } from "../../src/backend/fake";
-import { menu, sessionPane, start } from "./helpers";
+import {
+  ACTIVE_TAB,
+  ACTIVE_TITLE,
+  MODAL_INPUT,
+  PICKER,
+  PICKER_INPUT,
+  PICKER_ITEM,
+  expectTab,
+  menu,
+  sessionPane,
+  start,
+} from "./helpers";
 
 test("the status bar names the language of the file and opens a picker", async ({ page }) => {
   await start(page, { memos: { a: fakeMemo("script.sh", "echo hi") } });
   await page.locator(".memo-row", { hasText: "script" }).click();
   await expect(page.locator(".status-language")).toHaveText("Shell Script");
   await page.locator(".status-language").click();
-  const picker = page.locator(".modal.picker");
+  const picker = page.locator(PICKER);
   await picker.locator("input").fill("pyth");
-  await picker.locator("li", { hasText: "Python" }).click();
+  await page.locator(PICKER_ITEM, { hasText: "Python" }).click();
   await expect(page.locator(".status-language")).toHaveText("Python");
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("script.py");
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("script.py");
   await expect
     .poll(() => page.evaluate(() => window.__tote.backend.data.memos.a))
     .toMatchObject({ file: "script.py", language: "python", autoTitle: false });
@@ -28,7 +39,7 @@ test("a shebang on the first line of a new memo moves it off Markdown once the c
   await expect(page.locator(".cm-content")).toBeFocused();
   await page.keyboard.type("#!/bin/bash");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("untitled.sh");
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("untitled.sh");
   await expect(page.locator(".status-language")).toHaveText("Shell Script");
 });
 
@@ -37,7 +48,7 @@ test("an external file keeps its chosen language in the session", async ({ page 
   await menu(page, "open-file");
   await expect(page.locator(".status-language")).toHaveText("텍스트");
   await page.locator(".status-language").click();
-  await page.locator(".modal.picker li", { hasText: "SQL" }).click();
+  await page.locator(PICKER_ITEM, { hasText: "SQL" }).click();
   await expect(page.locator(".status-language")).toHaveText("SQL");
   await expect
     .poll(async () =>
@@ -63,7 +74,7 @@ test("a new language brings its colours, its comment token and leaves Markdown's
   await expect(heading).toBeVisible();
   const markdownColour = await heading.evaluate((el) => getComputedStyle(el).color);
   await page.locator(".status-language").click();
-  await page.locator(".modal.picker li", { hasText: "Python" }).click();
+  await page.locator(PICKER_ITEM, { hasText: "Python" }).click();
   await expect(page.locator(".status-language")).toHaveText("Python");
   // `# one` is a Python comment now, coloured by the Python grammar instead of the Markdown one.
   await expect
@@ -93,10 +104,10 @@ test("a rename to another extension brings that language's comment token", async
   await page.locator(".memo-row", { hasText: "a" }).click();
   const rename = async (name: string) => {
     await menu(page, "rename");
-    const input = page.locator(".modal input");
+    const input = page.locator(MODAL_INPUT);
     await input.fill(name);
     await input.press("Enter");
-    await expect(page.locator(".tab.active .tab-title")).toHaveText(name === "a.md" ? "a" : name);
+    await expect(page.locator(ACTIVE_TITLE)).toHaveText(name === "a.md" ? "a" : name);
   };
   await rename("a.py");
   await expect(page.locator(".status-language")).toHaveText("Python");
@@ -114,7 +125,7 @@ test("an import stands when the picked language cannot be carried over", async (
   await start(page, { files: { "/x/notes": fakeFile("select 1") }, picks: ["/x/notes"] });
   await menu(page, "open-file");
   await page.locator(".status-language").click();
-  await page.locator(".modal.picker li", { hasText: "SQL" }).click();
+  await page.locator(PICKER_ITEM, { hasText: "SQL" }).click();
   await expect(page.locator(".status-language")).toHaveText("SQL");
   await page.evaluate(() => {
     window.__tote.backend.setMemoLanguage = async () => {
@@ -122,7 +133,7 @@ test("an import stands when the picked language cannot be carried over", async (
     };
   });
   await menu(page, "import");
-  await expect(page.locator(".tab.active")).not.toHaveClass(/external/);
+  await expectTab(page.locator(ACTIVE_TAB), "external", false);
   await expect(page.locator(".status-message.error")).not.toBeEmpty();
   expect(
     await page.evaluate(() => Object.values(window.__tote.backend.data.memos).map((m) => m.file)),
@@ -135,13 +146,13 @@ test("Enter in the language picker without a filter keeps the current language",
   await start(page, { memos: { a: fakeMemo("script.sh", "echo hi") } });
   await page.locator(".memo-row", { hasText: "script" }).click();
   await page.locator(".status-language").click();
-  await page.locator(".modal.picker input").press("Enter");
-  await expect(page.locator(".modal.picker")).toHaveCount(0);
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("script.sh");
+  await page.locator(PICKER_INPUT).press("Enter");
+  await expect(page.locator(PICKER)).toHaveCount(0);
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("script.sh");
   expect(await page.evaluate(() => window.__tote.backend.data.memos.a.file)).toBe("script.sh");
 
   await page.locator(".status-language").click();
-  await page.locator(".modal.picker input").fill("zzzz");
-  await page.locator(".modal.picker input").press("Enter");
-  await expect(page.locator(".modal.picker")).toHaveCount(1);
+  await page.locator(PICKER_INPUT).fill("zzzz");
+  await page.locator(PICKER_INPUT).press("Enter");
+  await expect(page.locator(PICKER)).toHaveCount(1);
 });

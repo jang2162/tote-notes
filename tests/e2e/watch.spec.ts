@@ -3,6 +3,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { fakeFile, fakeMemo } from "../../src/backend/fake";
 import type { OutsideChange, WorkspaceChange } from "../../src/backend/types";
 import {
+  ACTIVE_TAB,
+  ACTIVE_TITLE,
+  TAB,
+  expectTab,
   memoWrites,
   ready,
   sessionPane,
@@ -143,7 +147,7 @@ test("a save that meets another app's text before the watcher reports it asks in
   expect(await memoWrites(page, "a")).toBe(0);
   expect(await page.evaluate(() => window.__tote.backend.memoText("a"))).toBe("두유");
   // Not a failed save: no mark on the tab, no error in the status bar.
-  await expect(page.locator(".tab.active")).not.toHaveClass(/\bfailed\b/);
+  await expectTab(page.locator(ACTIVE_TAB), "failed", false);
   await expect(page.locator(".status-message")).not.toHaveClass(/error/);
   // The watcher's report, late, changes nothing.
   await outside(page, { kind: "modified", id: "a" });
@@ -280,7 +284,7 @@ test("a renamed memo keeps its tab and saves under the new name", async ({ page 
     Object.assign(window.__tote.backend.data.memos.a, { file: "장 볼 것.md", autoTitle: false });
   });
   await outside(page, { kind: "renamed", id: "a", from: "장보기.md", to: "장 볼 것.md" });
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("장 볼 것");
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("장 볼 것");
   await expect(page.locator(".memo-row.active .memo-name")).toHaveText("장 볼 것");
 
   await page.evaluate(() => window.__tote.app.view.dispatch({ selection: { anchor: 2 } }));
@@ -291,7 +295,7 @@ test("a renamed memo keeps its tab and saves under the new name", async ({ page 
     .poll(() => page.evaluate(() => window.__tote.backend.memoTextByFile("장 볼 것.md")))
     .toBe("우유 계란\n");
   expect(await page.evaluate(() => window.__tote.backend.memoTextByFile("장보기.md"))).toBeNull();
-  await expect(page.locator(".tab")).toHaveCount(1);
+  await expect(page.locator(TAB)).toHaveCount(1);
 });
 
 test("the memo list follows added and removed files", async ({ page }) => {
@@ -382,14 +386,14 @@ test("the conflict-kept banner survives a restart", async ({ page }) => {
   await expect(page.locator(".cm-content")).toHaveText("우유 계란");
   await banner(page).getByRole("button", { name: "원래 메모 열기" }).click();
   await expect(page.locator(".cm-content")).toHaveText("두유");
-  await expect(page.locator(".tab")).toHaveCount(2);
+  await expect(page.locator(TAB)).toHaveCount(2);
 });
 
 test("the conflict-kept banner ends with its tab", async ({ page }) => {
   await keepConflict(page);
   await expect(banner(page)).toBeVisible();
   await page.evaluate(() => window.__tote.backend.menu("close-tab"));
-  await expect(page.locator(".tab")).toHaveCount(0);
+  await expect(page.locator(TAB)).toHaveCount(0);
   await page.locator(".memo-row", { hasText: "장보기 2" }).click();
   await expect(page.locator(".cm-content")).toHaveText("우유 계란");
   await expect(banner(page)).toBeHidden();
@@ -400,6 +404,6 @@ test("⌘W on a memo with the conflict open keeps the tab and says what to do", 
   await expect(banner(page)).toBeVisible();
   await page.evaluate(() => window.__tote.backend.menu("close-tab"));
   await expect(page.locator(".status-message")).toHaveText("먼저 사용할 버전을 선택하세요");
-  await expect(page.locator(".tab")).toHaveCount(1);
+  await expect(page.locator(TAB)).toHaveCount(1);
   await expect(page.locator(".cm-content")).toHaveText("우유 계란");
 });

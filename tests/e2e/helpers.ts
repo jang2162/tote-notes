@@ -372,8 +372,83 @@ export async function expectHint(button: Locator, text: string): Promise<void> {
   await expect(page.getByRole("tooltip")).toHaveCount(0);
 }
 
-/** For a test of the plain settings screen's own markup: left out of a run that draws the screen
- * with React. Its like is in tests/e2e/react, which runs always. */
-export function plainSettingsOnly(): void {
-  test.skip(drawnWithReact("settings"), "tests/e2e/react holds the React screen to the same");
+/** For a test of the plain `part`'s own markup or look: left out of a run that draws it with React.
+ * What it does is held to the same in tests/e2e/react, which runs always. */
+export function plainOnly(part: ReactPart): void {
+  test.skip(drawnWithReact(part), "of the plain screen's own markup");
+}
+
+export const plainSettingsOnly = (): void => plainOnly("settings");
+
+// Where the parts are, on the plain screen or on React's as this run draws them.
+const tabsOn = drawnWithReact("tabs");
+export const TAB = tabsOn ? "[data-doc-tab]" : ".tab";
+/** The name in a tab. */
+export const TITLE = tabsOn ? "[data-doc-tab-name]" : ".tab-title";
+export const TAB_TITLE = `${TAB} ${TITLE}`;
+export const ACTIVE_TAB = tabsOn ? "[data-doc-tab][data-selected]" : ".tab.active";
+export const ACTIVE_TITLE = `${ACTIVE_TAB} ${TITLE}`;
+export const OTHER_TAB = tabsOn ? "[data-doc-tab]:not([data-selected])" : ".tab:not(.active)";
+export const TRASHED_TAB = tabsOn ? "[data-doc-tab]:has(:text-is('휴지통'))" : ".tab.trashed";
+export const TAB_CLOSE = tabsOn ? "button[aria-label$='탭 닫기']" : ".tab-close";
+export const TAB_BAR = tabsOn ? ".tn-tabbar" : ".tabbar";
+
+const dialogsOn = drawnWithReact("dialogs");
+const DIALOG = ":is([role=dialog], [role=alertdialog])";
+/** Any dialog up: each kind is drawn by a part of its own. */
+export const MODAL =
+  dialogsOn || drawnWithReact("quick") || drawnWithReact("settings")
+    ? `:is(.modal, ${DIALOG})`
+    : ".modal";
+export const MODAL_INPUT = `${MODAL} input`;
+export const CONFIRM = dialogsOn ? DIALOG : ".modal.confirm";
+export const CONFIRM_BUTTON = `${CONFIRM} button`;
+export const UPDATE = dialogsOn ? DIALOG : ".modal.update";
+export const PICKER = dialogsOn ? DIALOG : ".modal.picker";
+export const PICKER_INPUT = `${PICKER} input`;
+export const PICKER_ITEM = dialogsOn ? `${DIALOG} [role=menuitem]` : ".modal.picker li";
+
+/** What a question says: its sentence, then the warning under it if there is one. */
+export async function expectAsked(dialog: Locator, says: string[]): Promise<void> {
+  if (!dialogsOn) return expect(dialog.locator("p")).toHaveText(says);
+  await expect(dialog.getByRole("heading")).toHaveText(says[0]);
+  for (const each of says.slice(1)) await expect(dialog).toContainText(each);
+}
+
+/** The languages in the picker, and the one Enter takes. */
+export const LANGUAGE = dialogsOn ? `${PICKER_ITEM} [data-language-name]` : PICKER_ITEM;
+export const PICKED_LANGUAGE = dialogsOn
+  ? `${PICKER_ITEM}[data-focused] [data-language-name]`
+  : `${PICKER_ITEM}[aria-selected=true]`;
+export const VERSION = dialogsOn
+  ? `${DIALOG} [role=option], ${DIALOG} [role=row]`
+  : ".version-list li";
+export const VERSION_TEXT = dialogsOn ? ".tn-version-text" : ".version-preview";
+
+export type TabState = "active" | "dirty" | "failed" | "external" | "trashed" | "dragging-out";
+
+/** Whether `tab` says it is `state`: by its class, or on React's bar by what it shows. */
+export async function expectTab(
+  tab: Locator,
+  state: TabState,
+  on = true,
+  options?: { timeout?: number },
+): Promise<void> {
+  if (!tabsOn) {
+    const named = new RegExp(`\\b${state}\\b`);
+    if (on) await expect(tab).toHaveClass(named, options);
+    else await expect(tab).not.toHaveClass(named, options);
+    return;
+  }
+  await expect(tab).toHaveCount(1, options);
+  const shown = {
+    active: () => tab.evaluate((el) => el.hasAttribute("data-selected")),
+    dirty: () => tab.getByLabel("저장 안 됨").isVisible(),
+    failed: () => tab.getByText("저장 실패", { exact: true }).isVisible(),
+    // Its only icon, but for the warning of a failed save.
+    external: async () => (await tab.locator("[role=tab] svg").count()) > 0,
+    trashed: () => tab.getByText("휴지통", { exact: true }).isVisible(),
+    "dragging-out": () => tab.evaluate((el) => /(^|\s)ui:text-muted(\s|$)/.test(el.className)),
+  };
+  await expect.poll(shown[state], { timeout: 5000, ...options }).toBe(on);
 }

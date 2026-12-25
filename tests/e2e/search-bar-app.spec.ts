@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { fakeFile, fakeMemo } from "../../src/backend/fake";
 import type { OutsideChange } from "../../src/backend/types";
-import { boxOf, centre, menu, paneSession, start } from "./helpers";
+import { TAB, TITLE, boxOf, centre, menu, paneSession, start } from "./helpers";
 
 // The find bar in the app: one bar per tab, in the pane that shows the tab, and kept open when
 // the tab's file is read again after another app changed it.
@@ -20,7 +20,7 @@ const bar = (target: Locator) => target.locator(".find-bar");
 const findInput = (target: Locator) => target.locator("input.find-bar-input[name=search]");
 const replaceRow = (target: Locator) => target.locator(".find-bar-replace");
 const tab = (target: Locator, title: string) =>
-  target.locator(".tab", { has: target.page().locator(".tab-title", { hasText: title }) });
+  target.locator(TAB, { has: target.page().locator(TITLE, { hasText: title }) });
 
 /** Puts the cursor in `target`'s editor and opens its bar with `keys`, then types `query`. */
 async function search(target: Locator, query: string, keys = "Meta+f"): Promise<void> {

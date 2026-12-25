@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { fakeMemo } from "../../src/backend/fake";
-import { boxOf, centre, layoutSession, paneSession, start } from "./helpers";
+import { boxOf, centre, layoutSession, paneSession, plainOnly, start } from "./helpers";
 
 // What a tab bar shows while a tab is dragged over it, on the fake backend (spec 「탭 끌기와
 // 마스크」, 「창 안에서 — 탭 바 위」): the tabs move aside into the place a drop would give it, and the
@@ -18,6 +18,8 @@ const mask = (page: Page) => page.locator(".drop-mask");
 /** Tabs a preview has moved from their place. */
 const moved = (page: Page) => page.locator('.tab[style*="translate"]');
 const memoTab = (memoId: string) => ({ kind: "memo", memoId });
+
+test.beforeEach(() => plainOnly("tabs"));
 
 const memos = {
   a: fakeMemo("가.md", "첫째", { modifiedMs: 4 }),

@@ -1,7 +1,17 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { fakeFile, fakeMemo } from "../../src/backend/fake";
-import { menu, openShopping, quietErrors, start, typeWhileChangedElsewhere } from "./helpers";
+import {
+  ACTIVE_TAB,
+  TITLE,
+  drawnWithReact,
+  expectTab,
+  menu,
+  openShopping,
+  quietErrors,
+  start,
+  typeWhileChangedElsewhere,
+} from "./helpers";
 
 const WRITE_FAILED = "no space left on device";
 
@@ -17,14 +27,17 @@ async function typeWhileWritesFail(page: Page): Promise<void> {
 
 test("a failing save marks the tab and keeps the text", async ({ page }) => {
   await typeWhileWritesFail(page);
-  const tab = page.locator(".tab.active");
-  await expect(tab).toHaveClass(/\bfailed\b/);
-  const marker = () =>
-    tab.locator(".tab-title").evaluate((el) => getComputedStyle(el, "::after").content);
-  expect(await marker()).toBe('" ⚠"');
-  // On the role=tab label, as its description: the close button beside it has its own.
-  await expect(tab.getByRole("tab")).toHaveAttribute("title", new RegExp(WRITE_FAILED));
-  await expect(tab.getByRole("tab")).toHaveAccessibleDescription(new RegExp(WRITE_FAILED));
+  const tab = page.locator(ACTIVE_TAB);
+  await expectTab(tab, "failed");
+  // (React's tab says it in words, which `expectTab` read.)
+  if (!drawnWithReact("tabs")) {
+    const marker = () =>
+      tab.locator(TITLE).evaluate((el) => getComputedStyle(el, "::after").content);
+    expect(await marker()).toBe('" ⚠"');
+    // On the role=tab label, as its description: the close button beside it has its own.
+    await expect(tab.getByRole("tab")).toHaveAttribute("title", new RegExp(WRITE_FAILED));
+    await expect(tab.getByRole("tab")).toHaveAccessibleDescription(new RegExp(WRITE_FAILED));
+  }
   const message = page.locator(".status-message");
   await expect(message).toHaveText(`작업을 완료하지 못했습니다: ${WRITE_FAILED}`);
   await expect(message).toHaveClass(/error/);
@@ -37,7 +50,7 @@ test("a failing save marks the tab and keeps the text", async ({ page }) => {
 // safety-net smoke's 「저장 실패·종료 경고」 row checks the dialog in the app.
 test("a flush with a failed save answers with the reason", async ({ page }) => {
   await typeWhileWritesFail(page);
-  await expect(page.locator(".tab.active")).toHaveClass(/\bfailed\b/);
+  await expectTab(page.locator(ACTIVE_TAB), "failed");
   await page.evaluate(() => window.__tote.backend.requestFlush(7));
   await expect
     .poll(() => page.evaluate(() => window.__tote.backend.data.flushed))
@@ -151,7 +164,7 @@ test("a flush counts a tab whose save failed among what is only in memory", asyn
   }, WRITE_FAILED);
   await page.keyboard.press("Meta+ArrowDown");
   await page.keyboard.type("echo more");
-  await expect(page.locator(".tab.active")).toHaveClass(/\bfailed\b/);
+  await expectTab(page.locator(ACTIVE_TAB), "failed");
   // From here the draft's write does not end.
   await page.evaluate(() => {
     window.__tote.backend.keepExternalDraft = () => new Promise(() => {});
@@ -172,7 +185,7 @@ test("a flush with everything saved answers without a reason", async ({ page }) 
     .poll(() => page.evaluate(() => window.__tote.backend.data.flushed))
     .toEqual([{ id: 7 }]);
   expect(await page.evaluate(() => window.__tote.backend.memoText("a"))).toBe("우유 계란");
-  await expect(page.locator(".tab.active")).not.toHaveClass(/\bfailed\b/);
+  await expectTab(page.locator(ACTIVE_TAB), "failed", false);
 });
 
 test("an external draft kept on a retry takes its error off the status bar", async ({ page }) => {
@@ -190,11 +203,11 @@ test("an external draft kept on a retry takes its error off the status bar", asy
   await page.keyboard.press("Meta+ArrowDown");
   await page.keyboard.type("echo more");
   const message = page.locator(".status-message");
-  await expect(page.locator(".tab.active")).toHaveClass(/\bfailed\b/);
+  await expectTab(page.locator(ACTIVE_TAB), "failed");
   await expect(message).toHaveText(`오류: ${WRITE_FAILED}`);
   await page.evaluate(() => {
     window.__toteBroken = false;
   });
-  await expect(page.locator(".tab.active")).not.toHaveClass(/\bfailed\b/, { timeout: 10_000 });
+  await expectTab(page.locator(ACTIVE_TAB), "failed", false, { timeout: 10_000 });
   await expect(message).toHaveText("");
 });

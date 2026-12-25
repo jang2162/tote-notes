@@ -4,7 +4,7 @@ import { defaultFakeData, type FakeData } from "../../src/backend/fake";
 import { FAKE_GLOBAL_COMMANDS } from "../../src/backend/fake-global-shortcuts";
 import { FAKE_SHORTCUT_COMMANDS } from "../../src/backend/fake-shortcuts";
 import type { SettingsPatch } from "../../src/backend/types";
-import { menu, nextWindow, plainSettingsOnly, start, startWindows } from "./helpers";
+import { CONFIRM, TAB, menu, nextWindow, plainSettingsOnly, start, startWindows } from "./helpers";
 
 type Patches = { patches: SettingsPatch[] };
 
@@ -408,7 +408,7 @@ test("모두 초기화 asks first and clears the map", async ({ page }) => {
   });
   await expect(keys(panel, "new-memo")).toHaveText("⇧⌘M");
   await panel.getByRole("button", { name: "모두 초기화", exact: true }).click();
-  const ask = page.locator(".modal.confirm");
+  const ask = page.locator(CONFIRM);
   await expect(ask).toContainText("모든 단축키를 초기화할까요?");
   await page.keyboard.press("Escape");
   await expect(ask).toHaveCount(0);
@@ -524,7 +524,7 @@ test("모두 초기화 that fails says so and keeps the shortcuts", async ({ pag
     window.__tote.backend.patchSettings = () => Promise.reject(new Error("디스크가 가득 찼습니다"));
   });
   await panel.getByRole("button", { name: "모두 초기화", exact: true }).click();
-  await page.locator(".modal.confirm").getByRole("button", { name: "초기화" }).click();
+  await page.locator(CONFIRM).getByRole("button", { name: "초기화" }).click();
   await expect(panel.locator(".shortcut-problem")).toHaveText("오류: 디스크가 가득 찼습니다");
   await expect(keys(panel, "new-memo")).toHaveText("⇧⌘M");
   expect(await savedMap(page)).toEqual({ "new-memo": "CmdOrCtrl+Shift+M" });
@@ -685,7 +685,7 @@ test("모두 초기화 from a stale table is refused and the other window's chan
   });
 
   await panel.getByRole("button", { name: "모두 초기화", exact: true }).click();
-  await second.locator(".modal.confirm").getByRole("button", { name: "초기화" }).click();
+  await second.locator(CONFIRM).getByRole("button", { name: "초기화" }).click();
   await expect(panel.locator(".shortcut-problem")).toHaveText(
     "저장하지 못했습니다. 다른 창에서 단축키를 변경했습니다. 다시 시도하세요.",
   );
@@ -783,7 +783,7 @@ test("an app shortcut that is an editor key too runs the app command, not the ed
   await expect(page.locator(".status-position")).toHaveText("줄 1, 열 3");
   await page.keyboard.press("Meta+L");
   await expect.poll(() => menuRuns(page)).toEqual(["close-tab"]);
-  await expect(page.locator(".tab")).toHaveCount(0);
+  await expect(page.locator(TAB)).toHaveCount(0);
 });
 
 // The editor goes by `key`, which is `Enter` for the keypad's ↩ too, so its ⌘↩ (insertBlankLine)
@@ -817,7 +817,7 @@ test("an editor key no app shortcut has stays the editor's, and a table change h
   await expect(page.locator(".cm-content")).toBeFocused();
   await page.keyboard.type("하나");
   await menu(page, "new-memo");
-  await expect(page.locator(".tab")).toHaveCount(2);
+  await expect(page.locator(TAB)).toHaveCount(2);
   await expect(page.locator(".cm-content")).toBeFocused();
   await page.keyboard.type("둘");
   await page.keyboard.press("Enter");
@@ -837,11 +837,11 @@ test("an editor key no app shortcut has stays the editor's, and a table change h
   await expect.poll(() => menuKeyCount(page)).toBeGreaterThan(before);
   await page.keyboard.press("Meta+L");
   await expect.poll(() => menuRuns(page)).toEqual(["close-tab"]);
-  await expect(page.locator(".tab")).toHaveCount(1);
+  await expect(page.locator(TAB)).toHaveCount(1);
   await expect(page.locator(".cm-content")).toBeFocused();
   await page.keyboard.press("Meta+L");
   await expect.poll(() => menuRuns(page)).toEqual(["close-tab", "close-tab"]);
-  await expect(page.locator(".tab")).toHaveCount(0);
+  await expect(page.locator(TAB)).toHaveCount(0);
 });
 
 test("an app shortcut wins over the search bar's keys in its fields too", async ({ page }) => {

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { fakeMemo } from "../../src/backend/fake";
-import { start } from "./helpers";
+import { TITLE, start } from "./helpers";
 
 test("a config change reconfigures the language of every open tab", async ({ page }) => {
   await start(page, {
@@ -29,7 +29,7 @@ test("a config change reconfigures the language of every open tab", async ({ pag
   });
   for (const name of ["one", "two"]) {
     // The title, not the tab: the middle of a short tab is its close button.
-    await page.locator(".tab-title", { hasText: name }).click();
+    await page.locator(TITLE, { hasText: name }).click();
     await expect(page.locator(".cm-content")).toHaveText(`echo ${name}`);
     await page.locator(".cm-content").click();
     await page.keyboard.press("Meta+/");

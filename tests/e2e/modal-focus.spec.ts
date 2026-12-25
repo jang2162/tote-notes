@@ -1,7 +1,19 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { defaultFakeData, fakeFile, fakeMemo, type FakeTrashed } from "../../src/backend/fake";
-import { dragSidebarTo, menu, plainSettingsOnly, start } from "./helpers";
+import {
+  ACTIVE_TAB,
+  CONFIRM,
+  MODAL,
+  MODAL_INPUT,
+  TAB,
+  dragSidebarTo,
+  drawnWithReact,
+  expectTab,
+  menu,
+  plainSettingsOnly,
+  start,
+} from "./helpers";
 
 // A dialog has the window until it is answered: what `modal()` itself does (inert, Tab, the focus
 // given back) is in dialogs.spec.ts; these check it against the app behind it.
@@ -15,7 +27,7 @@ async function openMemo(page: Page): Promise<void> {
 }
 
 const keysInDialog = (page: Page) =>
-  page.evaluate(() => document.activeElement?.closest(".modal") != null);
+  page.evaluate((modal) => document.activeElement?.closest(modal) != null, MODAL);
 
 const memoCount = (page: Page) =>
   page.evaluate(() => Object.keys(window.__tote.backend.data.memos).length);
@@ -24,14 +36,14 @@ test("Tab in the rename dialog never reaches the editor behind it", async ({ pag
   await start(page, { memos: MEMOS });
   await openMemo(page);
   await menu(page, "rename");
-  await expect(page.locator(".modal input")).toBeFocused();
+  await expect(page.locator(MODAL_INPUT)).toBeFocused();
   for (const key of ["Tab", "Tab", "Tab", "Tab", "Shift+Tab", "Shift+Tab", "Shift+Tab"]) {
     await page.keyboard.press(key);
     await expect.poll(() => keysInDialog(page), { message: `after ${key}` }).toBe(true);
     await page.keyboard.type("x");
   }
   await page.keyboard.press("Escape");
-  await expect(page.locator(".modal")).toHaveCount(0);
+  await expect(page.locator(MODAL)).toHaveCount(0);
   await expect(page.locator(".cm-content")).toHaveText("첫째");
   // Cancelled, the keys go to the editor (docs/guides/development.md).
   await expect(page.locator(".cm-content")).toBeFocused();
@@ -44,11 +56,11 @@ test("menu commands do nothing behind the unsaved-changes question, which is ask
   await menu(page, "open-file");
   await expect(page.locator(".cm-content")).toContainText("echo hi");
   await page.keyboard.type("more ");
-  await expect(page.locator(".tab.active")).toHaveClass(/dirty/);
+  await expectTab(page.locator(ACTIVE_TAB), "dirty");
   const memos = await memoCount(page);
 
   await menu(page, "close-tab");
-  await expect(page.locator(".modal")).toHaveCount(1);
+  await expect(page.locator(MODAL)).toHaveCount(1);
   await menu(page, "close-tab");
   await menu(page, "new-memo");
   await menu(page, "split-pane");
@@ -57,12 +69,12 @@ test("menu commands do nothing behind the unsaved-changes question, which is ask
   await expect.poll(() => page.evaluate(() => window.__tote.backend.data.revealed)).toBe(1);
   // One Escape answers the one question; a second question would still be up.
   await page.keyboard.press("Escape");
-  await expect(page.locator(".modal")).toHaveCount(0);
+  await expect(page.locator(MODAL)).toHaveCount(0);
   await expect(page.locator(".cm-content")).toBeFocused();
   // The same command once the question is answered: its memo is the only new one — the one sent
   // behind the question, begun first, would have been made by now.
   await menu(page, "new-memo");
-  await expect(page.locator(".tab")).toHaveCount(2);
+  await expect(page.locator(TAB)).toHaveCount(2);
   expect(await memoCount(page)).toBe(memos + 1);
   await expect(page.locator(".pane")).toHaveCount(1);
 });
@@ -73,40 +85,47 @@ test("the menu's undo leaves the memo behind a dialog alone", async ({ page }) =
   await page.keyboard.type("둘째 ");
   await expect(page.locator(".cm-content")).toHaveText("둘째 첫째");
   await menu(page, "rename");
-  await expect(page.locator(".modal input")).toBeFocused();
+  await expect(page.locator(MODAL_INPUT)).toBeFocused();
   // The keys on nothing: a press on the dimmed page takes them off the field.
   await page.mouse.click(5, 5);
-  await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  // (React's dialog keeps them.)
+  if (drawnWithReact("dialogs")) await expect(page.locator(MODAL_INPUT)).toBeFocused();
+  else
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement === document.body))
+      .toBe(true);
   await menu(page, "undo");
-  await page.locator(".modal input").focus();
+  await page.locator(MODAL_INPUT).focus();
   await menu(page, "undo");
   await page.keyboard.press("Escape");
-  await expect(page.locator(".modal")).toHaveCount(0);
+  await expect(page.locator(MODAL)).toHaveCount(0);
   await expect(page.locator(".cm-content")).toHaveText("둘째 첫째");
 });
 
 test("a dialog leaves the sidebar as it was, collapsed or not", async ({ page }) => {
   await start(page, { memos: MEMOS });
   await openMemo(page);
+  const [away, there] = drawnWithReact("dialogs") ? ["aria-hidden", "true"] : ["inert", ""];
   const sidebar = page.locator(".sidebar");
   await menu(page, "rename");
-  await expect(sidebar).toHaveAttribute("inert", "");
-  await expect(page.locator(".main")).toHaveAttribute("inert", "");
+  // React's has all of the page away by one box or by each.
+  for (const each of [sidebar, page.locator(".main")])
+    await expect(each).toHaveAttribute(away, there);
   // ⌘B behind the dialog does not collapse it.
   await menu(page, "toggle-sidebar");
   await page.keyboard.press("Escape");
-  await expect(page.locator(".modal")).toHaveCount(0);
-  await expect(sidebar).not.toHaveAttribute("inert");
-  await expect(page.locator(".main")).not.toHaveAttribute("inert");
+  await expect(page.locator(MODAL)).toHaveCount(0);
+  await expect(sidebar).not.toHaveAttribute(away);
+  await expect(page.locator(".main")).not.toHaveAttribute(away);
   await expect(page.locator("html")).not.toHaveClass(/\bsidebar-collapsed\b/);
 
   await menu(page, "toggle-sidebar");
   await expect(sidebar).toHaveAttribute("inert", "");
   await menu(page, "rename");
-  await expect(page.locator(".modal input")).toBeFocused();
+  await expect(page.locator(MODAL_INPUT)).toBeFocused();
   await menu(page, "toggle-sidebar");
   await page.keyboard.press("Escape");
-  await expect(page.locator(".modal")).toHaveCount(0);
+  await expect(page.locator(MODAL)).toHaveCount(0);
   await expect(page.locator(".main")).not.toHaveAttribute("inert");
   await expect(page.locator("html")).toHaveClass(/\bsidebar-collapsed\b/);
   await expect(sidebar).toHaveAttribute("inert", "");
@@ -122,9 +141,9 @@ test("휴지통 비우기, called off, gives the keys back to its button", async
   const empty = page.getByRole("button", { name: "휴지통 비우기" });
   await empty.focus();
   await page.keyboard.press("Enter");
-  await expect(page.locator(".modal.confirm").getByRole("button", { name: "취소" })).toBeFocused();
+  await expect(page.locator(CONFIRM).getByRole("button", { name: "취소" })).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(page.locator(".modal")).toHaveCount(0);
+  await expect(page.locator(MODAL)).toHaveCount(0);
   await expect(empty).toBeFocused();
 });
 
@@ -144,17 +163,17 @@ test("a question over the settings screen holds it off, then gives the keys back
   await expect(reset).toBeEnabled();
   await reset.focus();
   await page.keyboard.press("Enter");
-  await expect(page.locator(".modal.confirm")).toHaveCount(1);
+  await expect(page.locator(CONFIRM)).toHaveCount(1);
   await expect(page.locator(".modal-backdrop").first()).toHaveAttribute("inert", "");
   // Another settings screen is not opened over the question either.
   await menu(page, "settings");
   await page.keyboard.press("Escape");
-  await expect(page.locator(".modal.confirm")).toHaveCount(0);
-  await expect(page.locator(".modal")).toHaveCount(1);
+  await expect(page.locator(CONFIRM)).toHaveCount(0);
+  await expect(page.locator(MODAL)).toHaveCount(1);
   await expect(page.locator(".modal-backdrop")).not.toHaveAttribute("inert");
   await expect(reset).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(page.locator(".modal")).toHaveCount(0);
+  await expect(page.locator(MODAL)).toHaveCount(0);
 });
 
 // A press on a button takes the keys off whatever had them (WebKit), so a dialog it opens has
@@ -168,9 +187,9 @@ test("휴지통 비우기 pressed with the mouse and called off gives the keys t
   await openMemo(page);
   await page.getByRole("button", { name: "휴지통", exact: true }).click();
   await page.getByRole("button", { name: "휴지통 비우기" }).click();
-  await expect(page.locator(".modal.confirm")).toHaveCount(1);
+  await expect(page.locator(CONFIRM)).toHaveCount(1);
   await page.keyboard.press("Escape");
-  await expect(page.locator(".modal")).toHaveCount(0);
+  await expect(page.locator(MODAL)).toHaveCount(0);
   await expect(page.locator(".cm-content")).toBeFocused();
   await page.keyboard.type("x");
   await expect(page.locator(".cm-content")).toContainText("x");
@@ -180,12 +199,12 @@ test("with no tab open, a dialog with nothing to give the keys back to gives the
   page,
 }) => {
   await start(page, { memos: MEMOS, trash: TRASH });
-  await expect(page.locator(".tab")).toHaveCount(0);
+  await expect(page.locator(TAB)).toHaveCount(0);
   await page.getByRole("button", { name: "휴지통", exact: true }).click();
   await page.getByRole("button", { name: "휴지통 비우기" }).click();
-  await expect(page.locator(".modal.confirm")).toHaveCount(1);
+  await expect(page.locator(CONFIRM)).toHaveCount(1);
   await page.keyboard.press("Escape");
-  await expect(page.locator(".modal")).toHaveCount(0);
+  await expect(page.locator(MODAL)).toHaveCount(0);
   await expect(page.locator(".pane")).toBeFocused();
 });
 
@@ -200,8 +219,8 @@ test("a purge asked for with the keys on nothing gives them to the editor once i
     (document.activeElement as HTMLElement | null)?.blur();
     void window.__tote.app.purgeTrashed("b");
   });
-  await page.locator(".modal.confirm").getByRole("button", { name: "영구 삭제" }).click();
-  await expect(page.locator(".modal")).toHaveCount(0);
+  await page.locator(CONFIRM).getByRole("button", { name: "영구 삭제" }).click();
+  await expect(page.locator(MODAL)).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => window.__tote.backend.data.trash?.b)).toBeUndefined();
   await expect(page.locator(".cm-content")).toBeFocused();
 });
@@ -219,9 +238,9 @@ test("a question over the settings screen opened with the mouse gives the keys b
   const settings = page.locator(".modal.settings");
   await settings.getByRole("tab", { name: "단축키", exact: true }).click();
   await settings.getByRole("button", { name: "모두 초기화", exact: true }).click();
-  await expect(page.locator(".modal.confirm")).toHaveCount(1);
+  await expect(page.locator(CONFIRM)).toHaveCount(1);
   await page.keyboard.press("Escape");
-  await expect(page.locator(".modal.confirm")).toHaveCount(0);
+  await expect(page.locator(CONFIRM)).toHaveCount(0);
   await expect
     .poll(() => page.evaluate(() => document.activeElement?.closest(".modal.settings") != null))
     .toBe(true);
@@ -231,14 +250,16 @@ test("a dialog whose opener has left the page gives the keys to the editor", asy
   await start(page, { memos: MEMOS, trash: TRASH });
   await openMemo(page);
   await page.getByRole("button", { name: "휴지통", exact: true }).click();
-  const empty = page.getByRole("navigation").getByRole("button", { name: "휴지통 비우기" });
+  const empty = page
+    .getByRole("navigation", { includeHidden: true })
+    .getByRole("button", { name: "휴지통 비우기", includeHidden: true });
   await empty.focus();
   await page.keyboard.press("Enter");
-  await expect(page.locator(".modal.confirm")).toHaveCount(1);
+  await expect(page.locator(CONFIRM)).toHaveCount(1);
   // What opened it goes while it is up, as a row another window removes does.
   await empty.evaluate((button) => button.remove());
   await page.keyboard.press("Escape");
-  await expect(page.locator(".modal")).toHaveCount(0);
+  await expect(page.locator(MODAL)).toHaveCount(0);
   await expect(page.locator(".cm-content")).toBeFocused();
 });
 
@@ -249,7 +270,7 @@ async function editedFile(page: Page): Promise<void> {
   await menu(page, "open-file");
   await expect(page.locator(".cm-content")).toContainText("echo hi");
   await page.keyboard.type("more ");
-  await expect(page.locator(".tab.active")).toHaveClass(/dirty/);
+  await expectTab(page.locator(ACTIVE_TAB), "dirty");
 }
 
 const collapsed = (page: Page) =>
@@ -263,12 +284,12 @@ test("a drag of the sidebar's grip ends as a dialog opens, so it cannot collapse
   await editedFile(page);
   await dragSidebarTo(page, 300, { release: false });
   await menu(page, "close-tab");
-  await expect(page.locator(".modal")).toHaveCount(1);
+  await expect(page.locator(MODAL)).toHaveCount(1);
   // On below 150px, where the drag would collapse the sidebar.
   await page.mouse.move(100, 360, { steps: 4 });
   await page.mouse.up();
   await page.keyboard.press("Escape");
-  await expect(page.locator(".modal")).toHaveCount(0);
+  await expect(page.locator(MODAL)).toHaveCount(0);
   expect({ collapsed: await collapsed(page), inert: await sidebarInert(page) }).toEqual({
     collapsed: false,
     inert: false,
@@ -282,7 +303,7 @@ test("a drag of the sidebar's grip that collapsed it ends as a dialog opens, and
   await dragSidebarTo(page, 100, { release: false });
   await expect.poll(() => collapsed(page)).toBe(true);
   await menu(page, "close-tab");
-  await expect(page.locator(".modal")).toHaveCount(1);
+  await expect(page.locator(MODAL)).toHaveCount(1);
   // Back over 150px, where the drag would bring the sidebar back.
   await page.mouse.move(300, 360, { steps: 4 });
   expect({ collapsed: await collapsed(page), inert: await sidebarInert(page) }).toEqual({
@@ -291,7 +312,7 @@ test("a drag of the sidebar's grip that collapsed it ends as a dialog opens, and
   });
   await page.mouse.up();
   await page.keyboard.press("Escape");
-  await expect(page.locator(".modal")).toHaveCount(0);
+  await expect(page.locator(MODAL)).toHaveCount(0);
   expect({ collapsed: await collapsed(page), inert: await sidebarInert(page) }).toEqual({
     collapsed: true,
     inert: true,

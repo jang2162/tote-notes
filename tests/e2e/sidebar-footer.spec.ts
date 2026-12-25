@@ -59,7 +59,9 @@ test("the settings button opens one screen however often it is pressed", async (
   await expect(settingsScreen(page)).toBeVisible();
   // The menu's ⌘, while the button's screen is up: the same guard holds.
   await menu(page, "settings");
-  await settingsButton(page).dispatchEvent("click");
+  await page
+    .getByRole("button", { name: "설정", exact: true, includeHidden: true })
+    .dispatchEvent("click");
   await expect(settingsScreen(page)).toHaveCount(1);
 });
 

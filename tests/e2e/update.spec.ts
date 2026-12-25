@@ -1,7 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { fakeMemo } from "../../src/backend/fake";
-import { menu, quietErrors, settingsScreen, start } from "./helpers";
+import {
+  UPDATE,
+  drawnWithReact,
+  menu,
+  plainOnly,
+  quietErrors,
+  settingsScreen,
+  start,
+} from "./helpers";
 
 // That the button goes up in every window, later ones too, and that only the menu's check asks
 // — in one window — is Rust's (`a_found_update_puts_its_button_up_in_every_window`,
@@ -15,7 +23,7 @@ const offer = (page: Page) => page.evaluate((o) => window.__tote.backend.offerUp
 const announce = (page: Page) =>
   page.evaluate((o) => window.__tote.backend.announceUpdate(o), OFFER);
 const updateLog = (page: Page) => page.evaluate(() => window.__tote.backend.data.update);
-const dialog = (page: Page) => page.locator(".modal.update");
+const dialog = (page: Page) => page.locator(UPDATE);
 const updateButton = (page: Page) => page.locator(".update-button");
 const pendingTaken = (page: Page) =>
   expect.poll(() => page.evaluate(() => window.__tote.backend.data.pending.length)).toBe(0);
@@ -198,9 +206,11 @@ test("an update offer opens over the settings screen and Escape closes only it",
   const settings = settingsScreen(page);
   await expect(settings).toBeVisible();
   await offer(page);
-  await expect(dialog(page)).toBeVisible();
+  // React's screens are all of one role: the settings are one of them.
+  const under = drawnWithReact("dialogs") ? 1 : 0;
+  await expect(dialog(page)).toHaveCount(under + 1);
   await page.keyboard.press("Escape");
-  await expect(dialog(page)).toHaveCount(0);
+  await expect(dialog(page)).toHaveCount(under);
   await expect(settings).toBeVisible();
   expect((await updateLog(page))?.installCalls ?? 0).toBe(0);
 });
@@ -265,6 +275,7 @@ test("accepting after another window began downloading says it is downloading th
 
 for (const scheme of ["light", "dark"] as const) {
   test(`the buttons look off while it downloads (${scheme})`, async ({ page }) => {
+    plainOnly("dialogs");
     await page.emulateMedia({ colorScheme: scheme });
     await start(page);
     await page.evaluate(() => window.__tote.backend.holdInstall());

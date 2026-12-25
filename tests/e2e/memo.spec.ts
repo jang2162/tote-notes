@@ -3,6 +3,12 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { LONG_LINE_LIMIT, RECOVERED_NOTICE } from "../../src/app/docs";
 import { fakeFile, fakeMemo } from "../../src/backend/fake";
 import {
+  ACTIVE_TITLE,
+  MODAL_INPUT,
+  TAB,
+  TAB_CLOSE,
+  TAB_TITLE,
+  TITLE,
   holdSaveAnswers,
   memoWrites,
   menu,
@@ -20,7 +26,7 @@ test("a new memo is named after its first line once the cursor leaves it", async
   await page.keyboard.type("# 회의 준비");
   await page.keyboard.press("Enter");
   await expect(page.locator(".memo-row .memo-name")).toHaveText(["회의 준비"]);
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("회의 준비");
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("회의 준비");
   await expect
     .poll(() => page.evaluate(() => window.__tote.backend.memoTextByFile("회의 준비.md")))
     .toBe("# 회의 준비\n");
@@ -29,9 +35,9 @@ test("a new memo is named after its first line once the cursor leaves it", async
 test("closing an empty new memo leaves no file behind", async ({ page }) => {
   await start(page);
   await menu(page, "new-memo");
-  await expect(page.locator(".tab")).toHaveCount(1);
+  await expect(page.locator(TAB)).toHaveCount(1);
   await menu(page, "close-tab");
-  await expect(page.locator(".tab")).toHaveCount(0);
+  await expect(page.locator(TAB)).toHaveCount(0);
   expect(await page.evaluate(() => Object.keys(window.__tote.backend.data.memos))).toEqual([]);
   await expect(page.locator(".editor-placeholder")).toContainText("열린 메모가 없습니다");
 });
@@ -41,7 +47,7 @@ test("closing an empty new memo leaves the file when another app has written int
 }) => {
   await start(page);
   await menu(page, "new-memo");
-  await expect(page.locator(".tab")).toHaveCount(1);
+  await expect(page.locator(TAB)).toHaveCount(1);
   // Written elsewhere, the watcher silent: the tab still believes the memo is empty.
   await page.evaluate(
     ([data]) => {
@@ -51,7 +57,7 @@ test("closing an empty new memo leaves the file when another app has written int
     [fakeFile("다른 앱이 쓴 글")] as const,
   );
   await menu(page, "close-tab");
-  await expect(page.locator(".tab")).toHaveCount(0);
+  await expect(page.locator(TAB)).toHaveCount(0);
   expect(
     await page.evaluate(() => {
       const { backend } = window.__tote;
@@ -74,11 +80,11 @@ test("restoring a session reads only the active tab", async ({ page }) => {
     memos: { a: fakeMemo("가.md", "첫째"), b: fakeMemo("나.md", "둘째") },
     session: JSON.stringify(session),
   });
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가", "나"]);
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("나");
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가", "나"]);
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("나");
   expect(await page.evaluate(() => window.__tote.backend.data.reads)).toEqual({ b: 1 });
   expect(await page.evaluate(() => window.__tote.app.view.state.selection.main.head)).toBe(1);
-  await page.locator(".tab", { hasText: "가" }).click();
+  await page.locator(TAB, { hasText: "가" }).click();
   await expect
     .poll(() => page.evaluate(() => window.__tote.backend.data.reads))
     .toEqual({ a: 1, b: 1 });
@@ -94,7 +100,7 @@ test("tabs, the active tab and the cursor come back after a restart", async ({ p
     .toBe(6);
   await page.reload();
   await ready(page);
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("가");
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("가");
   expect(await page.evaluate(() => window.__tote.app.view.state.selection.main.head)).toBe(6);
 });
 
@@ -131,10 +137,10 @@ test("a memo the person renamed keeps that name", async ({ page }) => {
   // One insert: a fast second key on an empty line can land first in WebKit (real input: Task 16).
   await page.keyboard.insertText("첫 줄");
   await menu(page, "rename");
-  const input = page.locator(".modal input");
+  const input = page.locator(MODAL_INPUT);
   await input.fill("목록.txt");
   await input.press("Enter");
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("목록.txt");
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("목록.txt");
   // Leaving the title line is when an automatic title would apply.
   await page.keyboard.press("Enter");
   // One insert: a fast second key on an empty line can land first in WebKit (real input: Task 16).
@@ -165,7 +171,7 @@ test("a memo gone from disk says so, without 텍스트로 열기", async ({ page
   await page.evaluate(() => {
     delete window.__tote.backend.data.memos.b;
   });
-  await page.locator(".tab", { hasText: "나" }).click();
+  await page.locator(TAB, { hasText: "나" }).click();
   await expect(page.locator(".editor-placeholder p")).toHaveText("파일을 찾을 수 없습니다");
   await expect(page.getByRole("button", { name: "텍스트로 열기" })).toHaveCount(0);
 });
@@ -297,13 +303,13 @@ test("keys typed while a restored tab picked in the tab bar loads do not reach t
   await page.keyboard.press("Meta+ArrowDown");
   const release = await holdReads(page);
   // The title, not the tab: the middle of a short tab is its close button.
-  await page.locator(".tab-title", { hasText: "b" }).click();
+  await page.locator(TITLE, { hasText: "b" }).click();
   await page.keyboard.type("xy");
   await release();
   await expect(page.locator(".cm-content")).toHaveText("# 둘");
   await page.waitForTimeout(700);
   expect(await page.evaluate(() => window.__tote.backend.memoText("a"))).toBe("AAA");
-  await page.locator(".tab-title", { hasText: "a.txt" }).click();
+  await page.locator(TITLE, { hasText: "a.txt" }).click();
   await expect(page.locator(".cm-content")).toHaveText("AAA");
 });
 
@@ -460,7 +466,7 @@ test("a memo still opens when claiming its place fails", async ({ page }) => {
     window.__tote.backend.claimTabs = () => Promise.reject(new Error("claim refused"));
   });
   await page.locator(".memo-row", { hasText: "가" }).click();
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가"]);
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가"]);
   await expect(page.locator(".cm-content")).toHaveText("첫째");
 });
 
@@ -491,8 +497,8 @@ test("pressing a tab as assistive technology does selects it and closes nothing"
   await start(page, { memos: { a: fakeMemo("가.md", "첫째"), b: fakeMemo("나.md", "둘째") } });
   await page.locator(".memo-row", { hasText: "가" }).click();
   await page.locator(".memo-row", { hasText: "나" }).click();
-  await expect(page.locator(".tab")).toHaveCount(2);
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("나");
+  await expect(page.locator(TAB)).toHaveCount(2);
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("나");
   // WebKit presses a role=tab element's first button, select, input or editable inside it in its
   // place (`nativeActionElement`): none may be there, or pressing the tab presses that.
   expect(
@@ -515,12 +521,12 @@ test("pressing a tab as assistive technology does selects it and closes nothing"
   await page
     .getByRole("tab", { name: "가", exact: true })
     .evaluate((tab) => (tab as HTMLElement).click());
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("가");
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("가");
   await expect(page.getByRole("tab", { name: "가", exact: true })).toHaveAttribute(
     "aria-selected",
     "true",
   );
-  await expect(page.locator(".tab")).toHaveCount(2);
+  await expect(page.locator(TAB)).toHaveCount(2);
   await expect(page.locator(".cm-content")).toHaveText("첫째");
 });
 
@@ -533,20 +539,20 @@ test("the close mark of a tab closes it, with the mouse and pressed as a button"
   await page.locator(".memo-row", { hasText: "다" }).click();
   await page.locator(".memo-row", { hasText: "가" }).click();
   await page.locator(".memo-row", { hasText: "나" }).click();
-  await expect(page.locator(".tab")).toHaveCount(3);
+  await expect(page.locator(TAB)).toHaveCount(3);
   // Every tab's close button is in the accessibility tree, the inactive ones' too.
   await expect(page.getByRole("button", { name: "탭 닫기" })).toHaveCount(3);
   // A middle click on a tab closes it.
   await page.getByRole("tab", { name: "다", exact: true }).click({ button: "middle" });
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가", "나"]);
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가", "나"]);
   await page
-    .locator(".tab", { hasText: "가" })
+    .locator(TAB, { hasText: "가" })
     .getByRole("button", { name: "탭 닫기" })
     .evaluate((mark) => (mark as HTMLElement).click());
-  await expect(page.locator(".tab .tab-title")).toHaveText(["나"]);
-  const close = page.locator(".tab", { hasText: "나" }).getByRole("button", { name: "탭 닫기" });
+  await expect(page.locator(TAB_TITLE)).toHaveText(["나"]);
+  const close = page.locator(TAB, { hasText: "나" }).getByRole("button", { name: "탭 닫기" });
   await close.click();
-  await expect(page.locator(".tab")).toHaveCount(0);
+  await expect(page.locator(TAB)).toHaveCount(0);
 });
 
 test("a tab's close button is named after its tab and follows a rename", async ({ page }) => {
@@ -561,10 +567,10 @@ test("a tab's close button is named after its tab and follows a rename", async (
   expect(await names()).toEqual(["가 탭 닫기", "나 탭 닫기"]);
   await expect(page.getByRole("button", { name: "나 탭 닫기", exact: true })).toHaveCount(1);
   await menu(page, "rename");
-  const input = page.locator(".modal input");
+  const input = page.locator(MODAL_INPUT);
   await input.fill("목록.md");
   await input.press("Enter");
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가", "목록"]);
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가", "목록"]);
   await expect(page.getByRole("button", { name: "목록 탭 닫기", exact: true })).toHaveCount(1);
   expect(await names()).toEqual(["가 탭 닫기", "목록 탭 닫기"]);
 });
@@ -580,7 +586,7 @@ test("a close button pressed with the mouse leaves the keys where they were", as
   await page.locator(".memo-row", { hasText: "가" }).click();
   await page.locator(".memo-row", { hasText: "나" }).click();
   await page.locator(".memo-row", { hasText: "다" }).click();
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가", "나", "다"]);
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가", "나", "다"]);
   await expect(page.locator(".cm-content")).toBeFocused();
   const focused = () =>
     page.evaluate(() => {
@@ -590,7 +596,7 @@ test("a close button pressed with the mouse leaves the keys where they were", as
   // Pressed on an inactive tab's close button, dragged off it and let go: nothing is closed, and
   // the button, unseen with the pointer gone, must not hold the keys — Space or Enter would close
   // the tab.
-  const box = (await page.locator(".tab", { hasText: "가" }).locator(".tab-close").boundingBox())!;
+  const box = (await page.locator(TAB, { hasText: "가" }).locator(TAB_CLOSE).boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 200, { steps: 5 });
@@ -598,10 +604,10 @@ test("a close button pressed with the mouse leaves the keys where they were", as
   expect(await focused()).toEqual({ close: false, pane: true });
   await page.keyboard.press("Space");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가", "나", "다"]);
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가", "나", "다"]);
   // Closing an inactive tab with the mouse leaves the keys in the pane too.
-  await page.locator(".tab", { hasText: "나" }).locator(".tab-close").click();
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가", "다"]);
+  await page.locator(TAB, { hasText: "나" }).locator(TAB_CLOSE).click();
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가", "다"]);
   expect(await focused()).toEqual({ close: false, pane: true });
 });
 
@@ -639,9 +645,9 @@ test("a tab closed while its file is read is not kept for the highlighter", asyn
   expect(await keptHighlights(page)).toBe(1);
   const release = await holdReads(page);
   await page.locator(".memo-row", { hasText: "b" }).click();
-  await expect(page.locator(".tab")).toHaveCount(2);
+  await expect(page.locator(TAB)).toHaveCount(2);
   await menu(page, "close-tab");
-  await expect(page.locator(".tab .tab-title")).toHaveText(["a"]);
+  await expect(page.locator(TAB_TITLE)).toHaveText(["a"]);
   await release();
   // The read's answer is taken within the task that released it.
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
@@ -658,7 +664,7 @@ test("a tab closed before its language's data arrives is not kept for the highli
   await expect(page.locator(".cm-content")).toHaveText("# 하나");
   expect(await keptHighlights(page)).toBe(1);
   await menu(page, "close-tab");
-  await expect(page.locator(".tab")).toHaveCount(0);
+  await expect(page.locator(TAB)).toHaveCount(0);
   expect(await keptHighlights(page)).toBe(0);
   await page.evaluate(async () => {
     (window as unknown as { releaseCalls(): void }).releaseCalls();
@@ -689,12 +695,12 @@ test("a close mark pressed as a save's answer comes in still closes its tab when
   await page.keyboard.type("x");
   // Written, its answer held: the window has not heard of it.
   await expect.poll(() => memoWrites(page, "a")).toBe(1);
-  const box = (await page.locator(".tab", { hasText: "나" }).locator(".tab-close").boundingBox())!;
+  const box = (await page.locator(TAB, { hasText: "나" }).locator(TAB_CLOSE).boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await release();
   await page.mouse.up();
-  await expect(page.locator(".tab .tab-title")).toHaveText(["가"]);
+  await expect(page.locator(TAB_TITLE)).toHaveText(["가"]);
 });
 
 // The tab typed in takes a new title as its first line is left: it is made anew, and the tabs
@@ -718,7 +724,7 @@ test("a close mark after a tab that a redraw makes anew still closes its tab whe
   });
   await expect(page.locator(".cm-content")).toBeFocused();
   await expect(page.locator(".cm-content")).toHaveText("첫 줄");
-  await expect(page.locator(".tab .tab-title")).toHaveText(["첫 줄", "나", "다"]);
+  await expect(page.locator(TAB_TITLE)).toHaveText(["첫 줄", "나", "다"]);
   await page.keyboard.press("Meta+ArrowDown");
   // The new name comes with the retitle's answer and with a save's: both are held.
   const releaseSaves = await holdSaveAnswers(page);
@@ -741,8 +747,8 @@ test("a close mark after a tab that a redraw makes anew still closes its tab whe
     .poll(() => page.evaluate(() => window.__tote.backend.data.memos.a.file))
     .toBe("첫 줄x.md");
   await expect.poll(() => memoWrites(page, "a")).toBeGreaterThanOrEqual(1);
-  await expect(page.locator(".tab .tab-title")).toHaveText(["첫 줄", "나", "다"]);
-  const box = (await page.locator(".tab", { hasText: "다" }).locator(".tab-close").boundingBox())!;
+  await expect(page.locator(TAB_TITLE)).toHaveText(["첫 줄", "나", "다"]);
+  const box = (await page.locator(TAB, { hasText: "다" }).locator(TAB_CLOSE).boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.evaluate(() => {
@@ -751,7 +757,7 @@ test("a close mark after a tab that a redraw makes anew still closes its tab whe
   });
   await releaseSaves();
   // The first tab has its new title: its element is another, drawn while 다's mark is pressed.
-  await expect(page.locator(".tab .tab-title").first()).toHaveText("첫 줄x");
+  await expect(page.locator(TAB_TITLE).first()).toHaveText("첫 줄x");
   await page.mouse.up();
-  await expect(page.locator(".tab .tab-title")).toHaveText(["첫 줄x", "나"]);
+  await expect(page.locator(TAB_TITLE)).toHaveText(["첫 줄x", "나"]);
 });

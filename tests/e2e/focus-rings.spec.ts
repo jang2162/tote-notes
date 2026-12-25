@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { fakeMemo } from "../../src/backend/fake";
-import { menu, plainSettingsOnly, settingsScreen, start } from "./helpers";
+import { MODAL, UPDATE, menu, plainSettingsOnly, settingsScreen, start } from "./helpers";
 
 /** The controls under `root` whose focus ring a scrolling or clipping box cuts: each is focused as
  * Tab would focus it — scrolled into view — and its ring (the outline outside the border) must lie
@@ -98,15 +98,15 @@ test("no focus ring is cut in the dialogs, the find bar or the window around the
   await expect(page.locator(".cm-content")).toHaveText("v3 회의");
   const report: Record<string, string[]> = {};
   for (const [command, selector] of [
-    ["rename", ".modal"],
-    ["new-workspace", ".modal"],
-    ["versions", ".modal"],
+    ["rename", MODAL],
+    ["new-workspace", MODAL],
+    ["versions", MODAL],
   ] as const) {
     await menu(page, command);
     await expect(page.locator(selector)).toBeVisible();
     report[command] = await clippedRings(page.locator(selector));
     await page.keyboard.press("Escape");
-    await expect(page.locator(".modal")).toHaveCount(0);
+    await expect(page.locator(MODAL)).toHaveCount(0);
   }
   await page.locator(".cm-content").click();
   await page.keyboard.press("Meta+f");
@@ -117,10 +117,10 @@ test("no focus ring is cut in the dialogs, the find bar or the window around the
   await page.evaluate(() =>
     window.__tote.backend.offerUpdate({ version: "0.2.0", current: "0.1.0", notes: "x" }),
   );
-  await expect(page.locator(".modal.update")).toBeVisible();
-  report.update = await clippedRings(page.locator(".modal.update"));
+  await expect(page.locator(UPDATE)).toBeVisible();
+  report.update = await clippedRings(page.locator(UPDATE));
   await page.keyboard.press("Escape");
-  await expect(page.locator(".modal")).toHaveCount(0);
+  await expect(page.locator(MODAL)).toHaveCount(0);
   // The offer put up the update button beside the settings button at the foot of the sidebar,
   // against the window's edge.
   await expect(page.locator(".update-button")).toBeVisible();

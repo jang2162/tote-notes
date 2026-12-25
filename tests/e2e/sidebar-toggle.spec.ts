@@ -1,7 +1,19 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { defaultFakeData, fakeMemo } from "../../src/backend/fake";
-import { expectHint, boxOf, centre, menu, start } from "./helpers";
+import {
+  ACTIVE_TITLE,
+  TAB,
+  TAB_BAR,
+  TAB_CLOSE,
+  TAB_TITLE,
+  boxOf,
+  centre,
+  drawnWithReact,
+  expectHint,
+  menu,
+  start,
+} from "./helpers";
 
 // Collapsing the sidebar and bringing it back (spec 「사이드바 접기」): the button at the right end
 // of the sidebar's top row, the one in front of the top left pane's tab bar while it is collapsed
@@ -21,7 +33,7 @@ const firstPaneX = (page: Page) =>
   page
     .locator(".pane")
     .evaluateAll((els) => Math.min(...els.map((el) => el.getBoundingClientRect().x)));
-const titles = (page: Page) => page.locator(".tab .tab-title");
+const titles = (page: Page) => page.locator(TAB_TITLE);
 
 const memos = {
   a: fakeMemo("가.md", "첫째", { modifiedMs: 2 }),
@@ -30,7 +42,7 @@ const memos = {
 
 async function open(page: Page, title: string): Promise<void> {
   await page.locator(".memo-row", { hasText: title }).click();
-  await expect(page.locator(".tab.active .tab-title")).toHaveText(title);
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText(title);
 }
 
 async function expectCollapsed(page: Page): Promise<void> {
@@ -227,7 +239,7 @@ test("a tab dropped on the lead goes before the first tab", async ({ page }) => 
   await menu(page, "toggle-sidebar");
   await expectCollapsed(page);
 
-  const from = await centre(page.locator(".tab", { hasText: "나" }));
+  const from = await centre(page.locator(TAB, { hasText: "나" }));
   const to = await centre(lead(page));
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
@@ -244,8 +256,8 @@ test("the lead is no tab: the tab list holds tabs and their close buttons only",
   await open(page, "가");
   await menu(page, "toggle-sidebar");
   await expectCollapsed(page);
-  await expect(page.locator(".tabbar .tab-lead")).toHaveCount(0);
-  await expect(page.locator("[role=tablist] button:not(.tab-close)")).toHaveCount(0);
+  await expect(page.locator(`${TAB_BAR} .tab-lead`)).toHaveCount(0);
+  await expect(page.locator(`[role=tablist] button:not(${TAB_CLOSE})`)).toHaveCount(0);
 });
 
 test("the column slides for 0.16s, at once with reduced motion, and not at the start", async ({
@@ -313,8 +325,16 @@ test("a collapsed narrow window keeps the lead whole and the tab bar scrolling",
       middle,
     ),
   ).toBe(EXPAND);
+  const strip = drawnWithReact("tabs") ? "[data-doc-tab-list]" : ".tabbar";
   expect(
-    await page.locator(".pane-head .tabbar").evaluate((el) => el.scrollWidth > el.clientWidth),
+    await page
+      .locator(`.pane-head ${strip}`)
+      .evaluate((el) =>
+        [el, ...el.querySelectorAll("*")].some(
+          (each) =>
+            each.scrollWidth > each.clientWidth && getComputedStyle(each).overflowX !== "visible",
+        ),
+      ),
   ).toBe(true);
 });
 

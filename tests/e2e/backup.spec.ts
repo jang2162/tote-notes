@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { fakeMemo } from "../../src/backend/fake";
-import { menu, start } from "./helpers";
+import { MODAL, VERSION, VERSION_TEXT, menu, start } from "./helpers";
 
 // Snapshots themselves — what goes in, the hard links, retention, following a renamed memo — are
 // pinned in Rust (src-tauri/src/backup). These check the window's side: the menu items, the
@@ -22,14 +22,14 @@ test("previous versions list, preview and restore undoably", async ({ page }) =>
   await expect(page.locator(".cm-content")).toHaveText("v3");
 
   await menu(page, "versions");
-  const rows = page.locator(".version-list li");
+  const rows = page.locator(VERSION);
   await expect(rows).toHaveText(["2026-10-12 10:10:00 – 10:20:00", "2026-10-12 10:00:00"]);
-  const preview = page.locator(".version-preview");
+  const preview = page.locator(VERSION_TEXT);
   await expect(preview).toHaveText("v2");
   await rows.nth(1).click();
   await expect(preview).toHaveText("v1");
   await page.getByRole("button", { name: "이 버전 복원" }).click();
-  await expect(page.locator(".modal")).toHaveCount(0);
+  await expect(page.locator(MODAL)).toHaveCount(0);
   await expect(page.locator(".cm-content")).toHaveText("v1");
   const saved = () => page.evaluate(() => window.__tote.backend.memoText("a"));
   await expect.poll(saved).toBe("v1");
@@ -73,7 +73,7 @@ test("a version restored under a preview is coloured as the new text once the ed
 
   await menu(page, "versions");
   await page.getByRole("button", { name: "이 버전 복원" }).click();
-  await expect(page.locator(".modal")).toHaveCount(0);
+  await expect(page.locator(MODAL)).toHaveCount(0);
   await menu(page, "toggle-preview");
   await expect(lines).toHaveText(["본문", "", "# 제목"]);
   await expect(lines.nth(2).locator("span[class*='tm-c']", { hasText: "제목" })).toHaveCSS(
@@ -102,7 +102,7 @@ test("a memo without versions says so", async ({ page }) => {
   await expect(page.locator(".cm-content")).toHaveText("우유");
   await menu(page, "versions");
   await expect(message).toHaveText("이전 버전이 없습니다");
-  await expect(page.locator(".modal")).toHaveCount(0);
+  await expect(page.locator(MODAL)).toHaveCount(0);
 });
 
 test("reveal backups asks the backend", async ({ page }) => {

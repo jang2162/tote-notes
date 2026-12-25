@@ -4,6 +4,10 @@ import { fakeMemo, type FakeData } from "../../src/backend/fake";
 import type { WorkspaceInfo } from "../../src/backend/types";
 import { parseSessionFile, sessionPanes } from "../../src/core/session";
 import {
+  ACTIVE_TITLE,
+  MODAL,
+  MODAL_INPUT,
+  TAB,
   drawnWithReact,
   hold,
   menu,
@@ -93,7 +97,7 @@ async function pickCommand(page: Page, text: string): Promise<void> {
   if (!(await page.locator(".ws-switcher-list").isVisible())) await button(page).click();
   await page.locator(".ws-switcher-command", { hasText: text }).click();
 }
-const activeTitle = (page: Page) => page.locator(".tab.active .tab-title");
+const activeTitle = (page: Page) => page.locator(ACTIVE_TITLE);
 
 /** Waits for the page the switch reloaded to show workspace `name`. */
 async function switchedTo(page: Page, name: string): Promise<void> {
@@ -267,7 +271,7 @@ test("arrow keys and Enter switch, Esc closes without switching", async ({ page 
   expect(await switches()).toEqual([]);
   // A click outside closes it the same way.
   await button(page).click();
-  await page.locator(".status-message").click({ force: true });
+  await page.mouse.click(600, 400);
   await expect(page.locator(".ws-switcher-list")).toBeHidden();
   expect(await switches()).toEqual([]);
   // 업무 is the first; one down is 개인.
@@ -298,7 +302,7 @@ test("typed keys go nowhere, ArrowDown stops at the end, Enter runs a command", 
   await page.keyboard.press("ArrowUp");
   await expect(highlight).toHaveText("새 워크스페이스…");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".modal")).toContainText("새 워크스페이스");
+  await expect(page.locator(MODAL)).toContainText("새 워크스페이스");
   await expect(page.locator(".ws-switcher-list")).toBeHidden();
 });
 
@@ -326,7 +330,7 @@ test("a list left by a menu action closes and the keys go where the action put t
   await expect(page.locator(".ws-switcher-list")).toBeVisible();
   // The native menu's shortcuts reach the page as menu events, not as keys the list could see.
   await menu(page, "new-memo");
-  await expect(page.locator(".tab")).toHaveCount(2);
+  await expect(page.locator(TAB)).toHaveCount(2);
   await expect(page.locator(".ws-switcher-list")).toBeHidden();
   await expect(page.locator(".cm-content")).toBeFocused();
   await page.keyboard.insertText("새 글");
@@ -408,7 +412,8 @@ test("워크스페이스 열기… opens the switcher's list as its button does,
   await expect(listKeys(page)).toBeFocused();
   await expect(button(page)).toHaveAttribute("aria-expanded", "true");
   await expect(highlighted(page)).toContainText("업무");
-  await expect(page.locator(".modal")).toHaveCount(0);
+  // (React's menu stands in a box of that role.)
+  await expect(page.locator(MODAL)).toHaveCount(inMenu ? 1 : 0);
   // The keys work as they do on a list the button opened, and Esc gives them back to the editor.
   await page.keyboard.press("ArrowDown");
   await expect(highlighted(page)).toContainText("개인");
@@ -602,7 +607,7 @@ test("a memo opened while the window leaves shows nothing", async ({ page }) => 
   await pickWorkspace(page, "개인");
   await answered(page);
   await menu(page, "new-memo");
-  await expect(page.locator(".tab")).toHaveCount(2);
+  await expect(page.locator(TAB)).toHaveCount(2);
   await expect(page.locator(".cm-content")).toHaveAttribute("contenteditable", "false");
   await expect(page.locator(".editor-host")).toBeHidden();
   await release();
@@ -621,7 +626,7 @@ test("a tab moved out while the window switches stays and says why in words", as
     "탭을 이동하지 못했습니다. 창을 닫거나 전환하는 중입니다.",
   );
   expect(await page.evaluate(() => window.__tote.backend.data.tornOff ?? [])).toEqual([]);
-  await expect(page.locator(".tab")).toHaveCount(1);
+  await expect(page.locator(TAB)).toHaveCount(1);
   await release();
   await switchedTo(page, "개인");
 });
@@ -760,7 +765,7 @@ test("a switcher click while the window leaves does nothing", async ({ page }) =
   );
   // `+` would ask for a name in a dialog shown as it is clicked.
   await pickCommand(page, "새 워크스페이스…");
-  expect(await page.evaluate(() => document.querySelectorAll(".modal").length)).toBe(0);
+  expect(await page.locator(MODAL).count()).toBe(0);
   await release();
   await switchedTo(page, "개인");
 });
@@ -793,14 +798,14 @@ test("⌃2 does nothing while a dialog is open", async ({ page }) => {
     Object.assign(window, { switches });
   });
   await menu(page, "rename");
-  await expect(page.locator(".modal")).toContainText("이름 바꾸기");
+  await expect(page.locator(MODAL)).toContainText("이름 바꾸기");
   await page.keyboard.press("Control+Digit2");
   // A switch would have reached the backend by now; the page would have reloaded soon after.
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => (window as unknown as { switches: string[] }).switches)).toEqual(
     [],
   );
-  await expect(page.locator(".modal")).toBeVisible();
+  await expect(page.locator(MODAL)).toBeVisible();
   await expect(page).toHaveTitle("업무");
 });
 
@@ -854,23 +859,23 @@ test("a workspace that cannot be found leaves the switcher after a failed switch
 test("새 워크스페이스… creates a workspace and switches this window to it", async ({ page }) => {
   await open(page);
   await pickCommand(page, "새 워크스페이스…");
-  await expect(page.locator(".modal")).toContainText("새 워크스페이스");
-  await page.locator(".modal input").fill("여행");
-  await page.locator(".modal input").press("Enter");
+  await expect(page.locator(MODAL)).toContainText("새 워크스페이스");
+  await page.locator(MODAL_INPUT).fill("여행");
+  await page.locator(MODAL_INPUT).press("Enter");
   await switchedTo(page, "여행");
   await expect(page.locator(".pane")).toHaveCount(1);
-  await expect(page.locator(".tab")).toHaveCount(0);
+  await expect(page.locator(TAB)).toHaveCount(0);
   await expect(button(page)).toContainText("여행");
 });
 
 test("새 워크스페이스… in the menu switches this window too", async ({ page }) => {
   await open(page);
   await menu(page, "new-workspace");
-  await expect(page.locator(".modal")).toContainText("새 워크스페이스");
-  await page.locator(".modal input").fill("독서");
-  await page.locator(".modal input").press("Enter");
+  await expect(page.locator(MODAL)).toContainText("새 워크스페이스");
+  await page.locator(MODAL_INPUT).fill("독서");
+  await page.locator(MODAL_INPUT).press("Enter");
   await switchedTo(page, "독서");
-  await expect(page.locator(".tab")).toHaveCount(0);
+  await expect(page.locator(TAB)).toHaveCount(0);
 });
 
 test("a switch is marked for the timing", async ({ page }) => {
@@ -1053,7 +1058,7 @@ test("⌃3 on a workspace another window shows settles a composition first", asy
 test("새 워크스페이스… ends a composition as its dialog takes the keys", async ({ page }) => {
   await composeUntilBlur(page);
   await pickCommand(page, "새 워크스페이스…");
-  await expect(page.locator(".modal input")).toBeFocused();
+  await expect(page.locator(MODAL_INPUT)).toBeFocused();
   expect((await composed(page)).ended).toBe(true);
   await expect.poll(() => page.evaluate(() => window.__tote.backend.memoText("m"))).toBe("안건가");
 });

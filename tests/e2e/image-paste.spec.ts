@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { fakeFile, fakeMemo } from "../../src/backend/fake";
 import { IMAGE_TOO_LARGE, MAX_IMAGE_BYTES } from "../../src/core/images";
-import { menu, start } from "./helpers";
+import { ACTIVE_TITLE, TAB_TITLE, menu, start } from "./helpers";
 
 // Images put in a Markdown memo (docs/superpowers/specs/2026-11-14-tote-notes-image-paste-design.md).
 // The real clipboard and Finder are the person's check: a paste here is a ClipboardEvent the test
@@ -14,7 +14,7 @@ const PNG_BASE64 =
 const PNG = Uint8Array.from(atob(PNG_BASE64), (c) => c.charCodeAt(0));
 
 const frame = (page: Page) => page.frameLocator("iframe.viewer-frame");
-const titles = (page: Page) => page.locator(".tab .tab-title");
+const titles = (page: Page) => page.locator(TAB_TITLE);
 const memoText = (page: Page, file: string) =>
   page.evaluate((name) => window.__tote.backend.memoTextByFile(name), file);
 const imageCalls = (page: Page) => page.evaluate(() => window.__tote.backend.data.imageCalls ?? []);
@@ -163,7 +163,7 @@ test("a memo in another language and an external Markdown file take no image", a
   await openMemo(page, "목록", "x");
   await paste(page, { image: { type: "image/png" } });
   await page.evaluate(() => window.__tote.backend.dropFiles(["/x/밖.md"]));
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("밖.md");
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("밖.md");
   await expect(page.locator(".cm-content")).toBeFocused();
   await expect(page.locator(".cm-content")).toHaveText("# 밖");
   await paste(page, { image: { type: "image/png" } });
@@ -254,7 +254,7 @@ test("an image dropped on the editor of a memo in another language opens as a ta
   await openMemo(page, "목록", "x");
   const at = await endOfLine(page, 1);
   await page.evaluate((point) => window.__tote.backend.dropFiles(["/x/b.png"], point), at);
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("b.png");
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("b.png");
   await expect(titles(page)).toHaveText(["목록.txt", "b.png"]);
   expect(await memoText(page, "목록.txt")).toBe("x");
   expect(await imageCalls(page)).toEqual([]);
@@ -293,7 +293,7 @@ test("a file that is not an image, and a drop off the editor, open as external t
     (point) => window.__tote.backend.dropFiles(["/x/b.png", "/x/c.sh"], point),
     at,
   );
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("c.sh");
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("c.sh");
   await expect(titles(page)).toHaveText(["a", "c.sh"]);
   expect(await memoText(page, "a.md")).toBe("![](b.png)");
 
@@ -302,6 +302,6 @@ test("a file that is not an image, and a drop off the editor, open as external t
   if (!row) throw new Error("no memo row");
   const off = { x: row.x + row.width / 2, y: row.y + row.height / 2 };
   await page.evaluate((point) => window.__tote.backend.dropFiles(["/x/b.png"], point), off);
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("b.png");
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("b.png");
   expect(await imageCalls(page)).toEqual([{ import: "/x/b.png" }]);
 });

@@ -2,7 +2,17 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { defaultFakeData, type FakeData } from "../../src/backend/fake";
 import type { SettingsPatch } from "../../src/backend/types";
-import { flip, menu, plainSettingsOnly, settingsScreen, start, toggle } from "./helpers";
+import {
+  ACTIVE_TITLE,
+  CONFIRM,
+  TAB,
+  flip,
+  menu,
+  plainSettingsOnly,
+  settingsScreen,
+  start,
+  toggle,
+} from "./helpers";
 
 // Global quick note spec (docs/superpowers/specs/2026-11-14-tote-notes-global-quick-note-design.md).
 // The real global key and the menu bar icon are the native side's: here 빠른 메모 arrives as the
@@ -53,16 +63,16 @@ test.describe("빠른 메모", () => {
   test("makes a new memo in the focused pane, with the keys in its editor", async ({ page }) => {
     await start(page);
     await menu(page, "new-memo");
-    await expect(page.locator(".tab")).toHaveCount(1);
+    await expect(page.locator(TAB)).toHaveCount(1);
     // The focus elsewhere, as when another app was in front.
     await page.getByPlaceholder("메모 검색").focus();
 
     await quickNote(page);
-    await expect(page.locator(".tab")).toHaveCount(2);
+    await expect(page.locator(TAB)).toHaveCount(2);
     await expect(page.locator(".cm-content")).toBeFocused();
     await page.keyboard.type("장보기 목록");
     await page.keyboard.press("Enter");
-    await expect(page.locator(".tab.active .tab-title")).toHaveText("장보기 목록");
+    await expect(page.locator(ACTIVE_TITLE)).toHaveText("장보기 목록");
     await expect
       .poll(() => page.evaluate(() => window.__tote.backend.memoTextByFile("장보기 목록.md")))
       .toBe("장보기 목록\n");
@@ -71,10 +81,10 @@ test.describe("빠른 메모", () => {
   test("left empty and closed, leaves no file behind", async ({ page }) => {
     await start(page);
     await quickNote(page);
-    await expect(page.locator(".tab")).toHaveCount(1);
+    await expect(page.locator(TAB)).toHaveCount(1);
     await expect(page.locator(".cm-content")).toBeFocused();
     await menu(page, "close-tab");
-    await expect(page.locator(".tab")).toHaveCount(0);
+    await expect(page.locator(TAB)).toHaveCount(0);
     expect(await memoCount(page)).toBe(0);
   });
 
@@ -88,7 +98,7 @@ test.describe("빠른 메모", () => {
     await expect(settingsScreen(page)).toHaveCount(0);
     // The second one's memo is the only one: the first, under the dialog, made none.
     await quickNote(page);
-    await expect(page.locator(".tab")).toHaveCount(1);
+    await expect(page.locator(TAB)).toHaveCount(1);
     await expect(page.locator(".cm-content")).toBeFocused();
     expect(await memoCount(page)).toBe(1);
   });
@@ -107,7 +117,7 @@ test.describe("빠른 메모", () => {
     // The close is off: the next one makes the only memo.
     await page.evaluate(() => window.__tote.backend.stay());
     await quickNote(page);
-    await expect(page.locator(".tab")).toHaveCount(1);
+    await expect(page.locator(TAB)).toHaveCount(1);
     await expect(page.locator(".cm-content")).toBeFocused();
     expect(await memoCount(page)).toBe(1);
   });
@@ -234,7 +244,7 @@ test.describe("설정 › 단축키 › 전역", () => {
     const resetAll = panel.getByRole("button", { name: "모두 초기화", exact: true });
     await expect(resetAll).toBeEnabled();
     await resetAll.click();
-    await page.locator(".modal.confirm").getByRole("button", { name: "초기화" }).click();
+    await page.locator(CONFIRM).getByRole("button", { name: "초기화" }).click();
     await expect.poll(() => savedGlobal(page)).toEqual({});
     await expect(globalKeys(panel)).toHaveText("⌃⌥N");
     expect(await patches(page)).toEqual([

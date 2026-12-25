@@ -1,7 +1,18 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { fakeMemo } from "../../src/backend/fake";
-import { boxOf, centre, menu, paneSession, panesByPosition, start } from "./helpers";
+import {
+  ACTIVE_TITLE,
+  TAB,
+  TAB_BAR,
+  TAB_TITLE,
+  boxOf,
+  centre,
+  menu,
+  paneSession,
+  panesByPosition,
+  start,
+} from "./helpers";
 
 // The window's top line on macOS (spec 「창 틀 (macOS)」·「맨 윗줄 배치」·「창 끌기」): room for the
 // traffic lights, the app's name, and the free space there that drags the window — the sidebar's
@@ -32,7 +43,7 @@ const drags = (page: Page) => page.evaluate(() => window.__tote.backend.data.win
 const zooms = (page: Page) => page.evaluate(() => window.__tote.backend.data.windowZooms ?? 0);
 const toggle = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const head = (page: Page) => page.locator(".sidebar-head");
-const titles = (page: Page) => page.locator(".tab .tab-title");
+const titles = (page: Page) => page.locator(TAB_TITLE);
 
 /** Waits for the column to have slid to `width` (0 collapsed, 240 expanded): the panes, their tab
  * bars and the lead move with it until then. */
@@ -57,7 +68,7 @@ async function sidebarFree(page: Page): Promise<{ x: number; y: number }> {
 /** A point of `tabBar` with no tab under it: right of its last tab, or its middle when it has none. */
 async function tabBarFree(tabBar: Locator): Promise<{ x: number; y: number }> {
   const bar = await boxOf(tabBar);
-  const tabs = tabBar.locator(".tab");
+  const tabs = tabBar.locator(TAB);
   const count = await tabs.count();
   const from = count ? await boxOf(tabs.nth(count - 1)).then((box) => box.x + box.width) : bar.x;
   expect(bar.x + bar.width - from).toBeGreaterThan(40);
@@ -90,7 +101,7 @@ test("on macOS the top row leaves the traffic lights their room and names the ap
   await expect(expand).toBeVisible();
   const button = await boxOf(expand);
   expect(button.x).toBeGreaterThanOrEqual(80);
-  expect((await boxOf(page.locator(".tab").first())).x).toBeGreaterThanOrEqual(
+  expect((await boxOf(page.locator(TAB).first())).x).toBeGreaterThanOrEqual(
     button.x + button.width,
   );
 });
@@ -108,10 +119,10 @@ test("a press on the top row's free space drags the window, and nowhere else", a
 
   await toggle(page, EXPAND).click();
   await slid(page, 240);
-  await press(page, await tabBarFree(page.locator(".tabbar")));
+  await press(page, await tabBarFree(page.locator(TAB_BAR)));
   await expect.poll(() => drags(page)).toBe(3);
-  await press(page, await centre(page.locator(".tab-label", { hasText: "나" })));
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("나");
+  await press(page, await centre(page.locator(TAB_TITLE, { hasText: "나" })));
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("나");
   await press(page, await centre(page.locator(".cm-content")));
   await press(page, await centre(page.locator(".statusbar")));
   expect(await drags(page)).toBe(3);
@@ -123,7 +134,7 @@ test("pressing the tab bar's free space still focuses that pane", async ({ page 
   await menu(page, "split-pane");
   const [left, right] = await panesByPosition(page);
   await expect(right).toHaveClass(/\bfocused\b/);
-  await press(page, await tabBarFree(left.locator(".tabbar")));
+  await press(page, await tabBarFree(left.locator(TAB_BAR)));
   await expect(left).toHaveClass(/\bfocused\b/);
   await expect(right).not.toHaveClass(/\bfocused\b/);
   await expect.poll(() => drags(page)).toBe(1);
@@ -135,10 +146,10 @@ test("a lower pane's tab bar does not drag the window", async ({ page }) => {
   await menu(page, "split-pane-down");
   const [upper, lower] = await panesByPosition(page);
   await expect(lower).toHaveClass(/\bfocused\b/);
-  await press(page, await tabBarFree(lower.locator(".tabbar")));
+  await press(page, await tabBarFree(lower.locator(TAB_BAR)));
   await expect(lower).toHaveClass(/\bfocused\b/);
   expect(await drags(page)).toBe(0);
-  await press(page, await tabBarFree(upper.locator(".tabbar")));
+  await press(page, await tabBarFree(upper.locator(TAB_BAR)));
   await expect(upper).toHaveClass(/\bfocused\b/);
   await expect.poll(() => drags(page)).toBe(1);
 
@@ -146,7 +157,7 @@ test("a lower pane's tab bar does not drag the window", async ({ page }) => {
   await menu(page, "split-pane");
   await expect(page.locator(".pane")).toHaveCount(3);
   const [, upperRight] = await panesByPosition(page);
-  await press(page, await tabBarFree(upperRight.locator(".tabbar")));
+  await press(page, await tabBarFree(upperRight.locator(TAB_BAR)));
   await expect.poll(() => drags(page)).toBe(2);
 });
 
@@ -167,8 +178,8 @@ test("the lead's free space drags the window and its button does not", async ({ 
 test("a tab dragged across the free space moves the tab, not the window", async ({ page }) => {
   await start(page, { ...mac, ...twoTabs });
   await expect(titles(page)).toHaveText(["가", "나"]);
-  const end = await tabBarFree(page.locator(".tabbar"));
-  const first = await centre(page.locator(".tab").first());
+  const end = await tabBarFree(page.locator(TAB_BAR));
+  const first = await centre(page.locator(TAB).first());
   await page.mouse.move(first.x, first.y);
   await page.mouse.down();
   await page.mouse.move(end.x, end.y, { steps: 10 });
@@ -186,7 +197,7 @@ test("double-clicking the sidebar's top row zooms; double-clicking the tab bar's
   await page.mouse.dblclick(row.x, row.y);
   await expect.poll(() => zooms(page)).toBe(1);
 
-  const bar = await tabBarFree(page.locator(".tabbar"));
+  const bar = await tabBarFree(page.locator(TAB_BAR));
   await page.mouse.dblclick(bar.x, bar.y);
   await expect(titles(page)).toHaveCount(3);
   expect(await zooms(page)).toBe(1);
@@ -205,10 +216,10 @@ test("not on macOS nothing drags or zooms the window", async ({ page }) => {
   await expect(titles(page)).toHaveText(["가", "나"]);
   await expect(page.locator("html")).not.toHaveClass(/\bmac-titlebar\b/);
   await press(page, await sidebarFree(page));
-  await press(page, await tabBarFree(page.locator(".tabbar")));
+  await press(page, await tabBarFree(page.locator(TAB_BAR)));
   const row = await sidebarFree(page);
   await page.mouse.dblclick(row.x, row.y);
-  const bar = await tabBarFree(page.locator(".tabbar"));
+  const bar = await tabBarFree(page.locator(TAB_BAR));
   await page.mouse.dblclick(bar.x, bar.y);
   await expect(titles(page)).toHaveCount(3);
   expect(await drags(page)).toBe(0);

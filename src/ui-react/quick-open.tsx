@@ -10,10 +10,15 @@ import {
 } from "../ui/quick-open";
 import { boldRuns, FileIndex, rankCommands } from "../ui/quick-open-match";
 import { ask } from "./ask";
+import { usePaletteKeys } from "./palette-keys";
 
 function Marked({ text, indices }: { text: string; indices: readonly number[] }) {
-  return boldRuns(text, indices).map(({ text: run, bold }, at) =>
-    bold ? <b key={at}>{run}</b> : <span key={at}>{run}</span>,
+  return (
+    <span data-quick-name>
+      {boldRuns(text, indices).map(({ text: run, bold }, at) =>
+        bold ? <b key={at}>{run}</b> : <span key={at}>{run}</span>,
+      )}
+    </span>
   );
 }
 
@@ -64,6 +69,7 @@ function QuickOpen({
   source: QuickOpenSource;
   answer: (choice: QuickOpenChoice | null) => void;
 }) {
+  usePaletteKeys(0);
   const [externals, setExternals] = useState<readonly string[]>([]);
   useEffect(() => {
     source.externals.then(setExternals, (error: unknown) => console.warn(error));

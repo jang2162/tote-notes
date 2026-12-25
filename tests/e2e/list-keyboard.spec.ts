@@ -2,7 +2,21 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { defaultFakeData, fakeMemo, type FakeData, type FakeTrashed } from "../../src/backend/fake";
 import { DEFAULT_EDITOR_SETTINGS } from "../../src/backend/types";
-import { menu, start } from "./helpers";
+import {
+  ACTIVE_TITLE,
+  CONFIRM,
+  LANGUAGE,
+  MODAL,
+  MODAL_INPUT,
+  PICKED_LANGUAGE,
+  PICKER_INPUT,
+  TAB,
+  VERSION_TEXT,
+  drawnWithReact,
+  expectAsked,
+  menu,
+  start,
+} from "./helpers";
 
 // The memo list's and the trash list's keys and picks, and the keys of the versions dialog, the
 // language picker and the status bar (docs/superpowers/specs/2026-11-14-tote-notes-list-keyboard-
@@ -13,7 +27,7 @@ const trashList = (page: Page) => page.getByRole("listbox", { name: "휴지통 �
 const option = (page: Page, name: string) => page.getByRole("option", { name, exact: true });
 const filter = (page: Page) => page.getByPlaceholder("메모 검색");
 const status = (page: Page) => page.getByRole("status");
-const activeTab = (page: Page) => page.locator(".tab.active .tab-title");
+const activeTab = (page: Page) => page.locator(ACTIVE_TITLE);
 const data = (page: Page) => page.evaluate(() => window.__tote.backend.data);
 const lastMenu = async (page: Page) =>
   (await page.evaluate(() => window.__tote.backend.data.popupMenus?.at(-1) ?? null))?.map(
@@ -147,9 +161,9 @@ test("⌘⌫ in the list moves the memo to the trash without asking; in the edit
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Meta+Backspace");
   await expect(option(page, "가.md")).toHaveCount(0);
-  await expect(page.locator(".modal")).toHaveCount(0);
+  await expect(page.locator(MODAL)).toHaveCount(0);
   await expect(status(page)).toHaveText("1개를 휴지통으로 이동했습니다");
-  await expect(page.locator(".tab")).toHaveCount(0);
+  await expect(page.locator(TAB)).toHaveCount(0);
   expect(Object.keys((await data(page)).trash ?? {})).toEqual(["a"]);
   expect(await page.evaluate(() => window.__tote.backend.trashedText("a"))).toBe("첫 줄\n");
   await expect(memoList(page)).toBeFocused();
@@ -175,7 +189,7 @@ test("⇧F10 and the menu key open the row's context menu, as a right click does
 
   await pick(page, "rename");
   await page.keyboard.press("Shift+F10");
-  const input = page.locator(".modal input");
+  const input = page.locator(MODAL_INPUT);
   await expect(input).toBeFocused();
   await input.fill("라.md");
   await input.press("Enter");
@@ -220,7 +234,7 @@ test("a memo open in a tab trashed from ⇧F10 leaves the keys on the list", asy
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Shift+F10");
   await expect(option(page, "나.md")).toHaveCount(0);
-  await expect(page.locator(".tab")).toHaveCount(0);
+  await expect(page.locator(TAB)).toHaveCount(0);
   await expect(memoList(page)).toBeFocused();
   expect(await current(page)).toBe("다.md");
 });
@@ -244,7 +258,7 @@ test("⌘click adds and takes out, ⇧click picks a run, and neither opens", asy
   expect(await pickedNames(page)).toEqual(["나.md", "다.md"]);
   await option(page, "라.md").click({ modifiers: ["Shift"] });
   expect(await pickedNames(page)).toEqual(["다.md", "라.md"]);
-  await expect(page.locator(".tab")).toHaveCount(1);
+  await expect(page.locator(TAB)).toHaveCount(1);
   await expect(activeTab(page)).toHaveText("가");
   // Several picked: the rows show it whether or not the list has the keys.
   await page.locator(".cm-content").click();
@@ -461,25 +475,19 @@ test("⌘⌫ in the trash list asks before it removes for good, and the keys com
   await trashList(page).focus();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Meta+Backspace");
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.locator("p")).toHaveText([
-    "‘회의록.md’ 메모를 영구 삭제할까요?",
-    "되돌릴 수 없습니다.",
-  ]);
+  const dialog = page.locator(CONFIRM);
+  await expectAsked(dialog, ["‘회의록.md’ 메모를 영구 삭제할까요?", "되돌릴 수 없습니다."]);
   await expect(dialog.getByRole("button", { name: "취소" })).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.locator(".modal")).toHaveCount(0);
+  await expect(page.locator(MODAL)).toHaveCount(0);
   expect(Object.keys((await data(page)).trash ?? {}).sort()).toEqual(["t", "u", "v"]);
   await expect(trashList(page)).toBeFocused();
 
   await page.keyboard.press("Shift+ArrowDown");
   await page.keyboard.press("Meta+Backspace");
-  await expect(dialog.locator("p")).toHaveText([
-    "메모 2개를 영구 삭제할까요?",
-    "되돌릴 수 없습니다.",
-  ]);
+  await expectAsked(dialog, ["메모 2개를 영구 삭제할까요?", "되돌릴 수 없습니다."]);
   await dialog.getByRole("button", { name: "영구 삭제" }).click();
-  await expect(page.locator(".modal")).toHaveCount(0);
+  await expect(page.locator(MODAL)).toHaveCount(0);
   expect(Object.keys((await data(page)).trash ?? {})).toEqual(["v"]);
   await expect(page.getByRole("option")).toHaveCount(1);
 });
@@ -493,7 +501,7 @@ test("the trash list's menu acts on every row picked", async ({ page }) => {
   await pick(page, "restore");
   await option(page, "회의록.md").click({ modifiers: ["Meta"] });
   await option(page, "셋째.md").click({ modifiers: ["Meta"] });
-  await expect(page.locator(".tab")).toHaveCount(0);
+  await expect(page.locator(TAB)).toHaveCount(0);
   await option(page, "셋째.md").click({ button: "right" });
   await expect(page.getByRole("option")).toHaveCount(1);
   expect(await lastMenu(page)).toEqual(["복원", "", "영구 삭제"]);
@@ -503,7 +511,7 @@ test("the trash list's menu acts on every row picked", async ({ page }) => {
 
   await pick(page, "purge");
   await option(page, "다른.md").click({ button: "right" });
-  await page.getByRole("dialog").getByRole("button", { name: "영구 삭제" }).click();
+  await page.locator(CONFIRM).getByRole("button", { name: "영구 삭제" }).click();
   await expect(page.getByRole("option")).toHaveCount(0);
 });
 
@@ -521,8 +529,9 @@ test("the versions dialog picks with ↑↓ and restores with Enter", async ({ p
   await expect(page.locator(".cm-content")).toHaveText("v3");
   await menu(page, "versions");
   const list = page.getByRole("listbox", { name: "버전" });
-  await expect(list).toBeFocused();
-  const preview = page.locator(".version-preview");
+  // The list has the keys itself, or its row does (React's).
+  await expect(drawnWithReact("dialogs") ? list.locator(":focus") : list).toBeFocused();
+  const preview = page.locator(VERSION_TEXT);
   await expect(preview).toHaveText("v2");
   await expect(list.getByRole("option", { selected: true })).toHaveText("2026-10-12 10:10:00");
   await page.keyboard.press("ArrowDown");
@@ -533,7 +542,7 @@ test("the versions dialog picks with ↑↓ and restores with Enter", async ({ p
   await page.keyboard.press("End");
   await expect(preview).toHaveText("v1");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".modal")).toHaveCount(0);
+  await expect(page.locator(MODAL)).toHaveCount(0);
   await expect(page.locator(".cm-content")).toHaveText("v1");
 });
 
@@ -546,27 +555,28 @@ test("the status bar's language is a button, and the picker goes by ↑↓ and E
   await expect(button).toBeEnabled();
   await button.focus();
   await page.keyboard.press("Enter");
-  const input = page.getByRole("combobox");
+  const input = page.locator(PICKER_INPUT);
   await expect(input).toBeFocused();
-  const picker = page.getByRole("listbox", { name: "언어" });
-  const names = await picker.getByRole("option").allTextContents();
+  const picked = page.locator(PICKED_LANGUAGE);
+  const names = await page.locator(LANGUAGE).allTextContents();
   const next = names[names.indexOf("Shell Script") + 1];
-  await expect(picker.getByRole("option", { selected: true })).toHaveText("Shell Script");
+  await expect(picked).toHaveText("Shell Script");
   await page.keyboard.press("ArrowDown");
-  await expect(picker.getByRole("option", { selected: true })).toHaveText(next);
-  await expect(input).toHaveAttribute(
-    "aria-activedescendant",
-    (await picker.getByRole("option", { selected: true }).getAttribute("id"))!,
-  );
+  await expect(picked).toHaveText(next);
+  if (!drawnWithReact("dialogs"))
+    await expect(input).toHaveAttribute(
+      "aria-activedescendant",
+      (await picked.getAttribute("id"))!,
+    );
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: `언어: ${next}` })).toBeVisible();
 
   // Typed into, the first shown is marked; ↑ at the top stays there.
   await page.getByRole("button", { name: `언어: ${next}` }).click();
-  await page.getByRole("combobox").fill("pyth");
-  await expect(picker.getByRole("option", { selected: true })).toHaveText("Python");
+  await page.locator(PICKER_INPUT).fill("pyth");
+  await expect(picked).toHaveText("Python");
   await page.keyboard.press("ArrowUp");
-  await expect(picker.getByRole("option", { selected: true })).toHaveText("Python");
+  await expect(picked).toHaveText("Python");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "언어: Python" })).toBeVisible();
 });
@@ -577,10 +587,10 @@ test("with nothing typed the picker's Enter keeps the language, and ↓ moves of
   await start(page, { memos: { a: fakeMemo("script.sh", "echo hi") } });
   await option(page, "script.sh").click();
   await page.getByRole("button", { name: "언어: Shell Script" }).click();
-  const picker = page.getByRole("listbox", { name: "언어" });
-  await expect(picker.getByRole("option", { selected: true })).toHaveText("Shell Script");
+  const picked = page.locator(PICKED_LANGUAGE);
+  await expect(picked).toHaveText("Shell Script");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".modal")).toHaveCount(0);
+  await expect(page.locator(MODAL)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "언어: Shell Script" })).toBeVisible();
 });
 
@@ -659,10 +669,10 @@ test("⌘⌫ held down in the trash list asks once", async ({ page }) => {
   await page.keyboard.down("Backspace");
   await page.keyboard.up("Backspace");
   await page.keyboard.up("Meta");
-  await expect(page.getByRole("dialog")).toHaveCount(1);
-  await expect(page.getByRole("dialog").getByRole("button", { name: "취소" })).toBeFocused();
+  await expect(page.locator(CONFIRM)).toHaveCount(1);
+  await expect(page.locator(CONFIRM).getByRole("button", { name: "취소" })).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(CONFIRM)).toHaveCount(0);
   expect(Object.keys((await data(page)).trash ?? {}).sort()).toEqual(["t", "u"]);
 });
 

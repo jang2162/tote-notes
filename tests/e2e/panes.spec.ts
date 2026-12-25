@@ -3,6 +3,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { fakeFile, fakeMemo } from "../../src/backend/fake";
 import type { OutsideChange } from "../../src/backend/types";
 import {
+  ACTIVE_TITLE,
+  TAB,
+  TAB_BAR,
+  TAB_TITLE,
+  expectTab,
   layoutSession,
   menu,
   paneSession,
@@ -23,9 +28,8 @@ const TOO_NARROW = "창이 좁아 분할할 수 없습니다";
 
 const panes = (page: Page) => page.locator(".pane");
 const pane = (page: Page, index: number) => panes(page).nth(index);
-const titles = (page: Page, index: number) => pane(page, index).locator(".tab .tab-title");
-const activeTitle = (page: Page, index: number) =>
-  pane(page, index).locator(".tab.active .tab-title");
+const titles = (page: Page, index: number) => pane(page, index).locator(TAB_TITLE);
+const activeTitle = (page: Page, index: number) => pane(page, index).locator(ACTIVE_TITLE);
 const editor = (page: Page, index: number) => pane(page, index).locator(".cm-content");
 const memoTab = (memoId: string, selection?: number) =>
   selection === undefined
@@ -277,7 +281,7 @@ test("a memo already open in another pane is focused there, not opened twice", a
   await expect(editor(page, 1)).toHaveText("셋째");
   await expect(editor(page, 1)).toBeFocused();
   await expect(titles(page, 0)).toHaveText(["가"]);
-  await expect(page.locator(".tab")).toHaveCount(3);
+  await expect(page.locator(TAB)).toHaveCount(3);
 });
 
 test("a search result in a memo of another pane opens there at the match", async ({ page }) => {
@@ -293,7 +297,7 @@ test("a search result in a memo of another pane opens there at the match", async
   await expect(pane(page, 1)).toHaveClass(/\bfocused\b/);
   await expect(editor(page, 1)).toBeFocused();
   await expect(page.locator(".status-position")).toHaveText("줄 2, 열 3");
-  await expect(page.locator(".tab")).toHaveCount(2);
+  await expect(page.locator(TAB)).toHaveCount(2);
 });
 
 test("leaving a pane retitles its memo", async ({ page }) => {
@@ -439,7 +443,7 @@ test("a session listing one memo in two panes restores it once", async ({ page }
   await expect(panes(page)).toHaveCount(2);
   await expect(titles(page, 0)).toHaveText(["가", "나"]);
   await expect(titles(page, 1)).toHaveText(["다"]);
-  await expect(page.locator(".tab")).toHaveCount(3);
+  await expect(page.locator(TAB)).toHaveCount(3);
 });
 
 test("widths keep their ratios in a window too narrow for them", async ({ page }) => {
@@ -923,7 +927,7 @@ test("the old right-edge drop target is gone", async ({ page }) => {
     session: JSON.stringify({ version: 1, activeTab: 0, tabs: [memoTab("a"), memoTab("b")] }),
   });
   await expect(titles(page, 0)).toHaveText(["가", "나"]);
-  const from = (await pane(page, 0).locator(".tab", { hasText: "나" }).boundingBox())!;
+  const from = (await pane(page, 0).locator(TAB, { hasText: "나" }).boundingBox())!;
   const area = await areaBox(page);
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
@@ -951,17 +955,17 @@ test("an empty pane says how to start and its button makes a memo there", async 
   await page.setViewportSize({ width: 1280, height: 720 });
   await start(page, { memos, session: paneSession([[memoTab("a")], []], { focusedPane: 0 }) });
   const [left, right] = await panesByPosition(page);
-  await expect(left.locator(".tab")).toHaveCount(1);
+  await expect(left.locator(TAB)).toHaveCount(1);
   const help = right.locator(".editor-placeholder");
   await expect(help.locator("p")).toHaveText([EMPTY_TITLE]);
   await expect(help.locator("button")).toHaveText(EMPTY_NEW_MEMO);
   await expect(help.locator("button")).toHaveAttribute("title", EMPTY_HINT);
   await help.locator("button").click();
-  await expect(right.locator(".tab")).toHaveCount(1);
+  await expect(right.locator(TAB)).toHaveCount(1);
   await expect(right).toHaveClass(/\bfocused\b/);
   await expect(right.locator(".cm-content")).toBeFocused();
-  await expect(left.locator(".tab .tab-title")).toHaveText(["가"]);
-  await expect(left.locator(".tab")).toHaveCount(1);
+  await expect(left.locator(TAB_TITLE)).toHaveText(["가"]);
+  await expect(left.locator(TAB)).toHaveCount(1);
 });
 
 test("a window's only pane shows the same help", async ({ page }) => {
@@ -971,7 +975,7 @@ test("a window's only pane shows the same help", async ({ page }) => {
   await expect(help.locator("button")).toHaveText(EMPTY_NEW_MEMO);
   await expect(help.locator("button")).toHaveAttribute("title", EMPTY_HINT);
   await help.locator("button").click();
-  await expect(page.locator(".tab")).toHaveCount(1);
+  await expect(page.locator(TAB)).toHaveCount(1);
   await expect(page.locator(".cm-content")).toBeFocused();
 });
 
@@ -1069,21 +1073,21 @@ test("a double click on the tab bar's free space opens a new memo as the last ta
   await start(page, { memos, session: paneSession([[memoTab("a"), memoTab("b")]]) });
   await expect(titles(page, 0)).toHaveText(["가", "나"]);
   await expect(activeTitle(page, 0)).toHaveText("가");
-  const bar = pane(page, 0).locator(".tabbar");
+  const bar = pane(page, 0).locator(TAB_BAR);
   // The bar and its last tab, read in one go once two reads agree: a tab bar still being laid out
   // puts the free space somewhere else, or has no last tab for a moment.
   const read = () =>
-    bar.evaluate((el) => {
+    bar.evaluate((el, tab) => {
       const box = (of: Element) => {
         const { x, y, width, height } = of.getBoundingClientRect();
         return { x, y, width, height };
       };
-      const tabs = el.querySelectorAll(".tab");
+      const tabs = el.querySelectorAll(tab);
       return JSON.stringify({
         bar: box(el),
         last: tabs.length ? box(tabs[tabs.length - 1]) : null,
       });
-    });
+    }, TAB);
   let settled = "";
   await expect
     .poll(async () => {
@@ -1097,15 +1101,15 @@ test("a double click on the tab bar's free space opens a new memo as the last ta
   await bar.dblclick({
     position: { x: last.x + last.width + 20 - barBox.x, y: barBox.height / 2 },
   });
-  await expect(pane(page, 0).locator(".tab")).toHaveCount(3);
-  await expect(pane(page, 0).locator(".tab").nth(2)).toHaveClass(/\bactive\b/);
+  await expect(pane(page, 0).locator(TAB)).toHaveCount(3);
+  await expectTab(pane(page, 0).locator(TAB).nth(2), "active");
   await expect(editor(page, 0)).toBeFocused();
 });
 
 test("a double click on a tab opens nothing", async ({ page }) => {
   await start(page, { memos, session: paneSession([[memoTab("a"), memoTab("b")]]) });
   await expect(titles(page, 0)).toHaveText(["가", "나"]);
-  await pane(page, 0).locator(".tab", { hasText: "나" }).dblclick();
+  await pane(page, 0).locator(TAB, { hasText: "나" }).dblclick();
   await expect(activeTitle(page, 0)).toHaveText("나");
   await expect(titles(page, 0)).toHaveText(["가", "나"]);
   expect(await page.evaluate(() => Object.keys(window.__tote.backend.data.memos).length)).toBe(
@@ -1140,11 +1144,11 @@ test("a tab's menu splits it into a new pane below", async ({ page }) => {
     popupMenuPick: "split-tab-bottom",
   });
   await expect(titles(page, 0)).toHaveText(["가", "나"]);
-  await pane(page, 0).locator(".tab", { hasText: "나" }).click({ button: "right" });
+  await pane(page, 0).locator(TAB, { hasText: "나" }).click({ button: "right" });
   await expect(panes(page)).toHaveCount(2);
   const [top, bottom] = await panesByPosition(page);
-  await expect(top.locator(".tab .tab-title")).toHaveText(["가"]);
-  await expect(bottom.locator(".tab .tab-title")).toHaveText(["나"]);
+  await expect(top.locator(TAB_TITLE)).toHaveText(["가"]);
+  await expect(bottom.locator(TAB_TITLE)).toHaveText(["나"]);
   await expect(bottom).toHaveClass(/\bfocused\b/);
 });
 
@@ -1157,12 +1161,12 @@ test("a tab's menu splits it into a new pane on the left", async ({ page }) => {
     popupMenuPick: "split-tab-left",
   });
   await expect(titles(page, 1)).toHaveText(["나", "다"]);
-  await pane(page, 1).locator(".tab", { hasText: "다" }).click({ button: "right" });
+  await pane(page, 1).locator(TAB, { hasText: "다" }).click({ button: "right" });
   await expect(panes(page)).toHaveCount(3);
   const [first, second, third] = await panesByPosition(page);
-  await expect(first.locator(".tab .tab-title")).toHaveText(["가"]);
-  await expect(second.locator(".tab .tab-title")).toHaveText(["다"]);
-  await expect(third.locator(".tab .tab-title")).toHaveText(["나"]);
+  await expect(first.locator(TAB_TITLE)).toHaveText(["가"]);
+  await expect(second.locator(TAB_TITLE)).toHaveText(["다"]);
+  await expect(third.locator(TAB_TITLE)).toHaveText(["나"]);
 });
 
 test("a tab's menu splits a pane's only tab into an empty new pane", async ({ page }) => {
@@ -1173,11 +1177,11 @@ test("a tab's menu splits a pane's only tab into an empty new pane", async ({ pa
     popupMenuPick: "split-tab-right",
   });
   await expect(titles(page, 0)).toHaveText(["가"]);
-  await pane(page, 0).locator(".tab", { hasText: "가" }).click({ button: "right" });
+  await pane(page, 0).locator(TAB, { hasText: "가" }).click({ button: "right" });
   await expect(panes(page)).toHaveCount(2);
   const [left, right] = await panesByPosition(page);
-  await expect(left.locator(".tab .tab-title")).toHaveText(["가"]);
-  await expect(right.locator(".tab")).toHaveCount(0);
+  await expect(left.locator(TAB_TITLE)).toHaveText(["가"]);
+  await expect(right.locator(TAB)).toHaveCount(0);
   await expect(right.locator(".editor-placeholder")).toContainText(EMPTY_TITLE);
 });
 
@@ -1190,7 +1194,7 @@ test("a tab's menu in a narrow window says so and splits nothing", async ({ page
     popupMenuPick: "split-tab-right",
   });
   await expect(titles(page, 0)).toHaveText(["가", "나"]);
-  await pane(page, 0).locator(".tab", { hasText: "나" }).click({ button: "right" });
+  await pane(page, 0).locator(TAB, { hasText: "나" }).click({ button: "right" });
   await expect(page.locator(".status-message")).toHaveText(TOO_NARROW);
   await expect(panes(page)).toHaveCount(1);
   await expect(titles(page, 0)).toHaveText(["가", "나"]);
@@ -1199,8 +1203,8 @@ test("a tab's menu in a narrow window says so and splits nothing", async ({ page
 test("a press and a move on the tab bar's empty part start no drag", async ({ page }) => {
   await start(page, { memos, session: paneSession([[memoTab("a"), memoTab("b")]]) });
   await expect(titles(page, 0)).toHaveText(["가", "나"]);
-  const bar = (await pane(page, 0).locator(".tabbar").boundingBox())!;
-  const last = (await pane(page, 0).locator(".tab").last().boundingBox())!;
+  const bar = (await pane(page, 0).locator(TAB_BAR).boundingBox())!;
+  const last = (await pane(page, 0).locator(TAB).last().boundingBox())!;
   const x = (last.x + last.width + bar.x + bar.width) / 2;
   const y = bar.y + bar.height / 2;
   await page.mouse.move(x, y);

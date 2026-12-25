@@ -4,7 +4,7 @@ import { RECOVERED_NOTICE } from "../../src/app/docs";
 import { LINK_REFUSED, TASK_STALE } from "../../src/app/pane";
 import { fakeFile, fakeMemo } from "../../src/backend/fake";
 import { LINK_OUTSIDE, linkMissing } from "../../src/viewer/links";
-import { menu, ready, sessionPane, start } from "./helpers";
+import { ACTIVE_TAB, TAB, expectTab, menu, ready, sessionPane, start } from "./helpers";
 
 const PNG = Uint8Array.from(
   atob(
@@ -155,7 +155,7 @@ test("a memo imported from a tab in preview stays in preview", async ({ page }) 
   await menu(page, "toggle-preview");
   await expect(frame(page).locator("body h1")).toHaveText("가져옴");
   await menu(page, "import");
-  await expect(page.locator(".tab.active")).not.toHaveClass(/external/);
+  await expectTab(page.locator(ACTIVE_TAB), "external", false);
   await expect(frame(page).locator("body h1")).toHaveText("가져옴");
   await expect
     .poll(async () => (await sessionPane(page)).tabs.some((tab) => tab.mode === "preview"))
@@ -455,10 +455,10 @@ test("a link to a memo of the workspace opens it in a tab; one to no memo says s
   await expect(page.locator(".status-message")).toHaveText(LINK_OUTSIDE);
   await link("하위").click();
   await expect(page.locator(".status-message")).toHaveText(LINK_OUTSIDE);
-  await expect(page.locator(".tab")).toHaveCount(1);
+  await expect(page.locator(TAB)).toHaveCount(1);
   await link("준비").click();
-  await expect(page.locator(".tab.active")).toHaveText(/회의 준비/);
-  await expect(page.locator(".tab")).toHaveCount(2);
+  await expect(page.locator(ACTIVE_TAB)).toHaveText(/회의 준비/);
+  await expect(page.locator(TAB)).toHaveCount(2);
 });
 
 test("a web or mail link goes to the backend's open_link with its URL; javascript: and file: call nothing", async ({

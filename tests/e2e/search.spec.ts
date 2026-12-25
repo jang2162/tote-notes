@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { LONG_LINE_LIMIT } from "../../src/app/docs";
 import { fakeMemo } from "../../src/backend/fake";
-import { menu, paneSession, start } from "./helpers";
+import { ACTIVE_TITLE, menu, paneSession, start } from "./helpers";
 
 // The workspace search panel (spec 「워크스페이스 검색」) on the fake backend, whose search walks
 // the memos in seed order — so the groups arrive in that order here, unlike the app's.
@@ -67,7 +67,7 @@ test("results stream in grouped by memo and open at the match", async ({ page })
     "y",
   ]);
   await second.click();
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("다.txt");
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("다.txt");
   await expect(page.locator(".status-position")).toHaveText("줄 4, 열 3");
   await expect(page.locator(".cm-content")).toBeFocused();
 });
@@ -126,7 +126,7 @@ test("a result opens from the keyboard", async ({ page }) => {
   await expect(row).toHaveAttribute("role", "button");
   await row.focus();
   await page.keyboard.press("Enter");
-  await expect(page.locator(".tab.active .tab-title")).toHaveText("다.txt");
+  await expect(page.locator(ACTIVE_TITLE)).toHaveText("다.txt");
   await expect(page.locator(".status-position")).toHaveText("줄 2, 열 3");
 });
 
