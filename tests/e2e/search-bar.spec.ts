@@ -282,7 +282,7 @@ test("the labels say what each button does", async ({ page }) => {
     ["re", "정규식", ".*"],
     ["prev", "이전 결과", "↑"],
     ["next", "다음 결과", "↓"],
-    ["replace-toggle", "바꾸기 펼치기", "⇄"],
+    ["replace-toggle", "바꾸기 표시", "⇄"],
     ["close", "닫기", "×"],
   ];
   for (const [name, label, text] of labels) {

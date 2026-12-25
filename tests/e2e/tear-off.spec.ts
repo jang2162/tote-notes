@@ -14,11 +14,11 @@ import {
   writesSettled,
 } from "./helpers";
 
-// 「탭을 새 창으로 옮기기」 in one window on the fake backend: what leaves this window and what the
+// 「탭을 새 창으로 이동」 in one window on the fake backend: what leaves this window and what the
 // backend is handed (`data.tornOff`). tests/e2e/windows.spec.ts opens the new window too.
 
-const NOT_MOVED = "저장하지 못해 새 창으로 옮기지 않았습니다";
-const NOT_MOVED_WITH_BANNER = "충돌·삭제 알림이 떠 있어 새 창으로 옮기지 않았습니다";
+const NOT_MOVED = "새 창으로 이동하지 못했습니다. 먼저 메모를 저장하세요.";
+const NOT_MOVED_WITH_BANNER = "새 창으로 이동하지 못했습니다. 메모 위의 알림을 먼저 처리하세요.";
 const MOVE = "move-tab-to-new-window";
 const WRITE_FAILED = "no space left on device";
 
@@ -55,7 +55,7 @@ function outside(page: Page, ...changes: WorkspaceChange[]): Promise<void> {
   return page.evaluate((c) => window.__tote.backend.outside(c), change);
 }
 
-test("탭을 새 창으로 옮기기 saves the memo first and hands the tab over", async ({ page }) => {
+test("탭을 새 창으로 이동 saves the memo first and hands the tab over", async ({ page }) => {
   await typeInto(page);
   await menu(page, MOVE);
   await expect(page.locator(".tab")).toHaveCount(0);
@@ -140,7 +140,9 @@ test("a tab being torn off does not take its editor back when shown again", asyn
   await menu(page, MOVE);
   await away();
   await release();
-  await expect(page.locator(".status-message")).toHaveText(`작업을 마치지 못했습니다: ${refused}`);
+  await expect(page.locator(".status-message")).toHaveText(
+    `작업을 완료하지 못했습니다: ${refused}`,
+  );
   await expect(page.locator(".cm-content")).toHaveAttribute("contenteditable", "true");
   await page.locator(".cm-content").click();
   await page.keyboard.press("Meta+ArrowDown");
@@ -170,7 +172,7 @@ test("a tab whose window is closing or switching stays and says why in words", a
   });
   await menu(page, MOVE);
   await expect(page.locator(".status-message")).toHaveText(
-    "창을 닫거나 바꾸는 중이라 탭을 옮기지 못했습니다",
+    "탭을 이동하지 못했습니다. 창을 닫거나 전환하는 중입니다.",
   );
   await expect(page.locator(".tab")).toHaveCount(1);
 });
@@ -184,7 +186,9 @@ test("a tab the backend does not take stays editable and says why", async ({ pag
     window.__tote.backend.data.places!["memo:a"] = "ws-9";
   });
   await menu(page, MOVE);
-  await expect(page.locator(".status-message")).toHaveText(`작업을 마치지 못했습니다: ${refused}`);
+  await expect(page.locator(".status-message")).toHaveText(
+    `작업을 완료하지 못했습니다: ${refused}`,
+  );
   await expect(page.locator(".tab")).toHaveCount(1);
   await page.keyboard.insertText("!");
   await expect(page.locator(".cm-content")).toHaveText("우유 계란!");
@@ -279,7 +283,7 @@ test("a tab never shown moves without being read", async ({ page }) => {
   expect(tornOff![0].tab).toMatchObject({ kind: "memo", memoId: "a" });
 });
 
-test("the tab's context menu offers 탭을 새 창으로 옮기기", async ({ page }) => {
+test("the tab's context menu offers 탭을 새 창으로 이동", async ({ page }) => {
   await start(page, { memos: { a: fakeMemo("가.md", "첫째"), b: fakeMemo("나.md", "둘째") } });
   await page.locator(".memo-row", { hasText: "가" }).click();
   await page.locator(".memo-row", { hasText: "나" }).click();
@@ -290,15 +294,15 @@ test("the tab's context menu offers 탭을 새 창으로 옮기기", async ({ pa
     .poll(async () => (await data(page)).popupMenus)
     .toEqual([
       [
-        { id: "split-tab-left", text: "왼쪽으로 나누기" },
-        { id: "split-tab-right", text: "오른쪽으로 나누기" },
-        { id: "split-tab-top", text: "위로 나누기" },
-        { id: "split-tab-bottom", text: "아래로 나누기" },
-        { id: MOVE, text: "탭을 새 창으로 옮기기" },
+        { id: "split-tab-left", text: "왼쪽으로 분할" },
+        { id: "split-tab-right", text: "오른쪽으로 분할" },
+        { id: "split-tab-top", text: "위로 분할" },
+        { id: "split-tab-bottom", text: "아래로 분할" },
+        { id: MOVE, text: "탭을 새 창으로 이동" },
         // The file's (conveniences spec 「메뉴」).
         { id: "", text: "", separator: true },
         { id: "duplicate", text: "복제" },
-        { id: "reveal-in-finder", text: "Finder 에서 보기" },
+        { id: "reveal-in-finder", text: "Finder에서 보기" },
         { id: "copy-path", text: "경로 복사" },
       ],
     ]);

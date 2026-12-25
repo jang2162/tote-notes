@@ -5,18 +5,18 @@ import { eachInTurn, moveSummary, trashSummary } from "./list-actions";
 describe("trashSummary", () => {
   it("counts what went, even one", () => {
     expect(trashSummary(["trashed"])).toEqual({
-      text: "1개를 휴지통으로 옮겼습니다",
+      text: "1개를 휴지통으로 이동했습니다",
       tone: "normal",
     });
     expect(trashSummary(["trashed", "other", "trashed"])).toEqual({
-      text: "2개를 휴지통으로 옮겼습니다",
+      text: "2개를 휴지통으로 이동했습니다",
       tone: "normal",
     });
   });
 
   it("says what stayed for want of a save, as an error", () => {
     expect(trashSummary(["trashed", "unsaved"])).toEqual({
-      text: "1개를 휴지통으로 옮겼습니다 · 1개는 저장하지 못해 옮기지 않았습니다",
+      text: "1개를 휴지통으로 이동했습니다. 1개는 저장하지 못해 이동하지 않았습니다.",
       tone: "error",
     });
   });
@@ -31,14 +31,14 @@ describe("trashSummary", () => {
 describe("moveSummary", () => {
   it("counts what moved and names where", () => {
     expect(moveSummary(["moved", "moved"], "개인")).toEqual({
-      text: "2개를 개인으로 옮겼습니다",
+      text: "2개를 개인으로 이동했습니다",
       tone: "normal",
     });
   });
 
   it("says how many did not, as an error", () => {
     expect(moveSummary(["moved", "kept", "other"], "회사")).toEqual({
-      text: "1개를 회사로 옮겼습니다 · 1개는 옮기지 못했습니다",
+      text: "1개를 회사로 이동했습니다. 1개는 이동하지 못했습니다.",
       tone: "error",
     });
     expect(moveSummary(["kept"], "회사")).toBeNull();

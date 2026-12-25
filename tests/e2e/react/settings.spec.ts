@@ -127,7 +127,7 @@ test("each switch, picker and field saves its own setting at once", async ({ pag
   await start(page);
   const patches = await trackPatches(page);
   const dialog = await openSection(page, "모양");
-  await switchBox(dialog, "줄번호 표시").click();
+  await switchBox(dialog, "줄 번호 표시").click();
   await dialog.getByRole("combobox", { name: "들여쓰기" }).selectOption({ label: "탭" });
   const size = dialog.getByRole("spinbutton", { name: "글꼴 크기" });
   await size.fill("18");
@@ -162,8 +162,8 @@ test("a save that fails is said under its own row, the switch goes back, and the
   await start(page);
   const dialog = await openSection(page, "모양");
   const patches = await trackPatches(page, 2);
-  const lineNumbers = dialog.getByRole("switch", { name: "줄번호 표시" });
-  await switchBox(dialog, "줄번호 표시").click();
+  const lineNumbers = dialog.getByRole("switch", { name: "줄 번호 표시" });
+  await switchBox(dialog, "줄 번호 표시").click();
   await expect(dialog.getByText("오류: 디스크가 가득 찼습니다")).toHaveCount(1);
   await expect(lineNumbers).toBeChecked();
   await expect(lineNumbers).toHaveAccessibleDescription("오류: 디스크가 가득 찼습니다");
@@ -236,7 +236,7 @@ test("the trash's days: 0 goes back rather than up to 1, and off keeps them for 
   const patches = await trackPatches(page);
   await menu(page, "settings");
   const dialog = settingsDialog(page);
-  const days = dialog.getByRole("spinbutton", { name: "메모를 영구 삭제할 때까지" });
+  const days = dialog.getByRole("spinbutton", { name: "보관 기간" });
   const auto = switchBox(dialog, "휴지통 자동 비우기");
   await expect(days).toHaveValue("60");
   await days.fill("0");
@@ -285,7 +285,7 @@ test("the days go on counting after a look at another section, or a switch flipp
       return save(patch);
     };
   });
-  await dialog.getByRole("spinbutton", { name: "메모를 영구 삭제할 때까지" }).fill("90");
+  await dialog.getByRole("spinbutton", { name: "보관 기간" }).fill("90");
   await auto.click();
   await auto.click();
   await expect
@@ -303,7 +303,7 @@ test("a value typed is saved when another section is pressed", async ({ page }) 
   const dialog = await openSection(page, "모양");
   await dialog.getByRole("spinbutton", { name: "글꼴 크기" }).fill("18");
   await section(dialog, "일반");
-  await dialog.getByRole("spinbutton", { name: "메모를 영구 삭제할 때까지" }).fill("45");
+  await dialog.getByRole("spinbutton", { name: "보관 기간" }).fill("45");
   await section(dialog, "모양");
   await dialog.getByRole("textbox", { name: "글꼴" }).fill("Menlo");
   await section(dialog, "확장");
@@ -383,7 +383,7 @@ test("an installed theme colours the React parts the moment it is picked", async
   // Not the variables alone: a switch that is on is painted in the accent.
   await expect
     .poll(() =>
-      switchBox(dialog, "줄번호 표시").evaluate((label) =>
+      switchBox(dialog, "줄 번호 표시").evaluate((label) =>
         [...label.querySelectorAll("*")].map((el) => getComputedStyle(el).backgroundColor),
       ),
     )
@@ -403,16 +403,16 @@ test("an extension is installed, replaced, switched off and removed, each asked 
   await start(page, {
     packages: { "/pkg/night.vsix": PKG, "/pkg/night2.vsix": { ...PKG, version: "2.0.0" } },
     picks: ["/pkg/night.vsix", "/pkg/night2.vsix"],
-    problems: [{ path: "/ext/broken@1.0.0", message: "package.json 을 읽을 수 없습니다" }],
+    problems: [{ path: "/ext/broken@1.0.0", message: "package.json을 불러오지 못했습니다" }],
   });
   const dialog = await openSection(page, "확장");
   await expect(dialog.getByRole("listitem")).toHaveText([
-    "/ext/broken@1.0.0: package.json 을 읽을 수 없습니다",
+    "/ext/broken@1.0.0: package.json을 불러오지 못했습니다",
   ]);
   await dialog.getByRole("button", { name: "파일에서 설치…" }).click();
   await expect(dialog.getByText("someone.night@1.0.0")).toBeVisible();
   await dialog.getByRole("button", { name: "파일에서 설치…" }).click();
-  const replace = page.getByRole("dialog", { name: /someone.night 1.0.0 이\(가\) 이미 설치돼/ });
+  const replace = page.getByRole("dialog", { name: /설치된 someone.night 1.0.0 확장을 교체/ });
   await replace.getByRole("button", { name: "교체" }).click();
   await expect(dialog.getByText("someone.night@2.0.0")).toBeVisible();
   const on = dialog.getByRole("switch", { name: "Night Theme" });
@@ -429,7 +429,7 @@ test("an extension is installed, replaced, switched off and removed, each asked 
   const remove = dialog.getByRole("button", { name: "Night Theme 제거" });
   await remove.focus();
   await page.keyboard.press("Enter");
-  const question = page.getByRole("alertdialog", { name: "Night Theme 을(를) 제거할까요?" });
+  const question = page.getByRole("alertdialog", { name: "‘Night Theme’ 확장을 제거할까요?" });
   await expect(question.getByRole("button", { name: "취소" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(question).toHaveCount(0);
@@ -438,8 +438,8 @@ test("an extension is installed, replaced, switched off and removed, each asked 
   await question.getByRole("button", { name: "제거" }).click();
   await expect(dialog.getByText("someone.night@2.0.0")).toHaveCount(0);
 
-  await dialog.getByText("번들 우선").click();
-  await expect(dialog.getByRole("radio", { name: "번들 우선" })).toBeChecked();
+  await dialog.getByText("기본 확장 우선").click();
+  await expect(dialog.getByRole("radio", { name: "기본 확장 우선" })).toBeChecked();
   await expect.poll(async () => (await settings(page)).extensions.precedence).toBe("bundled");
 });
 
@@ -476,18 +476,18 @@ test("the bundled extensions have nothing to press, a broken one is listed, and 
   page,
 }) => {
   await start(page, {
-    problems: [{ path: "/ext/broken@1.0.0", message: "package.json 을 읽을 수 없습니다" }],
+    problems: [{ path: "/ext/broken@1.0.0", message: "package.json을 불러오지 못했습니다" }],
   });
   const dialog = await openSection(page, "확장");
   await expect(dialog.getByText("Tote Notes 기본 테마")).toBeVisible();
   await expect(dialog.getByRole("switch")).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: /제거/ })).toHaveCount(0);
   await expect(dialog.getByRole("listitem")).toHaveText([
-    "/ext/broken@1.0.0: package.json 을 읽을 수 없습니다",
+    "/ext/broken@1.0.0: package.json을 불러오지 못했습니다",
   ]);
-  await expect(dialog.getByRole("radio", { name: "사용자 설치 우선" })).toBeChecked();
-  await dialog.getByRole("radio", { name: "사용자 설치 우선" }).focus();
+  await expect(dialog.getByRole("radio", { name: "직접 설치한 확장 우선" })).toBeChecked();
+  await dialog.getByRole("radio", { name: "직접 설치한 확장 우선" }).focus();
   await page.keyboard.press("ArrowRight");
-  await expect(dialog.getByRole("radio", { name: "번들 우선" })).toBeChecked();
+  await expect(dialog.getByRole("radio", { name: "기본 확장 우선" })).toBeChecked();
   await expect.poll(async () => (await settings(page)).extensions.precedence).toBe("bundled");
 });

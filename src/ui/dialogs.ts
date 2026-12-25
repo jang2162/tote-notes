@@ -187,7 +187,13 @@ function button(label: string, onClick: () => void, className = ""): HTMLButtonE
 /** A yes/no question; Escape and 「취소」 answer false. With `tone` "danger" the yes is for
  * something that cannot be undone: it is styled as 「저장하지 않음」 is, and 「취소」 takes the focus,
  * so a stray Enter keeps what is there. */
-export async function confirm(message: string, okLabel: string, tone?: "danger"): Promise<boolean> {
+export async function confirm(
+  message: string,
+  okLabel: string,
+  tone?: "danger",
+  /** What the yes takes away, under the question. */
+  detail?: string,
+): Promise<boolean> {
   const answer = await modal<boolean>((close) => {
     const cancel = button("취소", () => close(false));
     if (tone === "danger") cancel.dataset.autofocus = "";
@@ -195,6 +201,7 @@ export async function confirm(message: string, okLabel: string, tone?: "danger")
       "div",
       { class: "modal confirm", role: "dialog" },
       h("p", { textContent: message }),
+      detail ? h("p", { class: "modal-note", textContent: detail }) : null,
       h(
         "div",
         { class: "modal-buttons" },
@@ -213,12 +220,12 @@ export async function askUnsaved(name: string): Promise<UnsavedChoice> {
     h(
       "div",
       { class: "modal", role: "dialog" },
-      h("p", { textContent: `「${name}」의 바뀐 내용을 저장할까요?` }),
-      h("p", { class: "modal-note", textContent: "저장하지 않으면 바뀐 내용이 사라집니다." }),
+      h("p", { textContent: `‘${name}’의 변경 사항을 저장할까요?` }),
+      h("p", { class: "modal-note", textContent: "저장하지 않으면 변경 사항이 사라집니다." }),
       h(
         "div",
         { class: "modal-buttons" },
-        button("저장하지 않음", () => close("discard"), "danger"),
+        button("변경 사항 버리기", () => close("discard"), "danger"),
         button("취소", () => close("cancel")),
         button("저장", () => close("save"), "primary"),
       ),
@@ -227,7 +234,11 @@ export async function askUnsaved(name: string): Promise<UnsavedChoice> {
   return choice ?? "cancel";
 }
 
-export function promptText(message: string, initial: string): Promise<string | null> {
+export function promptText(
+  message: string,
+  initial: string,
+  okLabel: string,
+): Promise<string | null> {
   return modal<string>((close) => {
     const input = h("input", { value: initial });
     input.spellcheck = false;
@@ -250,7 +261,7 @@ export function promptText(message: string, initial: string): Promise<string | n
         "div",
         { class: "modal-buttons" },
         button("취소", () => close(null)),
-        button("확인", () => close(input.value), "primary"),
+        button(okLabel, () => close(input.value), "primary"),
       ),
     );
   });
@@ -268,14 +279,14 @@ export function pickLanguage(
   currentId: string | null,
 ): Promise<LanguageInfo | null> {
   return modal<LanguageInfo>((close) => {
-    const input = h("input", { placeholder: "언어 이름" });
+    const input = h("input", { placeholder: "언어 검색" });
     input.spellcheck = false;
     const listId = `language-list-${++pickers}`;
     const list = h("ul", { class: "picker-list", id: listId });
     list.setAttribute("role", "listbox");
     list.setAttribute("aria-label", "언어");
     input.setAttribute("role", "combobox");
-    input.setAttribute("aria-label", "언어 이름");
+    input.setAttribute("aria-label", "언어 검색");
     input.setAttribute("aria-expanded", "true");
     input.setAttribute("aria-autocomplete", "list");
     input.setAttribute("aria-controls", listId);

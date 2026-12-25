@@ -103,7 +103,7 @@ impl Workspace {
         self.write_file(id, &file, contents)
     }
 
-    /// `write_memo` whatever the file holds: the person chose their text over it (「내 버전」,
+    /// `write_memo` whatever the file holds: the person chose their text over it (「내 변경 사항 사용」,
     /// 「다시 저장」). The file as it is now is held from here on, whether or not the write goes
     /// through: the choice was about this version of it, so the retry of a write that failed is
     /// an ordinary save — still over this version, and refused once the file has changed again.
@@ -879,7 +879,7 @@ mod tests {
         assert!(!ws.take_changed(), "nothing was written");
         // Asked again, the answer is the same: the refusal did not make the file tote's.
         assert!(refused(ws.write_memo(&memo.id, b"ours!")));
-        // 「내 버전」 writes over it, and the saves after that are tote's own again.
+        // 「내 변경 사항 사용」 writes over it, and the saves after that are tote's own again.
         ws.overwrite_memo(&memo.id, b"ours!").unwrap();
         assert_eq!(on_disk(&ws, &memo.file), "ours!");
         ws.write_memo(&memo.id, b"ours!!").unwrap();
@@ -901,7 +901,7 @@ mod tests {
         let memo = ws.create_memo("md", b"ours").unwrap();
         let path = ws.root().join(&memo.file);
         let lock = |mode| fs::set_permissions(&path, fs::Permissions::from_mode(mode)).unwrap();
-        // 「내 버전」 over another app's text, and the write fails.
+        // 「내 변경 사항 사용」 over another app's text, and the write fails.
         elsewhere(&ws, &memo.file, "theirs");
         lock(0o444);
         assert!(ws.overwrite_memo(&memo.id, b"ours!").is_err());

@@ -47,8 +47,8 @@ test("closing an edited external file asks first", async ({ page }) => {
   await page.getByRole("button", { name: "취소" }).click();
   await expect(page.locator(".tab")).toHaveCount(1);
   await menu(page, "close-tab");
-  await expect(page.getByRole("button", { name: "버리기" })).toHaveCount(0);
-  await page.getByRole("button", { name: "저장하지 않음" }).click();
+  await expect(page.getByRole("button", { name: "버리기", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "변경 사항 버리기" }).click();
   await expect(page.locator(".tab")).toHaveCount(0);
   expect(await page.evaluate(() => window.__tote.backend.fileText("/x/a.sh"))).toBe("old");
   expect(await page.evaluate(() => window.__tote.backend.data.drafts)).toEqual({});
@@ -163,7 +163,7 @@ test("a file that is not text shows a placeholder", async ({ page }) => {
   });
   await menu(page, "open-file");
   // A text file whose bytes are not text: reading it again would fail the same way.
-  await expect(page.locator(".editor-placeholder p")).toHaveText("텍스트로 열 수 없음");
+  await expect(page.locator(".editor-placeholder p")).toHaveText("텍스트로 열 수 없는 파일입니다");
   await expect(page.getByRole("button", { name: "텍스트로 열기" })).toHaveCount(0);
 });
 
@@ -190,7 +190,7 @@ test("a video named .ts sent by a tote command says it is not text, its bytes ne
     backend.poke();
   });
   await expect(page.locator(".tab.active .tab-title")).toHaveText("녹화.ts");
-  await expect(page.locator(".editor-placeholder p")).toHaveText("텍스트로 열 수 없음");
+  await expect(page.locator(".editor-placeholder p")).toHaveText("텍스트로 열 수 없는 파일입니다");
   await expect(page.getByRole("button", { name: "텍스트로 열기" })).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { sent: number[] }).sent)).toEqual([]);
   // A TypeScript `.ts` beside it is text and opens.
@@ -217,7 +217,7 @@ test("a video named .ts over 100MB says it is not text instead of being scanned"
     backend.data.pending = [{ kind: "external", path: "/x/큰녹화.ts" }];
     backend.poke();
   });
-  await expect(page.locator(".editor-placeholder p")).toHaveText("텍스트로 열 수 없음");
+  await expect(page.locator(".editor-placeholder p")).toHaveText("텍스트로 열 수 없는 파일입니다");
   await expect(page.locator(".large-text")).toHaveCount(0);
 });
 
@@ -233,10 +233,12 @@ test("an open file another app turns into a video shows it is not text", async (
     },
     [fakeFile(VIDEO)] as const,
   );
-  await expect(page.locator(".editor-placeholder p")).toHaveText("텍스트로 열 수 없음");
+  await expect(page.locator(".editor-placeholder p")).toHaveText("텍스트로 열 수 없는 파일입니다");
 });
 
-test("디스크 버전 of an edited file turned into a video shows it is not text", async ({ page }) => {
+test("파일 버전 사용 of an edited file turned into a video shows it is not text", async ({
+  page,
+}) => {
   await start(page, { files: { "/x/a.ts": fakeFile("let a;") }, picks: ["/x/a.ts"] });
   await menu(page, "open-file");
   await expect(page.locator(".cm-content")).toHaveText("let a;");
@@ -252,8 +254,8 @@ test("디스크 버전 of an edited file turned into a video shows it is not tex
     [fakeFile(VIDEO)] as const,
   );
   const banner = page.locator(".banner");
-  await banner.getByRole("button", { name: "디스크 버전" }).click();
-  await expect(page.locator(".editor-placeholder p")).toHaveText("텍스트로 열 수 없음");
+  await banner.getByRole("button", { name: "파일 버전 사용" }).click();
+  await expect(page.locator(".editor-placeholder p")).toHaveText("텍스트로 열 수 없는 파일입니다");
   await expect(banner).toBeHidden();
 });
 
@@ -263,7 +265,7 @@ test("a .txt that is not UTF-8 says so at once, without 텍스트로 열기", as
     picks: ["/x/latin1.txt"],
   });
   await menu(page, "open-file");
-  await expect(page.locator(".editor-placeholder p")).toHaveText("텍스트로 열 수 없음");
+  await expect(page.locator(".editor-placeholder p")).toHaveText("텍스트로 열 수 없는 파일입니다");
   await expect(page.getByRole("button", { name: "텍스트로 열기" })).toHaveCount(0);
 });
 
@@ -301,9 +303,9 @@ test("a non-text file with a viewer opens it; 텍스트로 열기 falls back to 
   });
   await menu(page, "open-file");
   // PDF has no bundled viewer: the placeholder stays, with the text fallback.
-  await expect(page.locator(".editor-placeholder p")).toHaveText("열 수 없음");
+  await expect(page.locator(".editor-placeholder p")).toHaveText("미리 볼 수 없는 파일입니다");
   await page.getByRole("button", { name: "텍스트로 열기" }).click();
-  await expect(page.locator(".editor-placeholder p")).toHaveText("텍스트로 열 수 없음");
+  await expect(page.locator(".editor-placeholder p")).toHaveText("텍스트로 열 수 없는 파일입니다");
   // Leaving the image tab takes its viewer down with its token; coming back brings a new one.
   await page.locator(".tab", { hasText: "사진.png" }).click();
   await expect(page.locator("iframe.viewer-frame")).toHaveCount(1);
@@ -324,7 +326,7 @@ const testViewer = (url: string) => ({
   url,
 });
 
-test("a viewer that fails in the app leaves 열 수 없음 and 텍스트로 열기, and its token goes", async ({
+test("a viewer that fails in the app leaves 미리 볼 수 없는 파일입니다 and 텍스트로 열기, and its token goes", async ({
   page,
 }) => {
   await start(page, {
@@ -333,7 +335,7 @@ test("a viewer that fails in the app leaves 열 수 없음 and 텍스트로 열�
     extraViewers: [testViewer("/tests/e2e/pages/viewers/failing.html")],
   });
   await menu(page, "open-file");
-  await expect(page.locator(".editor-placeholder p")).toHaveText("열 수 없음");
+  await expect(page.locator(".editor-placeholder p")).toHaveText("미리 볼 수 없는 파일입니다");
   await expect(page.getByRole("button", { name: "텍스트로 열기" })).toBeVisible();
   await expect(page.locator("iframe.viewer-frame")).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => window.__tote.backend.data.tokens)).toEqual({});
@@ -399,17 +401,17 @@ test("a draft whose file changed on disk opens with the conflict banner", async 
   await expect(page.locator(".cm-content")).toHaveText("mine");
   const banner = page.locator(".banner");
   await expect(banner.locator(".banner-text")).toHaveText(
-    "다른 앱이 이 파일을 바꿨습니다. 어느 쪽을 둘까요?",
+    "다른 앱에서 이 파일을 변경했습니다. 사용할 버전을 선택하세요.",
   );
   await expect(page.locator(".tab.active")).toHaveClass(/dirty/);
-  await banner.getByRole("button", { name: "디스크 버전" }).click();
+  await banner.getByRole("button", { name: "파일 버전 사용" }).click();
   await expect(page.locator(".cm-content")).toHaveText("v1");
   await expect(banner).toBeHidden();
   await expect(page.locator(".tab.active")).not.toHaveClass(/dirty/);
   expect(await page.evaluate(() => window.__tote.backend.data.drafts)).toEqual({});
 });
 
-test("내 버전 picked for a restored draft does not cover a change made after it", async ({
+test("내 변경 사항 사용 picked for a restored draft does not cover a change made after it", async ({
   page,
 }) => {
   await start(page, {
@@ -420,7 +422,7 @@ test("내 버전 picked for a restored draft does not cover a change made after 
   await menu(page, "open-file");
   await expect(page.locator(".cm-content")).toHaveText("mine");
   const banner = page.locator(".banner");
-  await banner.getByRole("button", { name: "내 버전" }).click();
+  await banner.getByRole("button", { name: "내 변경 사항 사용" }).click();
   await expect(banner).toBeHidden();
   await expect(page.locator(".tab.active")).toHaveClass(/dirty/);
   // Written again elsewhere, the watcher silent: this is not the version the choice was about.
@@ -432,7 +434,7 @@ test("내 버전 picked for a restored draft does not cover a change made after 
   );
   await menu(page, "save");
   await expect(banner.locator(".banner-text")).toHaveText(
-    "다른 앱이 이 파일을 바꿨습니다. 어느 쪽을 둘까요?",
+    "다른 앱에서 이 파일을 변경했습니다. 사용할 버전을 선택하세요.",
   );
   expect(await page.evaluate(() => window.__tote.backend.fileText("/x/a.sh"))).toBe("v2");
   await expect(page.locator(".cm-content")).toHaveText("mine");
@@ -458,13 +460,13 @@ test("⌘S over another app's text the watcher has not reported asks instead of 
   await menu(page, "save");
   const banner = page.locator(".banner");
   await expect(banner.locator(".banner-text")).toHaveText(
-    "다른 앱이 이 파일을 바꿨습니다. 어느 쪽을 둘까요?",
+    "다른 앱에서 이 파일을 변경했습니다. 사용할 버전을 선택하세요.",
   );
   expect(await page.evaluate(() => window.__tote.backend.fileText("/x/a.sh"))).toBe("v2");
   await expect(page.locator(".cm-content")).toHaveText("v1 mine");
   await expect(page.locator(".tab.active")).toHaveClass(/dirty/);
   await expect(page.locator(".status-message")).not.toHaveClass(/error/);
-  await banner.getByRole("button", { name: "내 버전" }).click();
+  await banner.getByRole("button", { name: "내 변경 사항 사용" }).click();
   await expect
     .poll(() => page.evaluate(() => window.__tote.backend.fileText("/x/a.sh")))
     .toBe("v1 mine");

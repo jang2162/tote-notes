@@ -30,7 +30,7 @@ async function record(dialog: Locator, name: string, accelerator?: string): Prom
   if (accelerator) await dialog.page().keyboard.press(accelerator);
 }
 
-test("a key recorded is saved as the whole map, and 되돌리기 brings the default back", async ({
+test("a key recorded is saved as the whole map, and 초기화 brings the default back", async ({
   page,
 }) => {
   const dialog = await startShortcuts(page);
@@ -46,7 +46,7 @@ test("a key recorded is saved as the whole map, and 되돌리기 brings the defa
   expect(await patches()).toEqual([
     { shortcuts: { "new-memo": "CmdOrCtrl+Shift+M" }, shortcutsExpected: {} },
   ]);
-  await dialog.getByRole("button", { name: "되돌리기" }).click();
+  await dialog.getByRole("button", { name: "초기화" }).click();
   await expect.poll(() => savedMap(page)).toEqual({});
   await expect(keys(dialog, "새 메모")).toHaveAccessibleName("새 메모 Command N");
 });
@@ -86,13 +86,15 @@ test("Backspace clears a shortcut, a letter alone is not one, and Esc calls the 
   expect(await savedMap(page)).toEqual({ save: null });
 });
 
-test("a key another command has offers 바꾸기, which swaps them in one save", async ({ page }) => {
+test("a key another command has offers 덮어쓰기, which swaps them in one save", async ({
+  page,
+}) => {
   const dialog = await startShortcuts(page);
   const patches = await trackPatches(page);
   await record(dialog, "이름 바꾸기", "Meta+N");
-  await expect(dialog.getByText("새 메모 에 이미 쓰고 있습니다")).toBeVisible();
+  await expect(dialog.getByText("‘새 메모’에서 사용 중입니다")).toBeVisible();
   expect(await patches()).toEqual([]);
-  await dialog.getByRole("button", { name: "바꾸기", exact: true }).click();
+  await dialog.getByRole("button", { name: "덮어쓰기", exact: true }).click();
   await expect.poll(() => savedMap(page)).toEqual({ "new-memo": null, rename: "CmdOrCtrl+N" });
   await expect(dialog.getByText("에 이미 쓰고 있습니다")).toHaveCount(0);
 });
@@ -104,13 +106,15 @@ test("fixed keys and global ones are refused, an editor key is saved with a warn
   await record(dialog, "새 메모", "Meta+Q");
   await expect(dialog.getByText(/에 고정된 단축키입니다/)).toBeVisible();
   await record(dialog, "새 메모", "Control+Alt+N");
-  await expect(dialog.getByText("전역 단축키 빠른 메모 에 쓰고 있습니다")).toBeVisible();
+  await expect(dialog.getByText("전역 단축키 ‘빠른 메모’에서 사용 중입니다")).toBeVisible();
   await record(dialog, "빠른 메모", "Meta+N");
-  await expect(dialog.getByText("새 메모 에 쓰고 있는 단축키입니다")).toBeVisible();
+  await expect(dialog.getByText("‘새 메모’에서 사용 중입니다")).toBeVisible();
   expect(await savedMap(page)).toEqual({});
   await record(dialog, "새 메모", "Meta+/");
   await expect.poll(() => savedMap(page)).toEqual({ "new-memo": "CmdOrCtrl+/" });
-  await expect(dialog.getByText("편집기의 toggleComment 을 가립니다")).toBeVisible();
+  await expect(
+    dialog.getByText("편집기의 toggleComment 단축키는 사용할 수 없게 됩니다"),
+  ).toBeVisible();
 });
 
 test("the keys come back however a recording ends", async ({ page }) => {
@@ -158,7 +162,7 @@ test("a save made from a table out of date is refused, says so, and the next one
   });
   await record(dialog, "저장", "Meta+Shift+K");
   await expect(
-    dialog.getByText("다른 창에서 단축키가 바뀌어 다시 읽었습니다. 다시 해 주세요"),
+    dialog.getByText("저장하지 못했습니다. 다른 창에서 단축키를 변경했습니다. 다시 시도하세요."),
   ).toBeVisible();
   await expect(keys(dialog, "새 메모")).toHaveAccessibleName("새 메모 Shift Command M");
   expect(await savedMap(first)).toEqual({ "new-memo": "CmdOrCtrl+Shift+M" });
@@ -168,18 +172,18 @@ test("a save made from a table out of date is refused, says so, and the next one
     .toEqual({ "new-memo": "CmdOrCtrl+Shift+M", save: "CmdOrCtrl+Shift+K" });
 });
 
-test("모두 기본값으로 asks first, and the search finds by name and by key", async ({ page }) => {
+test("모두 초기화 asks first, and the search finds by name and by key", async ({ page }) => {
   const dialog = await startShortcuts(page, {
     settings: { ...defaultFakeData().settings, shortcuts: { "new-memo": "CmdOrCtrl+Shift+M" } },
   });
-  const reset = dialog.getByRole("button", { name: "모두 기본값으로" });
+  const reset = dialog.getByRole("button", { name: "모두 초기화" });
   await reset.click();
-  const question = page.getByRole("dialog", { name: "모든 단축키를 기본값으로 되돌릴까요?" });
+  const question = page.getByRole("dialog", { name: "모든 단축키를 초기화할까요?" });
   await page.keyboard.press("Escape");
   await expect(question).toHaveCount(0);
   expect(await savedMap(page)).toEqual({ "new-memo": "CmdOrCtrl+Shift+M" });
   await reset.click();
-  await question.getByRole("button", { name: "되돌리기" }).click();
+  await question.getByRole("button", { name: "초기화" }).click();
   await expect.poll(() => savedMap(page)).toEqual({});
   await expect(reset).toHaveAttribute("aria-disabled", "true");
 
@@ -188,32 +192,32 @@ test("모두 기본값으로 asks first, and the search finds by name and by key
   await expect(keys(dialog, "새 메모")).toBeVisible();
   await expect(dialog.getByRole("button", { name: /^저장/ })).toHaveCount(0);
   await search.fill("없는 명령");
-  await expect(dialog.getByText("맞는 명령이 없습니다")).toBeVisible();
+  await expect(dialog.getByText("검색 결과가 없습니다")).toBeVisible();
 });
 
 const withShortcuts = (shortcuts: Record<string, string | null>): Partial<FakeData> => ({
   settings: { ...defaultFakeData().settings, shortcuts },
 });
-/** The 되돌리기 of the row `name`: the label and the button are its own alone. */
+/** The 초기화 of the row `name`: the label and the button are its own alone. */
 const resetButton = (dialog: Locator, name: string) =>
   dialog
     .locator("div")
     .filter({ has: dialog.page().getByText(name, { exact: true }) })
-    .filter({ has: dialog.page().getByRole("button", { name: /되돌리기/ }) })
+    .filter({ has: dialog.page().getByRole("button", { name: /초기화/ }) })
     .last()
-    .getByRole("button", { name: /되돌리기/ });
-const STALE = "다른 창에서 단축키가 바뀌어 다시 읽었습니다. 다시 해 주세요";
+    .getByRole("button", { name: /초기화/ });
+const STALE = "저장하지 못했습니다. 다른 창에서 단축키를 변경했습니다. 다시 시도하세요.";
 
-test("되돌리기 offers 바꾸기 for a default another command took on the way", async ({ page }) => {
+test("초기화 offers 덮어쓰기 for a default another command took on the way", async ({ page }) => {
   const dialog = await startShortcuts(
     page,
     withShortcuts({ "new-memo": null, rename: "CmdOrCtrl+N" }),
   );
   const patches = await trackPatches(page);
   await resetButton(dialog, "새 메모").click();
-  await expect(dialog.getByText("이름 바꾸기… 에 이미 쓰고 있습니다")).toBeVisible();
+  await expect(dialog.getByText("‘이름 바꾸기…’에서 사용 중입니다")).toBeVisible();
   expect(await patches()).toEqual([]);
-  await dialog.getByRole("button", { name: "바꾸기", exact: true }).click();
+  await dialog.getByRole("button", { name: "덮어쓰기", exact: true }).click();
   // Both are on their defaults again: neither is in the map.
   await expect.poll(() => savedMap(page)).toEqual({});
   await expect(keys(dialog, "새 메모")).toHaveAccessibleName("새 메모 Command N");
@@ -256,7 +260,7 @@ test("a save that fails is said under its row, and the same key can be tried aga
   await expect(dialog.getByText("디스크가 가득 찼습니다")).toHaveCount(0);
 });
 
-test("모두 기본값으로 that fails says so and keeps the shortcuts, the global one too", async ({
+test("모두 초기화 that fails says so and keeps the shortcuts, the global one too", async ({
   page,
 }) => {
   const seed = withShortcuts({ "new-memo": "CmdOrCtrl+Shift+M" });
@@ -264,10 +268,10 @@ test("모두 기본값으로 that fails says so and keeps the shortcuts, the glo
   const dialog = await startShortcuts(page, seed);
   const patches = await trackPatches(page, 1);
   const reset = async () => {
-    await dialog.getByRole("button", { name: "모두 기본값으로" }).click();
+    await dialog.getByRole("button", { name: "모두 초기화" }).click();
     await page
-      .getByRole("dialog", { name: "모든 단축키를 기본값으로 되돌릴까요?" })
-      .getByRole("button", { name: "되돌리기" })
+      .getByRole("dialog", { name: "모든 단축키를 초기화할까요?" })
+      .getByRole("button", { name: "초기화" })
       .click();
   };
   await reset();
@@ -353,8 +357,8 @@ test("a recording ends when the window or the field loses the keys", async ({ pa
 test("a keypad key is its main-row twin; ⌘keypad ↩ is a key of its own", async ({ page }) => {
   const dialog = await startShortcuts(page, withShortcuts({ rename: "CmdOrCtrl+1" }));
   await record(dialog, "새 메모", "Meta+Numpad1");
-  await expect(dialog.getByText("이름 바꾸기… 에 이미 쓰고 있습니다")).toBeVisible();
-  await dialog.getByRole("button", { name: "바꾸기", exact: true }).click();
+  await expect(dialog.getByText("‘이름 바꾸기…’에서 사용 중입니다")).toBeVisible();
+  await dialog.getByRole("button", { name: "덮어쓰기", exact: true }).click();
   await expect.poll(() => savedMap(page)).toEqual({ "new-memo": "CmdOrCtrl+1" });
   // The keypad's ＋ is not taken: recording goes on until a key it takes.
   await record(dialog, "저장", "Meta+NumpadAdd");
@@ -383,13 +387,15 @@ test("the global key is recorded, cleared and put back, and hides an editor key 
   await expect.poll(() => savedGlobal(page)).toEqual({ "quick-note": null });
   await record(dialog, "빠른 메모", "Meta+L");
   await expect.poll(() => savedGlobal(page)).toEqual({ "quick-note": "CmdOrCtrl+L" });
-  await expect(dialog.getByText("편집기의 selectLine 을 가립니다")).toBeVisible();
+  await expect(
+    dialog.getByText("편집기의 selectLine 단축키는 사용할 수 없게 됩니다"),
+  ).toBeVisible();
 });
 
 test("a global key macOS would not take is said in its row, as a recording ends too", async ({
   page,
 }) => {
-  const REFUSED = "다른 앱이 쓰고 있어 등록하지 못했습니다";
+  const REFUSED = "등록하지 못했습니다. 다른 앱에서 사용 중입니다.";
   const dialog = await startShortcuts(page, { refusedGlobalKeys: ["Ctrl+Alt+N"] });
   await expect(dialog.getByText(REFUSED)).toBeVisible();
   await record(dialog, "빠른 메모", "Control+Alt+Shift+N");

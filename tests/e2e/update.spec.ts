@@ -42,7 +42,7 @@ test("an update found at launch puts up a button at the bottom left and asks not
 
   await updateButton(page).click();
   await expect(dialog(page)).toContainText(
-    "새 버전 Tote Notes 0.2.0 이 있습니다. 지금 버전은 0.1.0 입니다.",
+    "Tote Notes 0.2.0 버전이 있습니다. 현재 버전은 0.1.0입니다.",
   );
   await expect(page.getByRole("button", { name: "업데이트하고 다시 시작" })).toBeFocused();
   await page.getByRole("button", { name: "나중에", exact: true }).click();
@@ -69,7 +69,7 @@ test("the button asks as the update stands when pressed", async ({ page }) => {
   await page.evaluate(() => window.__tote.backend.installElsewhere());
   await updateButton(page).click();
   await expect(dialog(page)).toHaveText(
-    "새 버전 Tote Notes 0.2.0 을 다른 창에서 받는 중입니다.닫기",
+    "다른 창에서 Tote Notes 0.2.0 버전을 다운로드하는 중입니다.닫기",
   );
   await page.getByRole("button", { name: "닫기", exact: true }).click();
   expect((await updateLog(page))?.installCalls ?? 0).toBe(0);
@@ -81,13 +81,13 @@ test("the button after an install in this run asks only for the restart", async 
   await announce(page);
   await updateButton(page).click();
   await page.getByRole("button", { name: "업데이트하고 다시 시작" }).click();
-  await expect(dialog(page)).toContainText("업데이트는 설치됐습니다.");
+  await expect(dialog(page)).toContainText("업데이트를 설치했습니다.");
   await page.getByRole("button", { name: "닫기", exact: true }).click();
   await expect(dialog(page)).toHaveCount(0);
 
   await updateButton(page).click();
   await expect(dialog(page)).toContainText(
-    "업데이트는 설치됐습니다. 다음에 Tote Notes 를 열면 새 버전으로 시작합니다.",
+    "업데이트를 설치했습니다. 다시 시작하면 새 버전이 열립니다.",
   );
   await expect(page.getByRole("button", { name: "업데이트하고 다시 시작" })).toHaveCount(0);
   expect((await updateLog(page))?.installCalls).toBe(1);
@@ -97,9 +97,9 @@ test("an update offer asks once and installs nothing until accepted", async ({ p
   await start(page);
   await offer(page);
   await expect(dialog(page)).toContainText(
-    "새 버전 Tote Notes 0.2.0 이 있습니다. 지금 버전은 0.1.0 입니다.",
+    "Tote Notes 0.2.0 버전이 있습니다. 현재 버전은 0.1.0입니다.",
   );
-  await expect(dialog(page).locator("details summary")).toHaveText("바뀐 점");
+  await expect(dialog(page).locator("details summary")).toHaveText("변경 사항");
   await expect(dialog(page).locator("details pre")).toHaveText("검색이 빨라졌습니다.");
   await expect(page.getByRole("button", { name: "업데이트하고 다시 시작" })).toBeFocused();
   expect((await updateLog(page))?.installCalls ?? 0).toBe(0);
@@ -126,7 +126,7 @@ test("accepting writes every open memo before the restart", async ({ page }) => 
   await page.evaluate(() => window.__tote.backend.holdInstall());
   await offer(page);
   await page.getByRole("button", { name: "업데이트하고 다시 시작" }).click();
-  await expect(dialog(page).getByRole("status")).toHaveText("받는 중… 50%");
+  await expect(dialog(page).getByRole("status")).toHaveText("다운로드 중 50%");
   // Nothing in the dialog takes a press or Escape while it downloads.
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toBeVisible();
@@ -136,7 +136,7 @@ test("accepting writes every open memo before the restart", async ({ page }) => 
   await page.evaluate(() => window.__tote.backend.releaseInstall());
 
   await expect.poll(async () => (await updateLog(page))?.restarted).toBe(true);
-  await expect(dialog(page).getByRole("status")).toHaveText("저장하고 다시 시작하는 중…");
+  await expect(dialog(page).getByRole("status")).toHaveText("저장하고 다시 시작하는 중");
   const log = await updateLog(page);
   expect(log?.installCalls).toBe(1);
   // Written by the restart's round, before the restart: the memo held the typed text by then.
@@ -149,7 +149,7 @@ test("a cancelled restart leaves the update installed and says so", async ({ pag
   await offer(page);
   await page.getByRole("button", { name: "업데이트하고 다시 시작" }).click();
   await expect(dialog(page)).toContainText(
-    "업데이트는 설치됐습니다. 다음에 Tote Notes 를 열면 새 버전으로 시작합니다.",
+    "업데이트를 설치했습니다. 다시 시작하면 새 버전이 열립니다.",
   );
   await expect(page.getByRole("button", { name: "닫기", exact: true })).toBeVisible();
   expect((await updateLog(page))?.restarted).toBe(false);
@@ -168,7 +168,7 @@ test("a restart refused while another window writes can be pressed again", async
   await offer(page);
   await page.getByRole("button", { name: "업데이트하고 다시 시작" }).click();
   await expect(dialog(page)).toContainText(
-    "다른 창이 저장하는 중입니다. 잠시 뒤 다시 눌러 주세요.",
+    "다른 창에서 저장하는 중입니다. 잠시 후 다시 시도하세요.",
   );
   await page.getByRole("button", { name: "다시 시작", exact: true }).click();
   await expect.poll(async () => (await updateLog(page))?.restarted).toBe(true);
@@ -183,7 +183,7 @@ test("an install that fails says why and can be retried", async ({ page }) => {
   await page.evaluate((words) => window.__tote.backend.failNextInstall(words), why);
   await offer(page);
   await page.getByRole("button", { name: "업데이트하고 다시 시작" }).click();
-  await expect(dialog(page)).toContainText(`업데이트하지 못했습니다: ${why}`);
+  await expect(dialog(page)).toContainText(`업데이트하지 못했습니다. ${why}`);
   expect((await updateLog(page))?.restarted).toBe(false);
   await page.getByRole("button", { name: "다시 시도", exact: true }).click();
   await expect.poll(async () => (await updateLog(page))?.restarted).toBe(true);
@@ -220,14 +220,14 @@ test("an update installed in this run asks only for the restart", async ({ page 
   await page.evaluate(() => window.__tote.backend.refuseNextRestart());
   await offer(page);
   await page.getByRole("button", { name: "업데이트하고 다시 시작" }).click();
-  await expect(dialog(page)).toContainText("업데이트는 설치됐습니다.");
+  await expect(dialog(page)).toContainText("업데이트를 설치했습니다.");
   await page.getByRole("button", { name: "닫기", exact: true }).click();
   await expect(dialog(page)).toHaveCount(0);
 
   // The menu's check finds it again: the running version is still the old one.
   await offer(page);
   await expect(dialog(page)).toContainText(
-    "업데이트는 설치됐습니다. 다음에 Tote Notes 를 열면 새 버전으로 시작합니다.",
+    "업데이트를 설치했습니다. 다시 시작하면 새 버전이 열립니다.",
   );
   await expect(page.getByRole("button", { name: "업데이트하고 다시 시작" })).toHaveCount(0);
   await page.getByRole("button", { name: "다시 시작", exact: true }).click();
@@ -240,7 +240,7 @@ test("an offer while another window downloads the update says so", async ({ page
   await page.evaluate(() => window.__tote.backend.installElsewhere());
   await offer(page);
   await expect(dialog(page)).toHaveText(
-    "새 버전 Tote Notes 0.2.0 을 다른 창에서 받는 중입니다.닫기",
+    "다른 창에서 Tote Notes 0.2.0 버전을 다운로드하는 중입니다.닫기",
   );
   await expect(page.getByRole("button", { name: "닫기", exact: true })).toBeFocused();
   await page.getByRole("button", { name: "닫기", exact: true }).click();
@@ -257,7 +257,7 @@ test("accepting after another window began downloading says it is downloading th
   await page.evaluate(() => window.__tote.backend.installElsewhere());
   await page.getByRole("button", { name: "업데이트하고 다시 시작" }).click();
   await expect(dialog(page)).toHaveText(
-    "새 버전 Tote Notes 0.2.0 을 다른 창에서 받는 중입니다.닫기",
+    "다른 창에서 Tote Notes 0.2.0 버전을 다운로드하는 중입니다.닫기",
   );
   await expect(page.getByRole("button", { name: "다시 시도" })).toHaveCount(0);
   expect((await updateLog(page))?.installCalls ?? 0).toBe(0);

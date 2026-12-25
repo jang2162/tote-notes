@@ -10,13 +10,13 @@ use super::jsonc::strip_jsonc;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ManifestError {
-    #[error("package.json 이 올바른 JSON 이 아닙니다: {0}")]
+    #[error("package.json이 올바른 JSON이 아닙니다: {0}")]
     Json(String),
-    #[error("package.json 에 {0} 이(가) 없습니다")]
+    #[error("package.json에 필요한 값이 없습니다: {0}")]
     Missing(&'static str),
-    #[error("확장 ID 로 쓸 수 없는 이름입니다: {0}")]
+    #[error("확장 ID로 사용할 수 없는 이름입니다: {0}")]
     BadId(String),
-    #[error("버전으로 쓸 수 없는 값입니다: {0}")]
+    #[error("버전으로 사용할 수 없는 값입니다: {0}")]
     BadVersion(String),
     #[error("기여 파일 경로는 확장 폴더 안이어야 합니다: {0}")]
     BadPath(String),

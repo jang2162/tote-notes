@@ -17,8 +17,8 @@ import {
 // The memo trash (spec 2026-11-01 「휴지통으로 옮기기」) on the fake backend: what goes into
 // `data.trash`, and what stays when it must not go.
 
-const NOT_TRASHED = "저장하지 못해 휴지통으로 옮기지 않았습니다";
-const NOT_TORN_OFF = "휴지통 메모는 새 창으로 옮길 수 없습니다";
+const NOT_TRASHED = "휴지통으로 이동하지 못했습니다. 먼저 메모를 저장하세요.";
+const NOT_TORN_OFF = "휴지통에 있는 메모는 새 창으로 이동할 수 없습니다";
 const WRITE_FAILED = "no space left on device";
 
 const row = (page: Page, name: string) => page.locator(".memo-row", { hasText: name });
@@ -161,6 +161,7 @@ const trashed = (file: string, contents: string, deletedMs: number): FakeTrashed
   ...fakeMemo(file, contents),
   deletedMs,
 });
+const NO_WAY_BACK = "되돌릴 수 없습니다.";
 const confirmDialog = (page: Page) => page.locator(".modal.confirm");
 
 test("the trash button swaps the memo list for the trash and back", async ({ page }) => {
@@ -195,7 +196,7 @@ test("the trash button swaps the memo list for the trash and back", async ({ pag
   await expect(page.getByRole("button", { name: "휴지통 비우기" })).toBeEnabled();
   expect(await box(page, ".sidebar-footer")).toEqual(footer);
 
-  await page.getByRole("button", { name: "← 메모" }).click();
+  await page.getByRole("button", { name: "메모 목록" }).click();
   await expect(page.locator(".trash-pane")).toBeHidden();
   await expect(page.locator(".memo-pane")).toBeVisible();
   await expect(trashButton(page)).toHaveAttribute("aria-pressed", "false");
@@ -231,18 +232,18 @@ test("a trashed row's menu restores it into the memo list", async ({ page }) => 
   await trashButton(page).click();
   await trashRow(page, "회의록").click({ button: "right" });
   await expect(trashNames(page)).toHaveCount(0);
-  await expect(page.locator(".trash-none")).toHaveText("휴지통이 비었습니다");
+  await expect(page.locator(".trash-none")).toHaveText("휴지통이 비어 있습니다");
   await expect(page.getByRole("button", { name: "휴지통 비우기" })).toBeDisabled();
   await expect(trashButton(page)).toHaveAttribute("title", "휴지통 (0개)");
   expect(await page.evaluate(() => window.__tote.backend.data.popupMenus?.at(-1))).toMatchObject([
-    { id: "restore", text: "복구" },
-    { id: "reveal-in-finder", text: "Finder 에서 보기" },
+    { id: "restore", text: "복원" },
+    { id: "reveal-in-finder", text: "Finder에서 보기" },
     { separator: true },
     { id: "purge", text: "영구 삭제" },
   ]);
   // Asked nothing; back in the list under the next free name, pinned as it was.
   await expect(page.locator(".modal")).toHaveCount(0);
-  await page.getByRole("button", { name: "← 메모" }).click();
+  await page.getByRole("button", { name: "메모 목록" }).click();
   await expect(page.locator(".memo-pinned .memo-row .memo-name")).toHaveText(["회의록 2"]);
   expect(await page.evaluate(() => window.__tote.backend.data.memos.t)).toMatchObject({
     file: "회의록 2.md",
@@ -260,9 +261,10 @@ test("영구 삭제 asks once and removes for good", async ({ page }) => {
   await trashButton(page).click();
   await trashRow(page, "회의록").click({ button: "right" });
   await expect(confirmDialog(page)).toHaveCount(1);
-  await expect(confirmDialog(page).locator("p")).toHaveText(
-    "「회의록.md」 를 영구 삭제할까요? 되돌릴 수 없습니다.",
-  );
+  await expect(confirmDialog(page).locator("p")).toHaveText([
+    "‘회의록.md’ 메모를 영구 삭제할까요?",
+    NO_WAY_BACK,
+  ]);
   await expect(confirmDialog(page).locator("button")).toHaveText(["취소", "영구 삭제"]);
   await expect(confirmDialog(page).getByRole("button", { name: "영구 삭제" })).toHaveClass(
     /\bdanger\b/,
@@ -294,18 +296,19 @@ test("휴지통 비우기 asks with the count", async ({ page }) => {
   await trashButton(page).click();
   const empty = page.getByRole("button", { name: "휴지통 비우기" });
   await empty.click();
-  await expect(confirmDialog(page).locator("p")).toHaveText(
-    "휴지통의 메모 3개를 영구 삭제할까요? 되돌릴 수 없습니다.",
-  );
+  await expect(confirmDialog(page).locator("p")).toHaveText([
+    "휴지통을 비울까요?",
+    "메모 3개가 영구 삭제되며 되돌릴 수 없습니다.",
+  ]);
   await page.keyboard.press("Escape");
   await expect(confirmDialog(page)).toHaveCount(0);
   await expect(trashNames(page)).toHaveCount(3);
 
   await empty.click();
-  await confirmDialog(page).getByRole("button", { name: "영구 삭제" }).click();
+  await confirmDialog(page).getByRole("button", { name: "휴지통 비우기" }).click();
   await expect(trashNames(page)).toHaveCount(0);
   await expect(page.locator(".trash-none")).toBeVisible();
-  await expect(page.locator(".trash-heading")).toHaveText("휴지통 0");
+  await expect(page.locator(".trash-heading")).toHaveText("휴지통");
   await expect(empty).toBeDisabled();
   expect(await page.evaluate(() => window.__tote.backend.data.trash)).toEqual({});
 });
@@ -366,7 +369,7 @@ test("switching workspaces shows the new workspace's trash", async ({ page }) =>
 const tab = (page: Page) => page.locator(".tab");
 const editor = (page: Page) => page.locator(".cm-content");
 const banner = (page: Page) => page.locator(".banner");
-const TRASHED_AT = /^휴지통에 있는 메모입니다 · \d{4}-\d\d-\d\d \d\d:\d\d$/;
+const TRASHED_AT = /^휴지통에 있는 메모 · \d{4}-\d\d-\d\d \d\d:\d\d$/;
 
 test("a trashed row opens read-only with the trash banner", async ({ page }) => {
   await start(page, {
@@ -388,13 +391,11 @@ test("a trashed row opens read-only with the trash banner", async ({ page }) => 
   await expect(banner(page).locator(".banner-text")).toHaveText(TRASHED_AT);
   // The same time the trash row shows.
   const when = await trashRow(page, "회의록").locator(".trash-when").textContent();
-  await expect(banner(page).locator(".banner-text")).toHaveText(
-    `휴지통에 있는 메모입니다 · ${when}`,
-  );
-  await expect(banner(page).locator("button")).toHaveText(["복구", "영구 삭제"]);
+  await expect(banner(page).locator(".banner-text")).toHaveText(`휴지통에 있는 메모 · ${when}`);
+  await expect(banner(page).locator("button")).toHaveText(["복원", "영구 삭제"]);
 
   // Pressed again, the row goes to the tab it has.
-  await page.getByRole("button", { name: "← 메모" }).click();
+  await page.getByRole("button", { name: "메모 목록" }).click();
   await page.locator(".memo-row", { hasText: "장보기" }).click();
   await expect(tab(page)).toHaveCount(2);
   await expect(banner(page)).toBeHidden();
@@ -418,11 +419,11 @@ test("복구 in the banner turns the tab into the memo", async ({ page }) => {
   await trashRow(page, "회의록").click();
   await expect(banner(page)).toBeVisible();
   // Another tab after it: the memo takes the trashed tab's place, not the end.
-  await page.getByRole("button", { name: "← 메모" }).click();
+  await page.getByRole("button", { name: "메모 목록" }).click();
   await page.locator(".memo-row", { hasText: "장보기" }).click();
   await page.locator(".tab", { hasText: "회의록" }).click();
   await expect(banner(page)).toBeVisible();
-  await banner(page).getByRole("button", { name: "복구" }).click();
+  await banner(page).getByRole("button", { name: "복원" }).click();
 
   await expect(banner(page)).toBeHidden();
   await expect(page.locator(".tab .tab-title")).toHaveText(["장보기", "회의록"]);
@@ -460,9 +461,10 @@ test("a purged memo's tab closes, in every window", async ({ context }) => {
   // 영구 삭제 in the banner asks as the row's menu does.
   await first.locator(".tab", { hasText: "회의록" }).click();
   await banner(first).getByRole("button", { name: "영구 삭제" }).click();
-  await expect(confirmDialog(first).locator("p")).toHaveText(
-    "「회의록.md」 를 영구 삭제할까요? 되돌릴 수 없습니다.",
-  );
+  await expect(confirmDialog(first).locator("p")).toHaveText([
+    "‘회의록.md’ 메모를 영구 삭제할까요?",
+    NO_WAY_BACK,
+  ]);
   await confirmDialog(first).getByRole("button", { name: "영구 삭제" }).click();
   await expect(first.locator(".tab .tab-title")).toHaveText(["다른"]);
   await expect(tab(second)).toHaveCount(0);
@@ -557,7 +559,7 @@ test("the menu leaves a trashed tab alone", async ({ page }) => {
   await expect(editor(page)).toHaveText("# 옛것");
   for (const id of ["save", "rename", "import", "toggle-preview"]) await menu(page, id);
   await menu(page, "versions");
-  await expect(page.locator(".status-message")).toHaveText("메모 탭에서만 쓸 수 있습니다");
+  await expect(page.locator(".status-message")).toHaveText("메모 탭에서만 사용할 수 있습니다");
   // Asked after them, the last command has answered: whatever the ones before would have shown
   // is showing by now.
   await expect(page.locator(".modal")).toHaveCount(0);
@@ -592,9 +594,9 @@ test("a restored memo another window holds closes the trashed tab here", async (
   });
   await trashButton(page).click();
   await trashRow(page, "회의록").click();
-  await banner(page).getByRole("button", { name: "복구" }).click();
+  await banner(page).getByRole("button", { name: "복원" }).click();
   await expect(tab(page)).toHaveCount(0);
-  await page.getByRole("button", { name: "← 메모" }).click();
+  await page.getByRole("button", { name: "메모 목록" }).click();
   await expect(page.locator(".memo-row", { hasText: "회의록" })).toHaveCount(1);
   expect(await page.evaluate(() => window.__tote.backend.data.places)).toEqual({
     "memo:t": "ws-9",
@@ -628,7 +630,7 @@ test("a trashed picture is not handed to a viewer", async ({ page }) => {
   await trashRow(page, "점").click();
   await expect(page.locator(".tab.active .tab-title")).toHaveText("점.png");
   // No file a viewer could read: the placeholder of a file the editor cannot show.
-  await expect(page.locator(".editor-placeholder")).toContainText("열 수 없음");
+  await expect(page.locator(".editor-placeholder")).toContainText("미리 볼 수 없는 파일입니다");
   await expect(banner(page).locator(".banner-text")).toHaveText(TRASHED_AT);
   // Shown, and no viewer asked for a file: the pane asks as it shows the tab, so by now it would
   // have — whatever the fake then made of the missing file.
@@ -655,7 +657,7 @@ test("a trashed memo over the editor's limit says so, as a memo tab does", async
   await trashRow(page, "큰").click();
   await expect(page.locator(".tab.active .tab-title")).toHaveText("큰.txt");
   await expect(page.locator(".editor-placeholder")).toContainText(
-    "100MB 가 넘어 편집기로 열 수 없습니다",
+    "100MB가 넘어 편집기로 열 수 없습니다",
   );
   await expect(banner(page).locator(".banner-text")).toHaveText(TRASHED_AT);
   await expect(page.locator(".large-text")).toHaveCount(0);
@@ -749,10 +751,8 @@ test("a memo trashed again within one gather shows its new text and time", async
   await page.clock.runFor(300);
   await expect(editor(page)).toHaveText("옛것 새것");
   const when = await trashRow(page, "회의록").locator(".trash-when").textContent();
-  await expect(banner(page).locator(".banner-text")).toHaveText(
-    `휴지통에 있는 메모입니다 · ${when}`,
-  );
-  expect(`휴지통에 있는 메모입니다 · ${when}`).not.toBe(before);
+  await expect(banner(page).locator(".banner-text")).toHaveText(`휴지통에 있는 메모 · ${when}`);
+  expect(`휴지통에 있는 메모 · ${when}`).not.toBe(before);
   // Still the trashed tab, in front, read-only.
   await expect(tab(page)).toHaveCount(1);
   await expect(page.locator(".tab.active.trashed .tab-title")).toHaveText("회의록");

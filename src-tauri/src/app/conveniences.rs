@@ -459,17 +459,26 @@ fn move_to_trash(path: &Path) -> io::Result<()> {
 
 #[cfg(not(target_os = "macos"))]
 fn reveal(_path: &Path) -> io::Result<()> {
-    Err(io::Error::new(io::ErrorKind::Unsupported, "지원하지 않음"))
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "지원하지 않습니다",
+    ))
 }
 
 #[cfg(not(target_os = "macos"))]
 fn write_clipboard(_text: &str) -> io::Result<()> {
-    Err(io::Error::new(io::ErrorKind::Unsupported, "지원하지 않음"))
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "지원하지 않습니다",
+    ))
 }
 
 #[cfg(not(target_os = "macos"))]
 fn move_to_trash(_path: &Path) -> io::Result<()> {
-    Err(io::Error::new(io::ErrorKind::Unsupported, "지원하지 않음"))
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "지원하지 않습니다",
+    ))
 }
 
 #[cfg(test)]

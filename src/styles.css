@@ -1466,11 +1466,6 @@ button.danger {
   font-size: 15px;
 }
 
-.editor-placeholder .editor-placeholder-hint {
-  color: var(--muted);
-  font-size: 12px;
-}
-
 .large-text {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);

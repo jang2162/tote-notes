@@ -70,7 +70,7 @@ test("a bad name from the sidebar shows the same error", async ({ page }) => {
   await renameFromRow(page, "가", "나.md");
   await expect(page.locator(".status-message")).toHaveText("같은 이름이 이미 있습니다");
   await renameFromRow(page, "가", "a/b");
-  await expect(page.locator(".status-message")).toHaveText("쓸 수 없는 이름입니다");
+  await expect(page.locator(".status-message")).toHaveText("사용할 수 없는 이름입니다");
   expect(await page.evaluate(() => window.__tote.backend.data.memos.a.file)).toBe("가.md");
 });
 
@@ -122,7 +122,7 @@ test("pinning a memo moves it to the zone above the list", async ({ page }) => {
     // The conveniences spec's 「메뉴」: with one workspace there is nowhere to move a memo to.
     ["duplicate", "복제"],
     ["", ""],
-    ["reveal-in-finder", "Finder 에서 보기"],
+    ["reveal-in-finder", "Finder에서 보기"],
     ["copy-path", "경로 복사"],
     // The trash's, below a line (memo trash spec 「휴지통으로 옮기기」).
     ["", ""],
@@ -422,9 +422,9 @@ test("turning the preview off in settings applies to every window at once", asyn
   await expect(row(second, "가").locator(".memo-preview")).toHaveText("본문");
   await menu(first, "settings");
   await settingsScreen(first).getByRole("tab", { name: "모양", exact: true }).click();
-  const box = toggle(settingsScreen(first), "메모 목록에 내용 미리보기");
+  const box = toggle(settingsScreen(first), "메모 목록에 내용 표시");
   await expect(box).toBeChecked();
-  await flip(settingsScreen(first), "메모 목록에 내용 미리보기");
+  await flip(settingsScreen(first), "메모 목록에 내용 표시");
   for (const page of [first, second]) {
     await expect(row(page, "가").locator(".memo-preview")).toHaveCount(0);
     expect((await row(page, "가").boundingBox())?.height).toBe(28);
@@ -444,9 +444,9 @@ const shoppingMemos = {
 };
 const filter = (page: Page) => page.locator(".memo-filter");
 
-test("the filter's placeholder is 제목·내용 검색", async ({ page }) => {
+test("the filter's placeholder is 메모 검색", async ({ page }) => {
   await start(page);
-  await expect(filter(page)).toHaveAttribute("placeholder", "제목·내용 검색");
+  await expect(filter(page)).toHaveAttribute("placeholder", "메모 검색");
 });
 
 test("title matches show at once and content matches 150ms after typing stops", async ({
@@ -506,11 +506,11 @@ test("a memo found by its name only opens as before", async ({ page }) => {
   expect(await page.evaluate(() => window.__tote.app.view.state.selection.main.head)).toBe(0);
 });
 
-test("nothing matching says 맞는 메모가 없습니다", async ({ page }) => {
+test("nothing matching says 검색 결과가 없습니다", async ({ page }) => {
   await start(page, { memos: shoppingMemos });
   await expect(page.locator(".memo-none")).toBeHidden();
   await filter(page).fill("없는 말");
-  await expect(page.locator(".memo-none")).toHaveText("맞는 메모가 없습니다");
+  await expect(page.locator(".memo-none")).toHaveText("검색 결과가 없습니다");
   await filter(page).fill("");
   await expect(page.locator(".memo-none")).toBeHidden();
   await expect(names(page)).toHaveCount(3);

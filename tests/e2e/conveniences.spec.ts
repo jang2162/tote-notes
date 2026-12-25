@@ -18,12 +18,13 @@ import {
 // trashed from the settings (docs/superpowers/specs/2026-11-14-tote-notes-conveniences-design.md),
 // on the fake backend: its call records, the memo list and the tabs.
 
-const NOT_IN_FINDER = "파일이 없어 Finder 에서 보지 못했습니다";
-const NOT_MOVED_UNSAVED = "저장하지 못해 다른 워크스페이스로 옮기지 않았습니다";
-const NOT_MOVED_BANNER = "충돌·삭제 알림이 떠 있어 다른 워크스페이스로 옮기지 않았습니다";
+const NOT_IN_FINDER = "Finder에서 열지 못했습니다. 파일이 없습니다.";
+const NOT_MOVED_UNSAVED = "다른 워크스페이스로 이동하지 못했습니다. 먼저 메모를 저장하세요.";
+const NOT_MOVED_BANNER =
+  "다른 워크스페이스로 이동하지 못했습니다. 메모 위의 알림을 먼저 처리하세요.";
 const WRITE_FAILED = "no space left on device";
 const OPEN_NOTE =
-  "열린 워크스페이스는 그 창을 닫거나 다른 워크스페이스로 바꾼 뒤 이름을 바꾸거나 지울 수 있습니다.";
+  "열려 있는 워크스페이스는 창을 닫거나 다른 워크스페이스로 전환한 뒤 이름을 바꾸거나 휴지통으로 이동할 수 있습니다.";
 
 const info = (name: string): WorkspaceInfo => ({
   id: `workspace-${name}`,
@@ -111,9 +112,9 @@ test("a memo row's menu offers a copy, a move to each other shown workspace, Fin
     "이름 바꾸기…",
     "고정 해제",
     "복제",
-    "다른 워크스페이스로 옮기기",
+    "다른 워크스페이스로 이동",
     "─",
-    "Finder 에서 보기",
+    "Finder에서 보기",
     "경로 복사",
     "─",
     "휴지통으로 이동",
@@ -190,8 +191,8 @@ test("a trashed row shows its file in the trash", async ({ page }) => {
     .poll(async () => (await data(page)).revealedFiles)
     .toEqual(["/fake/업무/.trash/gone/옛것.md"]);
   expect((await lastMenu(page))!.map((item) => item.text)).toEqual([
-    "복구",
-    "Finder 에서 보기",
+    "복원",
+    "Finder에서 보기",
     "",
     "영구 삭제",
   ]);
@@ -203,7 +204,7 @@ test("a copy takes the next number, the language and not the pin, and is not ope
   await open(page, { popupMenuPick: "duplicate" });
   await row(page, "회의").click({ button: "right" });
   await expect(row(page, "회의 2")).toHaveCount(1);
-  await expect(status(page)).toHaveText("복제했습니다: 회의 2.md");
+  await expect(status(page)).toHaveText("‘회의 2.md’ 파일로 복제했습니다");
   await expect(page.locator(".tab")).toHaveCount(0);
   const copy = Object.values((await data(page)).memos).find((memo) => memo.file === "회의 2.md")!;
   expect(copy).toMatchObject({ autoTitle: false, language: "markdown" });
@@ -239,7 +240,7 @@ test("a memo moves to another workspace under a free name, and the switch finds 
   await open(page, { popupMenuPick: "move-to:/fake/개인" });
   await row(page, "회의").click({ button: "right" });
   await expect(row(page, "회의")).toHaveCount(0);
-  await expect(status(page)).toHaveText("개인으로 옮겼습니다");
+  await expect(status(page)).toHaveText("개인으로 이동했습니다");
   // 개인 has a 회의.md of its own: the moved one is 회의 2.md, under a new ID, pin and language
   // with it.
   expect(await memosOf(page, "개인")).toEqual({ "회의.md": "개인 회의", "회의 2.md": "안건" });
@@ -269,7 +270,7 @@ test("an open memo is saved and its tab closed before it moves", async ({ page }
   await row(page, "할 일").click({ button: "right" });
   await expect(page.locator(".tab")).toHaveCount(0);
   await expect(row(page, "할 일")).toHaveCount(0);
-  await expect(status(page)).toHaveText("가계부로 옮겼습니다");
+  await expect(status(page)).toHaveText("가계부로 이동했습니다");
   expect(await memosOf(page, "가계부")).toEqual({ "할 일.txt": "청소 빨래" });
   expect((await data(page)).places).toEqual({});
 });
@@ -337,7 +338,7 @@ test("a memo open in another window is saved and closed there, then moved", asyn
   await row(second, "할 일").click({ button: "right" });
   await expect(first.locator(".tab")).toHaveCount(0);
   await expect(row(first, "할 일")).toHaveCount(0);
-  await expect(first.locator(".status-message")).toHaveText("가계부로 옮겼습니다");
+  await expect(first.locator(".status-message")).toHaveText("가계부로 이동했습니다");
   expect(await memosOf(first, "가계부")).toEqual({ "할 일.txt": "청소 빨래" });
   expect(await second.evaluate(() => window.__tote.backend.data.moveRequests)).toEqual([
     { label: "ws-1", id: "t", workspace: "/fake/가계부" },
@@ -418,9 +419,10 @@ test("a workspace goes to the trash after the question names its memos", async (
   const panel = await openSection(page);
   await settingsRow(panel, "개인").getByRole("button", { name: "개인 휴지통으로 이동" }).click();
   const question = page.locator(".modal.confirm");
-  await expect(question.locator("p")).toHaveText(
-    "「개인」 워크스페이스를 휴지통으로 옮길까요? 메모 1개가 함께 옮겨집니다.",
-  );
+  await expect(question.locator("p")).toHaveText([
+    "‘개인’ 워크스페이스를 휴지통으로 이동할까요?",
+    "메모 1개도 함께 이동합니다.",
+  ]);
   await question.getByRole("button", { name: "취소" }).click();
   await expect(settingsRow(panel, "개인")).toHaveCount(1);
   expect((await data(page)).trashedWorkspaces).toBeUndefined();
@@ -444,7 +446,7 @@ test("a workspace opened in another window meanwhile is refused and said", async
   await prompt.locator("input").fill("집");
   await prompt.locator("input").press("Enter");
   await expect(panel.locator(".modal-error")).toHaveText(
-    "열린 창을 닫거나 다른 워크스페이스로 바꾼 뒤 바꿀 수 있습니다",
+    "열려 있는 워크스페이스입니다. 창을 닫거나 다른 워크스페이스로 전환한 뒤 다시 시도하세요.",
   );
   // Read again, the row says it is open now.
   await expect(settingsRow(panel, "개인").locator(".ws-order-open")).toHaveText("열림");

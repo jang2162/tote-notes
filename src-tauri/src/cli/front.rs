@@ -20,7 +20,7 @@ pub fn run_if_cli() -> Option<i32> {
         .map(|a| a.into_string().ok())
         .collect();
     let Some(args) = args else {
-        eprintln!("tote: UTF-8 이 아닌 인자는 쓸 수 없습니다\n{USAGE}");
+        eprintln!("tote: UTF-8이 아닌 인수는 사용할 수 없습니다\n{USAGE}");
         return Some(2);
     };
     Some(run(&args))
@@ -46,7 +46,7 @@ fn run(args: &[String]) -> i32 {
     let Some(app_paths) = AppPaths::resolve() else {
         match std::env::var_os("TOTE_DATA_DIR") {
             Some(value) => eprintln!(
-                "tote: TOTE_DATA_DIR 은 절대 경로여야 합니다: {}",
+                "tote: TOTE_DATA_DIR은 절대 경로여야 합니다: {}",
                 value.to_string_lossy()
             ),
             None => eprintln!("tote: 앱 데이터 폴더를 찾지 못했습니다"),
@@ -126,7 +126,7 @@ fn root_for_cli(settings: &Settings, paths: &AppPaths, home: Option<&Path>) -> P
 }
 
 fn settings_warning(err: &dyn std::fmt::Display) -> String {
-    format!("tote: 설정 파일을 읽지 못해 기본 워크스페이스 루트를 씁니다: {err}")
+    format!("tote: 설정 파일을 불러오지 못해 기본 워크스페이스 루트를 사용합니다: {err}")
 }
 
 fn park_stdin(dir: &Path) -> io::Result<PathBuf> {
@@ -323,7 +323,9 @@ mod tests {
         std::fs::write(&file, b"{\"workspaceRoot\": ").unwrap();
         let (settings, warning) = settings_for_cli(&file);
         assert_eq!(settings, Settings::default());
-        assert!(warning.unwrap().starts_with("tote: 설정 파일을 읽지 못해"));
+        assert!(warning
+            .unwrap()
+            .starts_with("tote: 설정 파일을 불러오지 못해"));
         assert!(file.exists());
         let names: Vec<_> = std::fs::read_dir(dir.path())
             .unwrap()

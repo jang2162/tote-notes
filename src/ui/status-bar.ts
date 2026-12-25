@@ -74,7 +74,7 @@ export class StatusBar {
     this.language.onclick = onPick ?? null;
     this.language.disabled = !onPick;
     this.language.classList.toggle("clickable", Boolean(onPick));
-    this.language.title = onPick ? "언어 바꾸기" : "";
+    this.language.title = onPick ? "언어 변경" : "";
     if (label) this.language.setAttribute("aria-label", `언어: ${label}`);
     else this.language.removeAttribute("aria-label");
   }

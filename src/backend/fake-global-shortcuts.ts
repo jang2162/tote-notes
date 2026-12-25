@@ -11,7 +11,7 @@ export const FAKE_GLOBAL_COMMANDS: Pick<GlobalShortcutCommand, "id" | "label" | 
 ];
 
 /** What a row says when macOS would not take its shortcut (`REGISTER_FAILED`). */
-export const GLOBAL_REGISTER_FAILED = "다른 앱이 쓰고 있어 등록하지 못했습니다";
+export const GLOBAL_REGISTER_FAILED = "등록하지 못했습니다. 다른 앱에서 사용 중입니다.";
 
 const appKeys = (appSaved: Overrides): string[] =>
   resolveShortcuts(sanitizeShortcuts(appSaved)).filter((keys) => keys !== null);

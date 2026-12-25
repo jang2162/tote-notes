@@ -5,9 +5,9 @@ import { h } from "./dom";
 
 /** Spec 「워크스페이스 검색」: a search starts once typing pauses this long. */
 export const SEARCH_DEBOUNCE_MS = 150;
-export const SEARCHING = "검색 중…";
+export const SEARCHING = "검색 중";
 export const BAD_REGEX = "잘못된 정규식";
-export const TOO_MANY = "결과가 많아 일부만 보입니다";
+export const TOO_MANY = "결과가 많아 일부만 표시합니다";
 
 type FileEvent = Extract<SearchEvent, { kind: "file" }>;
 

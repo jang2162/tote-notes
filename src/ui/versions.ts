@@ -31,7 +31,7 @@ export function openVersions(
 ): Promise<{ snapshot: string; text: string } | null> {
   return modal<{ snapshot: string; text: string }>((close) => {
     const preview = h("pre", { class: "version-preview" });
-    const restore = h("button", { textContent: "이 버전으로 되돌리기", class: "primary" });
+    const restore = h("button", { textContent: "이 버전 복원", class: "primary" });
     let shown: { snapshot: string; text: string } | null = null;
     // A slow read of an earlier click must not overwrite a later one's text.
     let request = 0;

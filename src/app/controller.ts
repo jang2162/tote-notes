@@ -179,9 +179,9 @@ import {
 export { describeError, ERROR_TEXT } from "./errors";
 
 /** A memo the trash could not take: its tab could not be saved, or a conflict waits. */
-export const NOT_TRASHED = "저장하지 못해 휴지통으로 옮기지 않았습니다";
+export const NOT_TRASHED = "휴지통으로 이동하지 못했습니다. 먼저 메모를 저장하세요.";
 /** A trashed memo's tab has no place nor session entry another window could open it from. */
-export const NOT_TORN_OFF = "휴지통 메모는 새 창으로 옮길 수 없습니다";
+export const NOT_TORN_OFF = "휴지통에 있는 메모는 새 창으로 이동할 수 없습니다";
 
 /** The extensions and grammars that are on, with versions: equal signatures read the same files. */
 function extensionSignature(registry: Registry): string {
@@ -196,20 +196,22 @@ const SESSION_DELAY_MS = 1000;
 /** How long another window's changes to the memo list are gathered before one listing. */
 const MEMOS_GATHER_MS = 300;
 
-export const VERSIONS_ONLY_IN_MEMOS = "메모 탭에서만 쓸 수 있습니다";
+export const VERSIONS_ONLY_IN_MEMOS = "메모 탭에서만 사용할 수 있습니다";
 export const NO_VERSIONS = "이전 버전이 없습니다";
-export const TOO_NARROW_TO_SPLIT = "창이 좁아 나눌 수 없습니다";
-export const NOT_MOVED_WITH_BANNER = "충돌·삭제 알림이 떠 있어 새 창으로 옮기지 않았습니다";
-export const NOT_MOVED_TO_NEW_WINDOW = "저장하지 못해 새 창으로 옮기지 않았습니다";
-/** 「탭을 새 창으로 옮기기」: an item of the window menu and of a tab's context menu. */
+export const TOO_NARROW_TO_SPLIT = "창이 좁아 분할할 수 없습니다";
+export const NOT_MOVED_WITH_BANNER =
+  "새 창으로 이동하지 못했습니다. 메모 위의 알림을 먼저 처리하세요.";
+export const NOT_MOVED_TO_NEW_WINDOW = "새 창으로 이동하지 못했습니다. 먼저 메모를 저장하세요.";
+/** 「탭을 새 창으로 이동」: an item of the window menu and of a tab's context menu. */
 export const MOVE_TAB_TO_NEW_WINDOW = "move-tab-to-new-window";
 const SPLIT_TAB_ITEMS: { id: string; text: string; side: Side }[] = [
-  { id: "split-tab-left", text: "왼쪽으로 나누기", side: "left" },
-  { id: "split-tab-right", text: "오른쪽으로 나누기", side: "right" },
-  { id: "split-tab-top", text: "위로 나누기", side: "top" },
-  { id: "split-tab-bottom", text: "아래로 나누기", side: "bottom" },
+  { id: "split-tab-left", text: "왼쪽으로 분할", side: "left" },
+  { id: "split-tab-right", text: "오른쪽으로 분할", side: "right" },
+  { id: "split-tab-top", text: "위로 분할", side: "top" },
+  { id: "split-tab-bottom", text: "아래로 분할", side: "bottom" },
 ];
-const NEW_WORKSPACE_NAME = "새 워크스페이스 이름";
+const NO_WAY_BACK = "되돌릴 수 없습니다.";
+const NEW_WORKSPACE_NAME = "새 워크스페이스";
 
 /** Where a dragged tab would go: a place in a pane's tab bar, or a zone of a pane's body — the
  * whole pane, or a side split off for it. */
@@ -1466,7 +1468,7 @@ export class AppController implements DocHost, PaneHost {
   /** The trash list's ⌘⌫ and 「영구 삭제」 for the rows picked: one question for all of them. */
   private async purgeMany(ids: string[]): Promise<void> {
     if (ids.length === 1) return this.purgeTrashed(ids[0]);
-    if (!(await confirm(purgeManyQuestion(ids.length), "영구 삭제", "danger"))) return;
+    if (!(await confirm(purgeManyQuestion(ids.length), "영구 삭제", "danger", NO_WAY_BACK))) return;
     const { error } = await eachInTurn(ids, (id) => this.backend.purgeTrashed(id));
     await this.refreshTrash();
     if (error !== undefined) throw error;
@@ -1484,9 +1486,10 @@ export class AppController implements DocHost, PaneHost {
     const item = this.trashList.get(id);
     if (!item) return;
     const sure = await confirm(
-      `「${item.file}」 를 영구 삭제할까요? 되돌릴 수 없습니다.`,
+      `‘${item.file}’ 메모를 영구 삭제할까요?`,
       "영구 삭제",
       "danger",
+      NO_WAY_BACK,
     );
     if (!sure) return;
     await this.backend.purgeTrashed(id);
@@ -1498,9 +1501,10 @@ export class AppController implements DocHost, PaneHost {
     const count = this.trashList.count;
     if (count === 0) return;
     const sure = await confirm(
-      `휴지통의 메모 ${count}개를 영구 삭제할까요? 되돌릴 수 없습니다.`,
-      "영구 삭제",
+      "휴지통을 비울까요?",
+      "휴지통 비우기",
       "danger",
+      `메모 ${count}개가 영구 삭제되며 되돌릴 수 없습니다.`,
     );
     if (!sure) return;
     await this.backend.emptyTrash();
@@ -1536,7 +1540,7 @@ export class AppController implements DocHost, PaneHost {
     await this.relocate(doc, to, index);
   }
 
-  /** Moves `doc` into a new window of this workspace (「탭을 새 창으로 옮기기」), which opens with
+  /** Moves `doc` into a new window of this workspace (「탭을 새 창으로 이동」), which opens with
    * it alone and reads it afresh: a memo is saved first, an external file's edits kept as its
    * draft. When that fails, or a banner still asks about the file, the tab stays and the status
    * bar says so. Leaving, the tab is not closed — a blank new memo is not deleted: it is the other
@@ -1609,7 +1613,7 @@ export class AppController implements DocHost, PaneHost {
     const picked = await this.backend.showPopupMenu([
       ...SPLIT_TAB_ITEMS.map(({ id, text }) => ({ id, text })),
       // A trashed memo's tab stays in this window.
-      ...(doc.tabRef ? [{ id: MOVE_TAB_TO_NEW_WINDOW, text: "탭을 새 창으로 옮기기" }] : []),
+      ...(doc.tabRef ? [{ id: MOVE_TAB_TO_NEW_WINDOW, text: "탭을 새 창으로 이동" }] : []),
       ...tabFileItems(doc.kind),
     ]);
     if (picked === MOVE_TAB_TO_NEW_WINDOW) await this.tearOff(doc);
@@ -2419,7 +2423,7 @@ export class AppController implements DocHost, PaneHost {
     const pane = this.focused;
     const doc = pane.tabs.active;
     if (!(doc instanceof MemoDoc)) return;
-    const name = await promptText("새 파일 이름", doc.info.file);
+    const name = await promptText("이름 바꾸기", doc.info.file, "이름 바꾸기");
     pane.view.focus();
     const file = name?.trim();
     if (!file || file === doc.info.file) return;
@@ -2475,7 +2479,7 @@ export class AppController implements DocHost, PaneHost {
     if (to !== null) await moveMemo(this.conveniences, id, to);
   }
 
-  /** 「복제」 and 「다른 워크스페이스로 옮기기」 for several rows picked, one after another; the status
+  /** 「복제」 and 「다른 워크스페이스로 이동」 for several rows picked, one after another; the status
    * bar counts them. */
   private async actOnMany(
     infos: MemoInfo[],
@@ -2522,7 +2526,7 @@ export class AppController implements DocHost, PaneHost {
   async renameMemo(id: string): Promise<void> {
     const info = this.memoList.get(id);
     if (!info) return;
-    const name = await promptText("새 파일 이름", info.file);
+    const name = await promptText("이름 바꾸기", info.file, "이름 바꾸기");
     if (this.focused.tabs.active) this.focused.view.focus();
     const file = name?.trim();
     if (!file || file === info.file) return;
@@ -2569,7 +2573,7 @@ export class AppController implements DocHost, PaneHost {
    * this window. */
   private async newWorkspace(): Promise<void> {
     if (this.leaving) return;
-    const name = (await promptText(NEW_WORKSPACE_NAME, ""))?.trim();
+    const name = (await promptText(NEW_WORKSPACE_NAME, "", "만들기"))?.trim();
     if (!name) {
       if (this.focused.tabs.active) this.focused.view.focus();
       return;
@@ -2655,7 +2659,7 @@ export class AppController implements DocHost, PaneHost {
     const picked = await openVersions(versions, async (version) => {
       const bytes = await this.backend.readVersion(version.snapshot, version.file);
       const decoded = decodeText(bytes);
-      if (!decoded) throw new Error("텍스트로 읽을 수 없는 버전입니다");
+      if (!decoded) throw new Error("텍스트로 열 수 없는 버전입니다");
       return decoded.text;
     });
     // The tab may have closed while the dialog was open: its text goes nowhere then.

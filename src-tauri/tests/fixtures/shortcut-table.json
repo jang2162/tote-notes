@@ -123,14 +123,14 @@
     },
     {
       "id": "split-pane",
-      "label": "오른쪽으로 나누기",
+      "label": "오른쪽으로 분할",
       "menu": "보기",
       "default": "CmdOrCtrl+\\",
       "current": "CmdOrCtrl+\\"
     },
     {
       "id": "split-pane-down",
-      "label": "아래로 나누기",
+      "label": "아래로 분할",
       "menu": "보기",
       "default": "CmdOrCtrl+Shift+\\",
       "current": "CmdOrCtrl+Shift+\\"
@@ -195,7 +195,7 @@
     },
     {
       "id": "move-tab-to-new-window",
-      "label": "탭을 새 창으로 옮기기",
+      "label": "탭을 새 창으로 이동",
       "menu": "윈도우",
       "default": null,
       "current": null

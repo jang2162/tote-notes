@@ -200,7 +200,7 @@ export function openSettings(options: SettingsOptions): Promise<void> {
         label,
         h("div", { class: "settings-row" }, rootInput, pick, apply),
         ...field("실행할 때 업데이트 확인", autoCheck),
-        ...field("메뉴 막대에 아이콘 보이기", trayVisible),
+        ...field("메뉴 막대에 아이콘 표시", trayVisible),
         ...field("휴지통 자동 비우기", trashAuto),
         trashDaysRow,
       );
@@ -272,15 +272,15 @@ export function openSettings(options: SettingsOptions): Promise<void> {
       heading("테마"),
       ...field("테마", themePicker),
       heading("편집기"),
-      ...field("줄번호 표시", lineNumbers),
-      ...field("접기 표시", foldGutter),
+      ...field("줄 번호 표시", lineNumbers),
+      ...field("접기 버튼 표시", foldGutter),
       ...field("줄 바꿈", wrap),
       ...field("들여쓰기", indent),
       ...field("글꼴 크기", fontSize),
       ...field("글꼴", fontFamily),
-      ...field("글자 수 보이기", charCount),
+      ...field("글자 수 표시", charCount),
       heading("사이드바"),
-      ...field("메모 목록에 내용 미리보기", preview),
+      ...field("메모 목록에 내용 표시", preview),
     );
 
     const list = h("div", { class: "extension-list" });
@@ -300,8 +300,7 @@ export function openSettings(options: SettingsOptions): Promise<void> {
         if (errorCode(error) !== "already-installed") return fail(error);
         const message = error instanceof Error ? error.message : String(error);
         const [id, version] = message.split(" ");
-        if (!(await confirm(`${id} ${version} 이(가) 이미 설치돼 있습니다. 교체할까요?`, "교체")))
-          return;
+        if (!(await confirm(`설치된 ${id} ${version} 확장을 교체할까요?`, "교체"))) return;
         try {
           await backend.installExtension(path, true);
         } catch (again) {
@@ -331,7 +330,7 @@ export function openSettings(options: SettingsOptions): Promise<void> {
         installFolder,
         h("span", {
           class: "settings-note viewer-note",
-          textContent: "사용자 설치 확장의 뷰어는 아직 실리지 않습니다.",
+          textContent: "설치한 확장에서는 테마와 언어만 사용할 수 있습니다.",
         }),
       ),
       list,
@@ -339,9 +338,9 @@ export function openSettings(options: SettingsOptions): Promise<void> {
       h(
         "div",
         { class: "settings-row" },
-        "같은 확장자를 두 확장이 주장하면: ",
-        precedence("user", "사용자 설치 우선"),
-        precedence("bundled", "번들 우선"),
+        "같은 파일 형식을 여러 확장이 지원하면: ",
+        precedence("user", "직접 설치한 확장 우선"),
+        precedence("bundled", "기본 확장 우선"),
       ),
     );
 
@@ -354,7 +353,7 @@ export function openSettings(options: SettingsOptions): Promise<void> {
             h("span", { class: "extension-id", textContent: `${ext.id}@${ext.version}` }),
             h("span", {
               class: "extension-source",
-              textContent: ext.source === "bundled" ? "번들" : "사용자",
+              textContent: ext.source === "bundled" ? "기본" : "직접 설치",
             }),
           );
           if (ext.source === "user") {
@@ -365,7 +364,7 @@ export function openSettings(options: SettingsOptions): Promise<void> {
             );
             const remove = h("button", { textContent: "제거" });
             remove.addEventListener("click", async () => {
-              if (await confirm(`${ext.displayName} 을(를) 제거할까요?`, "제거"))
+              if (await confirm(`‘${ext.displayName}’ 확장을 제거할까요?`, "제거"))
                 await backend.removeExtension(ext.id).catch(fail);
             });
             row.append(enabled, remove);

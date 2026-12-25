@@ -17,3 +17,6 @@ The names on the screen and the names the manual uses, for readers and translato
 | settings            | 설정                   | The screen that ⌘, opens                                  |
 | extension           | 확장                   | A package with languages, grammars or themes              |
 | Applications folder | 응용 프로그램 폴더     | The macOS folder for installed apps                       |
+| built-in extension  | 기본 확장              | An extension that comes with the app                      |
+| installed extension | 직접 설치한 확장       | An extension you installed from a file or a folder        |
+| global shortcut     | 전역 단축키            | A shortcut that also works while another app is in front  |

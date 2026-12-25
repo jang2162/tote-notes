@@ -3,7 +3,7 @@
     {
       "id": "tote.languages",
       "version": "1.0.0",
-      "displayName": "Tote Notes 기본 언어 묶음",
+      "displayName": "Tote Notes 기본 언어",
       "source": "bundled",
       "enabled": true,
       "path": "/bundled/tote.languages"

@@ -175,9 +175,7 @@ test("a preview that cannot start goes back to the editor with the text intact",
   await expect(page.locator("iframe.viewer-frame")).toHaveCount(1);
   await expect(page.locator("iframe.viewer-frame")).toHaveCount(0, { timeout: 9000 });
   await expect(page.locator(".cm-content")).toContainText("# 본문");
-  await expect(page.locator(".status-message")).toHaveText(
-    "미리보기를 열 수 없어 편집으로 돌아왔습니다",
-  );
+  await expect(page.locator(".status-message")).toHaveText("미리보기를 열지 못했습니다");
   await expect.poll(async () => (await sessionPane(page)).tabs.some((tab) => tab.mode)).toBe(false);
 });
 
@@ -398,7 +396,7 @@ test("a trashed memo's read-only tab shows no preview, so no box to press", asyn
   await menu(page, "toggle-preview");
   await menu(page, "versions");
   // Asked after it, the last command has answered: the preview would be on show by now.
-  await expect(page.locator(".status-message")).toHaveText("메모 탭에서만 쓸 수 있습니다");
+  await expect(page.locator(".status-message")).toHaveText("메모 탭에서만 사용할 수 있습니다");
   await expect(page.locator("iframe.viewer-frame")).toHaveCount(0);
   expect(await page.evaluate(() => window.__tote.backend.trashedText("t"))).toBe("- [ ] 하나");
 });

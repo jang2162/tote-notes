@@ -164,7 +164,7 @@ impl ExternalFiles {
         self.overwrite(path, contents)
     }
 
-    /// `save` whatever the file holds: the person chose their text over it (「내 버전」).
+    /// `save` whatever the file holds: the person chose their text over it (「내 변경 사항 사용」).
     pub fn overwrite(&self, path: &Path, contents: &[u8]) -> io::Result<u64> {
         atomic_write(path, contents)?;
         // The file already has the new contents; failing here would send the caller into the
@@ -177,7 +177,7 @@ impl ExternalFiles {
         Ok(contents.len() as u64)
     }
 
-    /// 「내 버전」 picked for a draft whose file changed (spec 「외부 변경」): the person keeps their
+    /// 「내 변경 사항 사용」 picked for a draft whose file changed (spec 「외부 변경」): the person keeps their
     /// edits over the file as it is now, so that is what they are measured against from here on —
     /// the base here and the one the draft carries. The ⌘S that follows is an ordinary save: it
     /// goes over the file the choice was about, and is refused if another app writes again before
@@ -397,11 +397,11 @@ mod tests {
         assert!(crate::persist::is_conflict(&err), "{err}");
         assert_eq!(fs::read_to_string(&path).unwrap(), "theirs");
         assert_eq!(ext.read_draft(&path).unwrap(), b"mine", "the edits stay");
-        // 「내 버전」 writes over it, and the saves after that are tote's own again.
+        // 「내 변경 사항 사용」 writes over it, and the saves after that are tote's own again.
         ext.overwrite(&path, b"mine").unwrap();
         assert_eq!(fs::read_to_string(&path).unwrap(), "mine");
         ext.save(&path, b"mine!").unwrap();
-        // 「디스크 버전」: the file is read again, and the save after it is an edit of that.
+        // 「파일 버전 사용」: the file is read again, and the save after it is an edit of that.
         fs::write(&path, "theirs again").unwrap();
         assert!(ext.save(&path, b"mine!!").is_err());
         ext.read(&path).unwrap();
@@ -424,7 +424,7 @@ mod tests {
             ext.open(&path).unwrap().draft,
             Some(DraftInfo { disk_changed: true })
         );
-        // 「내 버전」: over v1. A write after that is another matter, and is not gone over.
+        // 「내 변경 사항 사용」: over v1. A write after that is another matter, and is not gone over.
         ext.rebase(&path).unwrap();
         fs::write(&path, "v2").unwrap();
         let err = ext.save(&path, b"mine").unwrap_err();

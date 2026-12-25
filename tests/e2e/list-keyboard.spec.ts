@@ -11,7 +11,7 @@ import { menu, start } from "./helpers";
 const memoList = (page: Page) => page.getByRole("listbox", { name: "메모 목록" });
 const trashList = (page: Page) => page.getByRole("listbox", { name: "휴지통 목록" });
 const option = (page: Page, name: string) => page.getByRole("option", { name, exact: true });
-const filter = (page: Page) => page.getByPlaceholder("제목·내용 검색");
+const filter = (page: Page) => page.getByPlaceholder("메모 검색");
 const status = (page: Page) => page.getByRole("status");
 const activeTab = (page: Page) => page.locator(".tab.active .tab-title");
 const data = (page: Page) => page.evaluate(() => window.__tote.backend.data);
@@ -148,7 +148,7 @@ test("⌘⌫ in the list moves the memo to the trash without asking; in the edit
   await page.keyboard.press("Meta+Backspace");
   await expect(option(page, "가.md")).toHaveCount(0);
   await expect(page.locator(".modal")).toHaveCount(0);
-  await expect(status(page)).toHaveText("1개를 휴지통으로 옮겼습니다");
+  await expect(status(page)).toHaveText("1개를 휴지통으로 이동했습니다");
   await expect(page.locator(".tab")).toHaveCount(0);
   expect(Object.keys((await data(page)).trash ?? {})).toEqual(["a"]);
   expect(await page.evaluate(() => window.__tote.backend.trashedText("a"))).toBe("첫 줄\n");
@@ -266,7 +266,7 @@ test("the menu on what is picked moves it all to the trash", async ({ page }) =>
   await expect(option(page, "가.md")).toHaveCount(0);
   await expect(option(page, "다.md")).toHaveCount(0);
   await expect(option(page, "나.md")).toHaveCount(1);
-  await expect(status(page)).toHaveText("2개를 휴지통으로 옮겼습니다");
+  await expect(status(page)).toHaveText("2개를 휴지통으로 이동했습니다");
   expect(Object.keys((await data(page)).trash ?? {}).sort()).toEqual(["a", "c"]);
   // For several, what is for one alone is not on the menu.
   expect(await lastMenu(page)).toEqual(["맨 위에 고정", "복제", "", "휴지통으로 이동"]);
@@ -331,7 +331,7 @@ test("⌘A picks every row shown and 복제 copies them all", async ({ page }) =
   expect(files.sort()).toEqual(["가 2.md", "가.md", "나 2.md", "나.md"]);
 });
 
-test("다른 워크스페이스로 옮기기 moves every row picked", async ({ page }) => {
+test("다른 워크스페이스로 이동 moves every row picked", async ({ page }) => {
   const info = (name: string) => ({
     id: name,
     name,
@@ -361,7 +361,7 @@ test("다른 워크스페이스로 옮기기 moves every row picked", async ({ p
   await option(page, "가.md").click({ modifiers: ["Meta"] });
   await option(page, "나.md").click({ modifiers: ["Shift"] });
   await option(page, "가.md").click({ button: "right" });
-  await expect(status(page)).toHaveText("2개를 개인으로 옮겼습니다");
+  await expect(status(page)).toHaveText("2개를 개인으로 이동했습니다");
   await expect(page.getByRole("option")).toHaveCount(1);
   const moved = await page.evaluate(() =>
     Object.values(window.__tote.backend.data.otherWorkspaces!["/fake/개인"].memos).map(
@@ -444,7 +444,7 @@ test("the trash list: the keys move, Enter opens read-only with the keys kept", 
   await expect(page.locator(".cm-content")).toHaveText("x");
   await expect(trashList(page)).toBeFocused();
   await page.keyboard.press("Shift+F10");
-  await expect.poll(() => lastMenu(page)).toEqual(["복구", "Finder 에서 보기", "", "영구 삭제"]);
+  await expect.poll(() => lastMenu(page)).toEqual(["복원", "Finder에서 보기", "", "영구 삭제"]);
   await expect
     .poll(() => lastMenuAt(page))
     .toEqual(await underRow(page.getByRole("option", { name: "다른.md", exact: true })));
@@ -462,9 +462,10 @@ test("⌘⌫ in the trash list asks before it removes for good, and the keys com
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Meta+Backspace");
   const dialog = page.getByRole("dialog");
-  await expect(dialog.locator("p")).toHaveText(
-    "「회의록.md」 를 영구 삭제할까요? 되돌릴 수 없습니다.",
-  );
+  await expect(dialog.locator("p")).toHaveText([
+    "‘회의록.md’ 메모를 영구 삭제할까요?",
+    "되돌릴 수 없습니다.",
+  ]);
   await expect(dialog.getByRole("button", { name: "취소" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.locator(".modal")).toHaveCount(0);
@@ -473,9 +474,10 @@ test("⌘⌫ in the trash list asks before it removes for good, and the keys com
 
   await page.keyboard.press("Shift+ArrowDown");
   await page.keyboard.press("Meta+Backspace");
-  await expect(dialog.locator("p")).toHaveText(
-    "고른 메모 2개를 영구 삭제할까요? 되돌릴 수 없습니다.",
-  );
+  await expect(dialog.locator("p")).toHaveText([
+    "메모 2개를 영구 삭제할까요?",
+    "되돌릴 수 없습니다.",
+  ]);
   await dialog.getByRole("button", { name: "영구 삭제" }).click();
   await expect(page.locator(".modal")).toHaveCount(0);
   expect(Object.keys((await data(page)).trash ?? {})).toEqual(["v"]);
@@ -494,7 +496,7 @@ test("the trash list's menu acts on every row picked", async ({ page }) => {
   await expect(page.locator(".tab")).toHaveCount(0);
   await option(page, "셋째.md").click({ button: "right" });
   await expect(page.getByRole("option")).toHaveCount(1);
-  expect(await lastMenu(page)).toEqual(["복구", "", "영구 삭제"]);
+  expect(await lastMenu(page)).toEqual(["복원", "", "영구 삭제"]);
   expect(Object.keys((await data(page)).trash ?? {})).toEqual(["u"]);
   const files = Object.values((await data(page)).memos).map((memo) => memo.file);
   expect(files.sort()).toEqual(["셋째.md", "회의록.md"]);

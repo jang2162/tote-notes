@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { landing, moveItem, trashWorkspaceQuestion } from "./workspace-settings";
+import {
+  landing,
+  moveItem,
+  trashWorkspaceDetail,
+  trashWorkspaceQuestion,
+} from "./workspace-settings";
 
 describe("moveItem", () => {
   const list = ["a", "b", "c", "d"] as const;
@@ -49,12 +54,11 @@ describe("landing", () => {
 });
 
 describe("trashWorkspaceQuestion", () => {
-  it("names the workspace and how many memos go along, none said when there are none", () => {
-    expect(trashWorkspaceQuestion("업무", 3)).toBe(
-      "「업무」 워크스페이스를 휴지통으로 옮길까요? 메모 3개가 함께 옮겨집니다.",
+  it("names the workspace, and how many memos go along only when there are some", () => {
+    expect(trashWorkspaceQuestion("업무".normalize("NFD"))).toBe(
+      "‘업무’ 워크스페이스를 휴지통으로 이동할까요?",
     );
-    expect(trashWorkspaceQuestion("업무".normalize("NFD"), 0)).toBe(
-      "「업무」 워크스페이스를 휴지통으로 옮길까요?",
-    );
+    expect(trashWorkspaceDetail(3)).toBe("메모 3개도 함께 이동합니다.");
+    expect(trashWorkspaceDetail(0)).toBeUndefined();
   });
 });

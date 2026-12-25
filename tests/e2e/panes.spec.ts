@@ -17,9 +17,9 @@ import {
 // The panes of one window, split side by side and stacked (⌘\, ⇧⌘\, ⌥⌘ and an arrow), on the fake
 // backend. The sidebar is 240px, so the editing area is the viewport's width less 240.
 
-const EMPTY_TITLE = "새 메모를 만드세요";
-const EMPTY_HINT = "메모 목록에서 메모를 열거나 ⌘N 을 누르세요";
-const TOO_NARROW = "창이 좁아 나눌 수 없습니다";
+const EMPTY_TITLE = "열린 메모가 없습니다";
+const EMPTY_HINT = "새 메모 (⌘N)";
+const TOO_NARROW = "창이 좁아 분할할 수 없습니다";
 
 const panes = (page: Page) => page.locator(".pane");
 const pane = (page: Page, index: number) => panes(page).nth(index);
@@ -953,9 +953,9 @@ test("an empty pane says how to start and its button makes a memo there", async 
   const [left, right] = await panesByPosition(page);
   await expect(left.locator(".tab")).toHaveCount(1);
   const help = right.locator(".editor-placeholder");
-  await expect(help.locator("p").nth(0)).toHaveText(EMPTY_TITLE);
-  await expect(help.locator("p").nth(1)).toHaveText(EMPTY_HINT);
+  await expect(help.locator("p")).toHaveText([EMPTY_TITLE]);
   await expect(help.locator("button")).toHaveText(EMPTY_NEW_MEMO);
+  await expect(help.locator("button")).toHaveAttribute("title", EMPTY_HINT);
   await help.locator("button").click();
   await expect(right.locator(".tab")).toHaveCount(1);
   await expect(right).toHaveClass(/\bfocused\b/);
@@ -967,15 +967,15 @@ test("an empty pane says how to start and its button makes a memo there", async 
 test("a window's only pane shows the same help", async ({ page }) => {
   await start(page);
   const help = page.locator(".editor-placeholder");
-  await expect(help.locator("p").nth(0)).toHaveText(EMPTY_TITLE);
-  await expect(help.locator("p").nth(1)).toHaveText(EMPTY_HINT);
+  await expect(help.locator("p")).toHaveText([EMPTY_TITLE]);
   await expect(help.locator("button")).toHaveText(EMPTY_NEW_MEMO);
+  await expect(help.locator("button")).toHaveAttribute("title", EMPTY_HINT);
   await help.locator("button").click();
   await expect(page.locator(".tab")).toHaveCount(1);
   await expect(page.locator(".cm-content")).toBeFocused();
 });
 
-test("the empty pane hint is the default sentence from the start, or none yet", async ({
+test("the empty pane button names the default shortcut from the start, or none yet", async ({
   page,
 }) => {
   // Every hint text the page ever shows, from before the app's first paint.
@@ -983,16 +983,16 @@ test("the empty pane hint is the default sentence from the start, or none yet", 
     const seen: string[] = [];
     (window as unknown as { hintsSeen: string[] }).hintsSeen = seen;
     new MutationObserver(() => {
-      for (const hint of document.querySelectorAll(".editor-placeholder-hint")) {
-        const text = hint.textContent ?? "";
+      for (const hint of document.querySelectorAll<HTMLElement>(".editor-placeholder button")) {
+        const text = hint.title;
         if (seen.at(-1) !== text) seen.push(text);
       }
-    }).observe(document, { childList: true, subtree: true, characterData: true });
+    }).observe(document, { childList: true, subtree: true, attributes: true });
   });
   await start(page);
-  await expect(page.locator(".editor-placeholder p").nth(1)).toHaveText(EMPTY_HINT);
+  await expect(page.locator(".editor-placeholder button")).toHaveAttribute("title", EMPTY_HINT);
   const seen = await page.evaluate(() => (window as unknown as { hintsSeen: string[] }).hintsSeen);
-  expect(seen.filter((text) => text !== "")).toEqual([EMPTY_HINT]);
+  expect(seen.filter((text) => text !== "" && text !== EMPTY_NEW_MEMO)).toEqual([EMPTY_HINT]);
 });
 
 /** What the settings screen does: save the whole shortcut map, then the backend's change event. */
@@ -1004,15 +1004,14 @@ test("the empty pane hint follows the new memo shortcut", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await start(page, { memos, session: paneSession([[memoTab("a")], []], { focusedPane: 0 }) });
   const [, right] = await panesByPosition(page);
-  const hint = right.locator(".editor-placeholder p").nth(1);
-  await expect(hint).toHaveText(EMPTY_HINT);
+  const hint = right.locator(".editor-placeholder button");
+  await expect(hint).toHaveAttribute("title", EMPTY_HINT);
   await saveShortcuts(page, { "new-memo": "CmdOrCtrl+Shift+M" });
-  await expect(hint).toHaveText("메모 목록에서 메모를 열거나 ⇧⌘M 을 누르세요");
+  await expect(hint).toHaveAttribute("title", "새 메모 (⇧⌘M)");
   await saveShortcuts(page, { "new-memo": null });
-  await expect(hint).toHaveText("메모 목록에서 메모를 여세요");
-  await expect(right.locator(".editor-placeholder p")).toHaveCount(2);
+  await expect(hint).toHaveAttribute("title", EMPTY_NEW_MEMO);
   await saveShortcuts(page, {});
-  await expect(hint).toHaveText(EMPTY_HINT);
+  await expect(hint).toHaveAttribute("title", EMPTY_HINT);
 });
 
 test("a shortcut table that failed to read is read again when the window takes the focus", async ({
@@ -1040,10 +1039,10 @@ test("a shortcut table that failed to read is read again when the window takes t
   });
   await start(page, { memos, session: paneSession([[memoTab("a")], []], { focusedPane: 0 }) });
   const [, right] = await panesByPosition(page);
-  const hint = right.locator(".editor-placeholder p").nth(1);
-  await expect(right.locator(".editor-placeholder p")).toHaveCount(1);
+  const hint = right.locator(".editor-placeholder button");
+  await expect(hint).toHaveAttribute("title", EMPTY_NEW_MEMO);
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(hint).toHaveText(EMPTY_HINT);
+  await expect(hint).toHaveAttribute("title", EMPTY_HINT);
 });
 
 test("the preview hint follows the toggle preview shortcut", async ({ page }) => {
@@ -1052,9 +1051,9 @@ test("the preview hint follows the toggle preview shortcut", async ({ page }) =>
   await expect(page.locator(".cm-content")).toBeFocused();
   await menu(page, "toggle-preview");
   const status = page.locator(".status-message");
-  await expect(status).toHaveText("미리보기 · ⇧⌘P 로 편집");
+  await expect(status).toHaveText("미리보기 · 편집은 ⇧⌘P");
   await saveShortcuts(page, { "toggle-preview": "Alt+CmdOrCtrl+P" });
-  await expect(status).toHaveText("미리보기 · ⌥⌘P 로 편집");
+  await expect(status).toHaveText("미리보기 · 편집은 ⌥⌘P");
   await saveShortcuts(page, { "toggle-preview": null });
   await expect(status).toHaveText("미리보기");
   // Shown again, the preview says what the table says now.
@@ -1213,14 +1212,14 @@ test("a press and a move on the tab bar's empty part start no drag", async ({ pa
   await expect(panes(page)).toHaveCount(1);
 });
 
-// One block (title, hint, button) in the middle of the pane, not spread over its height.
+// One block (title, button) in the middle of the pane, not spread over its height.
 test("the empty pane notice sits together in the middle", async ({ page }) => {
   await start(page, { memos, session: paneSession([[memoTab("a")]]) });
   await menu(page, "split-pane");
   const area = pane(page, 1).locator(".editor-placeholder");
   const body = area.locator(".editor-placeholder-body");
   await expect(body).toHaveCount(1);
-  await expect(body.locator("p")).toHaveCount(2);
+  await expect(body.locator("p")).toHaveCount(1);
   await expect(body.locator("button")).toHaveCount(1);
   const [outer, inner, title, button] = await Promise.all([
     area.boundingBox(),

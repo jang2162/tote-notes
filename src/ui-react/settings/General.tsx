@@ -22,7 +22,7 @@ export function General({ backend, root }: { backend: Backend; root: Root }) {
   const days = settings.trash.retentionDays;
   return (
     <>
-      <SettingsGroup title={<h2 className="tn-heading">메모를 두는 곳</h2>}>
+      <SettingsGroup title={<h2 className="tn-heading">메모 저장 위치</h2>}>
         <SettingsRow label="워크스페이스 루트" error={state.errors.workspaceRoot}>
           <TextInput
             name="workspaceRoot"
@@ -54,7 +54,7 @@ export function General({ backend, root }: { backend: Backend; root: Root }) {
         />
         <SwitchRow
           name="trayVisible"
-          label="메뉴 막대에 아이콘 보이기"
+          label="메뉴 막대에 아이콘 표시"
           saved={settings.tray?.visible ?? false}
           patch={(on) => ({ trayVisible: on })}
         />
@@ -67,7 +67,8 @@ export function General({ backend, root }: { backend: Backend; root: Root }) {
           patch={(on) => ({ trashRetentionDays: on ? store.get().trashDays : null })}
         />
         <SettingsRow
-          label="메모를 영구 삭제할 때까지"
+          label="보관 기간"
+          description="기간이 지난 메모는 영구 삭제되며 되돌릴 수 없습니다."
           isDisabled={days === null}
           error={state.errors.trashRetentionDays}
         >

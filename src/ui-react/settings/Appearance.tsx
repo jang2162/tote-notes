@@ -60,13 +60,13 @@ export function Appearance() {
       <SettingsGroup title={<h2 className="tn-heading">편집기</h2>}>
         <SwitchRow
           name="editorLineNumbers"
-          label="줄번호 표시"
+          label="줄 번호 표시"
           saved={editor.lineNumbers}
           patch={(on) => ({ editorLineNumbers: on })}
         />
         <SwitchRow
           name="editorFoldGutter"
-          label="접기 표시"
+          label="접기 버튼 표시"
           saved={editor.foldGutter}
           patch={(on) => ({ editorFoldGutter: on })}
         />
@@ -100,7 +100,7 @@ export function Appearance() {
         </SettingsRow>
         <SwitchRow
           name="editorCharCount"
-          label="글자 수 보이기"
+          label="글자 수 표시"
           saved={editor.charCount}
           patch={(on) => ({ editorCharCount: on })}
         />
@@ -108,7 +108,7 @@ export function Appearance() {
       <SettingsGroup title={<h2 className="tn-heading">사이드바</h2>}>
         <SwitchRow
           name="sidebarPreview"
-          label="메모 목록에 내용 미리보기"
+          label="메모 목록에 내용 표시"
           saved={settings.sidebar.preview}
           patch={(on) => ({ sidebarPreview: on })}
         />

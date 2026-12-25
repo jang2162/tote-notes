@@ -6,15 +6,17 @@ import { withRo } from "./context-menus";
 import type { MoveOutcome } from "./list-actions";
 import { asksAboutFile, type MemoDoc } from "./docs";
 
-export const NOT_IN_FINDER = "파일이 없어 Finder 에서 보지 못했습니다";
+export const NOT_IN_FINDER = "Finder에서 열지 못했습니다. 파일이 없습니다.";
 export const PATH_COPIED = "경로를 복사했습니다";
 /** A memo another workspace could not take: its tab could not be saved. */
-export const NOT_MOVED_UNSAVED = "저장하지 못해 다른 워크스페이스로 옮기지 않았습니다";
+export const NOT_MOVED_UNSAVED = "다른 워크스페이스로 이동하지 못했습니다. 먼저 메모를 저장하세요.";
 /** The tab asks about its file (another app changed or removed it): that is answered first. */
-export const NOT_MOVED_BANNER = "충돌·삭제 알림이 떠 있어 다른 워크스페이스로 옮기지 않았습니다";
+export const NOT_MOVED_BANNER =
+  "다른 워크스페이스로 이동하지 못했습니다. 메모 위의 알림을 먼저 처리하세요.";
 
-export const duplicatedText = (file: string) => `복제했습니다: ${file.normalize("NFC")}`;
-export const movedText = (workspace: string) => `${withRo(workspace.normalize("NFC"))} 옮겼습니다`;
+export const duplicatedText = (file: string) => `‘${file.normalize("NFC")}’ 파일로 복제했습니다`;
+export const movedText = (workspace: string) =>
+  `${withRo(workspace.normalize("NFC"))} 이동했습니다`;
 
 /** What the window lends these actions. */
 export interface ConvenienceHost {
@@ -31,7 +33,7 @@ export interface ConvenienceHost {
   say(text: string, tone?: "normal" | "error"): void;
 }
 
-/** 「Finder 에서 보기」: a file that is not there says so instead. */
+/** 「Finder에서 보기」: a file that is not there says so instead. */
 export async function revealFile(host: ConvenienceHost, target: FileTarget): Promise<void> {
   try {
     await host.backend.revealInFinder(target);
@@ -56,7 +58,7 @@ export async function duplicateMemo(host: ConvenienceHost, id: string): Promise<
   host.say(duplicatedText(copy.file));
 }
 
-/** 「다른 워크스페이스로 옮기기」 (spec 「다른 워크스페이스로 옮기기」). A tab of this window showing the
+/** 「다른 워크스페이스로 이동」 (spec 「다른 워크스페이스로 이동」). A tab of this window showing the
  * memo is saved and closed first; when that fails, or a banner asks about its file, nothing moves
  * and the status bar says so. A memo another window has open is left to that window, which hears
  * `onMoveRequest` and comes back here. */

@@ -64,7 +64,7 @@ function Row({
             {note.text}
             {note.swap ? (
               <Button color="neutral" size="sm" onClick={note.swap}>
-                바꾸기
+                덮어쓰기
               </Button>
             ) : null}
           </span>
@@ -101,7 +101,7 @@ export function Shortcuts({ store }: { store: ShortcutStore }) {
 
   const reset = async () => {
     store.stop();
-    if (await confirm({ title: "모든 단축키를 기본값으로 되돌릴까요?", confirmLabel: "되돌리기" }))
+    if (await confirm({ title: "모든 단축키를 초기화할까요?", confirmLabel: "초기화" }))
       await store.resetAll();
   };
   return (
@@ -122,7 +122,7 @@ export function Shortcuts({ store }: { store: ShortcutStore }) {
           disabledMode="aria"
           onClick={() => void reset()}
         >
-          모두 기본값으로
+          모두 초기화
         </Button>
       </div>
       {problem ? (
@@ -132,8 +132,8 @@ export function Shortcuts({ store }: { store: ShortcutStore }) {
       ) : null}
       {globals.length > 0 ? (
         <SettingsGroup
-          title={<h2 className="tn-heading">전역</h2>}
-          description="다른 앱이 앞에 있어도 듣습니다."
+          title={<h2 className="tn-heading">전역 단축키</h2>}
+          description="다른 앱을 사용할 때도 작동합니다."
         >
           {globals.map((command) => (
             <Row
@@ -162,7 +162,7 @@ export function Shortcuts({ store }: { store: ShortcutStore }) {
         </SettingsGroup>
       ))}
       {fixed.length > 0 ? (
-        <SettingsGroup title={<h2 className="tn-heading">고정</h2>}>
+        <SettingsGroup title={<h2 className="tn-heading">변경할 수 없는 단축키</h2>}>
           {fixed.map(({ name, accelerator }) => (
             <SettingsRow key={`${name}${accelerator}`} label={name}>
               <Kbd keys={keysOf(accelerator)} separator="" size="sm" />
@@ -171,7 +171,7 @@ export function Shortcuts({ store }: { store: ShortcutStore }) {
         </SettingsGroup>
       ) : null}
       {table && commands.length + globals.length + fixed.length === 0 ? (
-        <p className="tn-note">맞는 명령이 없습니다</p>
+        <p className="tn-note">검색 결과가 없습니다</p>
       ) : null}
     </>
   );

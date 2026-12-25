@@ -50,7 +50,7 @@ export const isStale = (error: unknown) =>
   errorCode(error) === "bad-request" &&
   error instanceof Error &&
   error.message === "shortcuts changed";
-export const STALE = "다른 창에서 단축키가 바뀌어 다시 읽었습니다. 다시 해 주세요";
+export const STALE = "저장하지 못했습니다. 다른 창에서 단축키를 변경했습니다. 다시 시도하세요.";
 const MODIFIER_SYMBOLS = "⌃⌥⇧⌘";
 
 /** Whether a row whose name is `name` and whose shortcut is `keys` answers `query`: a part of its
@@ -66,7 +66,9 @@ export function matches(query: string, name: string, keys: string | null): boole
 }
 
 export const masked = (name: string) =>
-  name === UNNAMED_EDITOR_COMMAND ? "편집기 단축키를 가립니다" : `편집기의 ${name} 을 가립니다`;
+  name === UNNAMED_EDITOR_COMMAND
+    ? "편집기에서는 이 단축키의 원래 기능을 사용할 수 없습니다"
+    : `편집기의 ${name} 단축키는 사용할 수 없게 됩니다`;
 
 /** The 단축키 section: every app command with its shortcut, which a click records anew, and the
  * fixed shortcuts below. The map saved is always whole: the commands whose shortcut is not their
@@ -96,22 +98,22 @@ export function shortcutsSection(options: ShortcutsSectionOptions): {
   const problem = h("p", { class: "shortcut-problem" });
   problem.setAttribute("aria-live", "polite");
   const list = h("div", { class: "shortcut-list" });
-  const none = h("p", { class: "settings-note", textContent: "맞는 명령이 없습니다" });
+  const none = h("p", { class: "settings-note", textContent: "검색 결과가 없습니다" });
   const globalRows = h("div", { class: "shortcut-list shortcut-global-list" });
   const globalGroup = h(
     "section",
     { class: "shortcut-global" },
-    h("h2", { class: "shortcut-global-title", textContent: "전역" }),
+    h("h2", { class: "shortcut-global-title", textContent: "전역 단축키" }),
     globalRows,
   );
   const fixedRows = h("div", { class: "shortcut-fixed-list" });
   const fixedGroup = h(
     "section",
     { class: "shortcut-fixed" },
-    h("h2", { class: "shortcut-fixed-title", textContent: "고정" }),
+    h("h2", { class: "shortcut-fixed-title", textContent: "변경할 수 없는 단축키" }),
     fixedRows,
   );
-  const resetAll = h("button", { textContent: "모두 기본값으로" });
+  const resetAll = h("button", { textContent: "모두 초기화" });
 
   const fail = (error: unknown) => {
     problem.textContent = describeError(error);
@@ -318,10 +320,10 @@ export function shortcutsSection(options: ShortcutsSectionOptions): {
       return h("div", {
         class: "shortcut-note error",
         role: "status",
-        textContent: `전역 단축키 ${said.label} 에 쓰고 있습니다`,
+        textContent: `전역 단축키 ‘${said.label}’에서 사용 중입니다`,
       });
     if (said?.kind === "taken") {
-      const swap = h("button", { textContent: "바꾸기" });
+      const swap = h("button", { textContent: "덮어쓰기" });
       swap.addEventListener(
         "click",
         () => void commit(command.id, { [said.id]: null, [command.id]: said.accelerator }),
@@ -329,7 +331,7 @@ export function shortcutsSection(options: ShortcutsSectionOptions): {
       return h(
         "div",
         { class: "shortcut-note error", role: "status" },
-        h("span", { textContent: `${said.label} 에 이미 쓰고 있습니다` }),
+        h("span", { textContent: `‘${said.label}’에서 사용 중입니다` }),
         swap,
       );
     }
@@ -337,7 +339,7 @@ export function shortcutsSection(options: ShortcutsSectionOptions): {
       return h("div", {
         class: "shortcut-note error",
         role: "status",
-        textContent: `${said.name} 에 고정된 단축키입니다`,
+        textContent: `‘${said.name}’의 단축키라 변경할 수 없습니다`,
       });
     if (said?.kind === "error")
       return h("div", { class: "shortcut-note error", role: "status", textContent: said.message });
@@ -361,7 +363,7 @@ export function shortcutsSection(options: ShortcutsSectionOptions): {
     const changed = !same(command.current, command.default);
     let reset: HTMLButtonElement | null = null;
     if (changed) {
-      reset = h("button", { class: "shortcut-reset", textContent: "되돌리기" });
+      reset = h("button", { class: "shortcut-reset", textContent: "초기화" });
       // The default may be another command's by now: it goes the way a recorded key does.
       reset.addEventListener("click", () => take(command.id, command.default));
     }
@@ -391,13 +393,13 @@ export function shortcutsSection(options: ShortcutsSectionOptions): {
       return h("div", {
         class: "shortcut-note error",
         role: "status",
-        textContent: `${said.label} 에 쓰고 있는 단축키입니다`,
+        textContent: `‘${said.label}’에서 사용 중입니다`,
       });
     if (said?.kind === "fixed")
       return h("div", {
         class: "shortcut-note error",
         role: "status",
-        textContent: `${said.name} 에 고정된 단축키입니다`,
+        textContent: `‘${said.name}’의 단축키라 변경할 수 없습니다`,
       });
     if (said?.kind === "error")
       return h("div", { class: "shortcut-note error", role: "status", textContent: said.message });
@@ -429,7 +431,7 @@ export function shortcutsSection(options: ShortcutsSectionOptions): {
     const changed = !same(command.current, command.default);
     let reset: HTMLButtonElement | null = null;
     if (changed) {
-      reset = h("button", { class: "shortcut-reset", textContent: "되돌리기" });
+      reset = h("button", { class: "shortcut-reset", textContent: "초기화" });
       reset.addEventListener("click", () => takeGlobal(key, command.default));
     }
     return h(
@@ -439,7 +441,7 @@ export function shortcutsSection(options: ShortcutsSectionOptions): {
         "span",
         { class: "shortcut-label" },
         h("span", { class: "shortcut-name", id: nameId, textContent: command.label }),
-        h("span", { class: "shortcut-menu", textContent: "다른 앱에서도" }),
+        h("span", { class: "shortcut-menu", textContent: "다른 앱에서도 작동" }),
       ),
       keys,
       h("span", {
@@ -558,7 +560,7 @@ export function shortcutsSection(options: ShortcutsSectionOptions): {
 
   resetAll.addEventListener("click", async () => {
     stop();
-    if (!(await confirm("모든 단축키를 기본값으로 되돌릴까요?", "되돌리기"))) return;
+    if (!(await confirm("모든 단축키를 초기화할까요?", "초기화"))) return;
     try {
       // The global ones too, in the same save: an app default coming back may be a saved global
       // key, which a save of the app map alone would be refused for.

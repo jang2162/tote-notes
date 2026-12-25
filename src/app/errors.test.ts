@@ -15,7 +15,7 @@ describe("describeError", () => {
   it("leads an io failure in Korean and keeps the system's own words after it", () => {
     const full = new BackendError("io", "No space left on device (os error 28)");
     expect(describeError(full)).toBe(
-      "작업을 마치지 못했습니다: No space left on device (os error 28)",
+      "작업을 완료하지 못했습니다: No space left on device (os error 28)",
     );
   });
 

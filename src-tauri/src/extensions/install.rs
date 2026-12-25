@@ -63,7 +63,7 @@ fn stage_and_place(
         unpack(source, staging)?;
     }
     let text = fs::read_to_string(staging.join("package.json"))
-        .map_err(|_| InstallError::Invalid("package.json 이 없습니다".into()))?;
+        .map_err(|_| InstallError::Invalid("package.json이 없습니다".into()))?;
     let manifest = Manifest::parse(&text)?;
     let id = manifest.id();
     let existing = installed_folders(store.user_dir(), &id)?;
@@ -162,7 +162,7 @@ fn unpack(archive: &Path, into: &Path) -> Result<(), InstallError> {
 fn unpack_with_limit(archive: &Path, into: &Path, limit: u64) -> Result<(), InstallError> {
     let file = fs::File::open(archive)?;
     let mut zip = zip::ZipArchive::new(file)
-        .map_err(|err| InstallError::Invalid(format!("zip 을 열지 못했습니다: {err}")))?;
+        .map_err(|err| InstallError::Invalid(format!("zip을 열지 못했습니다: {err}")))?;
     let names: Vec<String> = (0..zip.len())
         .map(|i| {
             let entry = zip
@@ -225,7 +225,7 @@ fn archive_prefix(names: &[String]) -> Result<String, InstallError> {
             return Ok(prefix);
         }
     }
-    Err(InstallError::Invalid("package.json 이 없습니다".into()))
+    Err(InstallError::Invalid("package.json이 없습니다".into()))
 }
 
 /// What a picked folder must be before anything is copied: a folder with a usable manifest
@@ -233,11 +233,11 @@ fn archive_prefix(names: &[String]) -> Result<String, InstallError> {
 /// recurse into its own staging folder).
 fn check_folder(store: &ExtensionStore, source: &Path) -> Result<(), InstallError> {
     let text = fs::read_to_string(source.join("package.json"))
-        .map_err(|_| InstallError::Invalid("package.json 이 없습니다".into()))?;
+        .map_err(|_| InstallError::Invalid("package.json이 없습니다".into()))?;
     Manifest::parse(&text)?;
     if fs::canonicalize(store.user_dir())?.starts_with(fs::canonicalize(source)?) {
         return Err(InstallError::Invalid(
-            "확장 설치 폴더나 그 상위 폴더는 고를 수 없습니다".into(),
+            "확장 설치 폴더나 그 상위 폴더는 선택할 수 없습니다".into(),
         ));
     }
     Ok(())

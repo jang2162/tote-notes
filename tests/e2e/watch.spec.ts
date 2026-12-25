@@ -114,7 +114,7 @@ test("an external change while typing shows the conflict banner and keeps the ty
   await typeWhileChangedElsewhere(page);
   await expect(banner(page)).toBeVisible();
   await expect(banner(page).locator(".banner-text")).toHaveText(
-    "다른 앱이 이 파일을 바꿨습니다. 어느 쪽을 둘까요?",
+    "다른 앱에서 이 파일을 변경했습니다. 사용할 버전을 선택하세요.",
   );
   await expect(page.locator(".cm-content")).toHaveText("우유 계란");
   // The save waits for the choice: its timer runs out and writes nothing.
@@ -122,7 +122,7 @@ test("an external change while typing shows the conflict banner and keeps the ty
   expect(await memoWrites(page, "a")).toBe(0);
   expect(await page.evaluate(() => window.__tote.backend.memoText("a"))).toBe("두유");
 
-  await banner(page).getByRole("button", { name: "내 버전" }).click();
+  await banner(page).getByRole("button", { name: "내 변경 사항 사용" }).click();
   await expect
     .poll(() => page.evaluate(() => window.__tote.backend.memoText("a")))
     .toBe("우유 계란");
@@ -136,7 +136,7 @@ test("a save that meets another app's text before the watcher reports it asks in
   await typeWhileChangedElsewhere(page, { heard: false });
   // Raised by the save itself, once its timer runs out.
   await expect(banner(page).locator(".banner-text")).toHaveText(
-    "다른 앱이 이 파일을 바꿨습니다. 어느 쪽을 둘까요?",
+    "다른 앱에서 이 파일을 변경했습니다. 사용할 버전을 선택하세요.",
   );
   await expect(page.locator(".cm-content")).toHaveText("우유 계란");
   await writesSettled(page);
@@ -149,7 +149,7 @@ test("a save that meets another app's text before the watcher reports it asks in
   await outside(page, { kind: "modified", id: "a" });
   await expect(page.locator(".cm-content")).toHaveText("우유 계란");
 
-  await banner(page).getByRole("button", { name: "내 버전" }).click();
+  await banner(page).getByRole("button", { name: "내 변경 사항 사용" }).click();
   await expect
     .poll(() => page.evaluate(() => window.__tote.backend.memoText("a")))
     .toBe("우유 계란");
@@ -157,9 +157,9 @@ test("a save that meets another app's text before the watcher reports it asks in
   await expect(page.locator(".cm-content")).toHaveText("우유 계란");
 });
 
-test("디스크 버전 after a save met another app's text takes that text", async ({ page }) => {
+test("파일 버전 사용 after a save met another app's text takes that text", async ({ page }) => {
   await typeWhileChangedElsewhere(page, { heard: false });
-  await banner(page).getByRole("button", { name: "디스크 버전" }).click();
+  await banner(page).getByRole("button", { name: "파일 버전 사용" }).click();
   await expect(page.locator(".cm-content")).toHaveText("두유");
   await expect(banner(page)).toBeHidden();
   await writesSettled(page);
@@ -172,9 +172,9 @@ test("디스크 버전 after a save met another app's text takes that text", asy
   await expect(banner(page)).toBeHidden();
 });
 
-test("디스크 버전 replaces the text and clears the banner", async ({ page }) => {
+test("파일 버전 사용 replaces the text and clears the banner", async ({ page }) => {
   await typeWhileChangedElsewhere(page);
-  await banner(page).getByRole("button", { name: "디스크 버전" }).click();
+  await banner(page).getByRole("button", { name: "파일 버전 사용" }).click();
   await expect(page.locator(".cm-content")).toHaveText("두유");
   await expect(banner(page)).toBeHidden();
   // A new state, not an edit: ⌘Z has nothing to take back into the typed text.
@@ -201,17 +201,17 @@ test("a memo another app turns into a video shows it is not text", async ({ page
     [fakeFile(VIDEO)] as const,
   );
   await outside(page, { kind: "modified", id: "a" });
-  await expect(page.locator(".editor-placeholder p")).toHaveText("텍스트로 열 수 없음");
+  await expect(page.locator(".editor-placeholder p")).toHaveText("텍스트로 열 수 없는 파일입니다");
 });
 
-test("디스크 버전 of a memo turned into a video shows it is not text", async ({ page }) => {
+test("파일 버전 사용 of a memo turned into a video shows it is not text", async ({ page }) => {
   await typeWhileChangedElsewhere(page);
   await expect(banner(page)).toBeVisible();
   await page.evaluate(([data]) => Object.assign(window.__tote.backend.data.memos.a, { data }), [
     fakeFile(VIDEO),
   ] as const);
-  await banner(page).getByRole("button", { name: "디스크 버전" }).click();
-  await expect(page.locator(".editor-placeholder p")).toHaveText("텍스트로 열 수 없음");
+  await banner(page).getByRole("button", { name: "파일 버전 사용" }).click();
+  await expect(page.locator(".editor-placeholder p")).toHaveText("텍스트로 열 수 없는 파일입니다");
   await expect(banner(page)).toBeHidden();
 });
 
@@ -224,7 +224,7 @@ test("a deleted memo keeps its text and 다시 저장 brings it back", async ({ 
   });
   await outside(page, { kind: "removed", id: "a", file: "장보기.md" });
   await expect(banner(page).locator(".banner-text")).toHaveText(
-    "파일이 지워졌습니다. 다시 저장하거나 탭을 닫을 수 있습니다",
+    "파일이 삭제되었습니다. 계속 쓰려면 다시 저장하세요.",
   );
   await expect(page.locator(".cm-content")).toHaveText("우유");
   await expect(page.locator(".memo-row")).toHaveCount(0);
@@ -235,7 +235,7 @@ test("a deleted memo keeps its text and 다시 저장 brings it back", async ({ 
     .toBe("우유");
   await expect(banner(page)).toBeHidden();
   await expect(page.locator(".status-message")).toHaveText(
-    "원래 파일을 찾지 못해 새 메모로 저장했습니다",
+    "원래 파일이 없어 새 메모로 저장했습니다",
   );
   await expect(page.locator(".memo-row.active .memo-name")).toHaveText("장보기");
 });
@@ -318,7 +318,7 @@ test("the memo list follows added and removed files", async ({ page }) => {
   await expect(page.locator(".memo-row .memo-name")).toHaveText(["여행", "장보기"]);
 });
 
-test("closing the window with two conflicts keeps every file as the other app left it and 내 버전 as new memos", async ({
+test("closing the window with two conflicts keeps every file as the other app left it and 내 변경 사항 사용 as new memos", async ({
   page,
 }) => {
   await start(page, {
@@ -363,7 +363,7 @@ async function keepConflict(page: Page): Promise<void> {
 }
 
 const KEPT =
-  "내 버전은 이 메모로 따로 저장했습니다. 다른 앱이 바꾼 버전은 원래 메모 「장보기」에 있습니다.";
+  "내 변경 사항을 새 메모로 저장했습니다. 다른 앱에서 변경한 내용은 원래 메모 ‘장보기’에 있습니다.";
 
 test("the conflict-kept banner survives a restart", async ({ page }) => {
   await keepConflict(page);
@@ -399,9 +399,7 @@ test("⌘W on a memo with the conflict open keeps the tab and says what to do", 
   await typeWhileChangedElsewhere(page);
   await expect(banner(page)).toBeVisible();
   await page.evaluate(() => window.__tote.backend.menu("close-tab"));
-  await expect(page.locator(".status-message")).toHaveText(
-    "먼저 디스크 버전과 내 버전 중 하나를 고르세요",
-  );
+  await expect(page.locator(".status-message")).toHaveText("먼저 사용할 버전을 선택하세요");
   await expect(page.locator(".tab")).toHaveCount(1);
   await expect(page.locator(".cm-content")).toHaveText("우유 계란");
 });

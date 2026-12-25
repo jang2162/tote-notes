@@ -136,7 +136,7 @@ export class LargeTextViewer {
   private readonly rows = h("div", { class: "large-text-rows" });
   private readonly scroller = h("div", { class: "large-text-scroller", tabIndex: 0 }, this.rows);
   private readonly count = h("span", { class: "large-text-count" });
-  private readonly input = h("input", { type: "search", placeholder: "파일 안 찾기" });
+  private readonly input = h("input", { type: "search", placeholder: "파일에서 찾기" });
   private readonly caseBox = h("input", { type: "checkbox" });
   private readonly regexBox = h("input", { type: "checkbox" });
   private readonly resize = new ResizeObserver(() => this.moveTo(this.top));
@@ -170,7 +170,7 @@ export class LargeTextViewer {
       "div",
       { class: "large-text-search" },
       this.input,
-      h("label", {}, this.caseBox, "대소문자"),
+      h("label", {}, this.caseBox, "대소문자 구분"),
       h("label", {}, this.regexBox, "정규식"),
       prev,
       next,

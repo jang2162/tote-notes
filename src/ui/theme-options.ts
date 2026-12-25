@@ -51,7 +51,7 @@ export function themeOptions(
   if (!themes.some((o) => o.value === selected))
     themes.push({
       value: selected,
-      label: `${choice.label} (찾을 수 없음, 지금은 자동)`,
+      label: `${choice.label} (찾을 수 없음, 자동 사용 중)`,
       disabled: true,
     });
   return { modes, themes, selected };

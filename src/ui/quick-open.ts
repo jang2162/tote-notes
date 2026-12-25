@@ -84,7 +84,7 @@ export function quickOpen(source: QuickOpenSource): Promise<QuickOpenChoice | nu
     const listId = `quick-open-list-${++lists}`;
     const input = h("input", {
       type: "text",
-      placeholder: "메모 이름 — 명령은 >",
+      placeholder: "메모 이름, 명령은 > 입력",
       autocomplete: "off",
     });
     input.spellcheck = false;
@@ -160,8 +160,8 @@ export function quickOpen(source: QuickOpenSource): Promise<QuickOpenChoice | nu
       list.style.height = `${rows.length * ROW_HEIGHT}px`;
       if (!keepPick) scroller.scrollTop = 0;
       none.textContent = input.value.startsWith(COMMAND_PREFIX)
-        ? "일치하는 명령이 없습니다"
-        : "일치하는 메모가 없습니다";
+        ? "검색 결과가 없습니다"
+        : "검색 결과가 없습니다";
       none.hidden = rows.length > 0;
       scroller.hidden = rows.length === 0;
       pick(keepPick ? picked : 0);

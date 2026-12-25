@@ -146,11 +146,11 @@ test("nothing matching says so in one line", async ({ page }) => {
   await openQuick(page);
   await input(page).fill("없는메모");
   await expect(rows(page)).toHaveCount(0);
-  await expect(box(page).locator(".quick-open-none")).toHaveText("일치하는 메모가 없습니다");
+  await expect(box(page).locator(".quick-open-none")).toHaveText("검색 결과가 없습니다");
   await input(page).press("Enter");
   await expect(box(page)).toHaveCount(1);
   await input(page).fill(">없는명령");
-  await expect(box(page).locator(".quick-open-none")).toHaveText("일치하는 명령이 없습니다");
+  await expect(box(page).locator(".quick-open-none")).toHaveText("검색 결과가 없습니다");
   await input(page).fill("가");
   await expect(box(page).locator(".quick-open-none")).toBeHidden();
 });
@@ -165,7 +165,7 @@ test("> lists the app commands with their keys, and Enter runs one as its menu i
   await expect(rows(page).first()).toHaveAttribute("aria-setsize", "27");
   await expect(rows(page).first().locator(".quick-open-name")).toHaveText("업데이트 확인…");
   await input(page).fill(">탭을새창");
-  await expect(rows(page).first().locator(".quick-open-name")).toHaveText("탭을 새 창으로 옮기기");
+  await expect(rows(page).first().locator(".quick-open-name")).toHaveText("탭을 새 창으로 이동");
   await input(page).fill(">빠른열기");
   await expect(rows(page)).toHaveCount(0);
   await input(page).fill("> 새메모");

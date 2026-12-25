@@ -1673,7 +1673,7 @@ export class FakeBackend implements Backend {
    * counted) once one is installed. */
   async installUpdate(onProgress: (progress: UpdateProgress) => void) {
     if (this.installing || this.installingElsewhere)
-      throw new BackendError("installing", "다른 창에서 업데이트를 받는 중입니다");
+      throw new BackendError("installing", "다른 창에서 업데이트를 다운로드하는 중입니다");
     if (this.updateInstalled) return;
     this.installing = true;
     try {
@@ -1700,7 +1700,7 @@ export class FakeBackend implements Backend {
       throw new BackendError("not-installed", "이번 실행에서 설치한 업데이트가 없습니다");
     const next = this.nextRestart;
     this.nextRestart = null;
-    if (next === "busy") throw new BackendError("busy", "다른 창이 저장하는 중입니다");
+    if (next === "busy") throw new BackendError("busy", "다른 창에서 저장하는 중입니다");
     this.updateLog().restartCalls += 1;
     this.commit();
     // Rust answers once the round has begun; the restart comes when it ends.

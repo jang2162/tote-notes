@@ -8,11 +8,11 @@ test("the unsaved-changes question answers with the button pressed; Escape cance
   page,
 }) => {
   await page.evaluate(() => void window.askUnsaved("a.sh").then((r) => (window.result = r)));
-  // Exact: 「저장하지 않음」 holds 「저장」 too.
+  // Exact: 「변경 사항 버리기」 holds 「저장」 too.
   await page.getByRole("button", { name: "저장", exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.result)).toBe("save");
   await page.evaluate(() => void window.askUnsaved("a.sh").then((r) => (window.result = r)));
-  await page.getByRole("button", { name: "저장하지 않음" }).click();
+  await page.getByRole("button", { name: "변경 사항 버리기" }).click();
   await expect.poll(() => page.evaluate(() => window.result)).toBe("discard");
   await page.evaluate(() => void window.askUnsaved("a.sh").then((r) => (window.result = r)));
   await page.keyboard.press("Escape");
@@ -45,7 +45,8 @@ test("a dialog whose first paragraph is empty is named by the first one with tex
 
 test("Enter that finishes a composition does not submit", async ({ page }) => {
   await page.evaluate(
-    () => void window.promptText("새 파일 이름", "메모.md").then((r) => (window.result = r)),
+    () =>
+      void window.promptText("새 파일 이름", "메모.md", "확인").then((r) => (window.result = r)),
   );
   const input = page.locator(".modal input");
   await expect(input).toBeFocused();
@@ -69,7 +70,7 @@ test("Enter that finishes a composition does not submit", async ({ page }) => {
 // A dialog may close itself when what it started finishes, after Escape has closed it already.
 test("a modal closed twice leaves the one under it able to take Escape", async ({ page }) => {
   await page.evaluate(() => {
-    void window.promptText("under", "x");
+    void window.promptText("under", "x", "확인");
     void window.modal((close) => {
       (window as unknown as { finish: () => void }).finish = () => close(null);
       const dialog = document.createElement("div");
@@ -107,7 +108,7 @@ test("Tab and ⇧Tab keep the keys in the dialog, and what is typed off the page
   page,
 }) => {
   await pageBehind(page);
-  await page.evaluate(() => void window.promptText("새 파일 이름", "메모.md"));
+  await page.evaluate(() => void window.promptText("새 파일 이름", "메모.md", "확인"));
   await expect(page.locator(".modal input")).toBeFocused();
   // Past either end, whichever controls this WebKit stops at: more presses than the dialog has stops.
   for (const key of [
@@ -152,7 +153,7 @@ test("a dialog with nothing to focus takes the keys itself", async ({ page }) =>
 
 test("a closed dialog gives the keys back to where they were", async ({ page }) => {
   await pageBehind(page);
-  await page.evaluate(() => void window.promptText("under", "x"));
+  await page.evaluate(() => void window.promptText("under", "x", "확인"));
   await expect(page.locator(".modal input")).toBeFocused();
   await page.evaluate(() => void window.askUnsaved("a.sh"));
   await expect(page.getByRole("button", { name: "저장", exact: true })).toBeFocused();
@@ -171,7 +172,7 @@ test("a dialog under another is out of reach too, and what was inert before stay
     const aside = document.createElement("aside");
     aside.inert = true;
     document.body.append(aside);
-    void window.promptText("under", "x");
+    void window.promptText("under", "x", "확인");
     void window.modal((close) => {
       (window as unknown as { finish: () => void }).finish = () => close(null);
       const dialog = document.createElement("div");
@@ -204,7 +205,7 @@ test("a dialog closed from under another leaves the page behind out of reach", a
       dialog.append(document.createElement("input"));
       return dialog;
     });
-    void window.promptText("over", "x");
+    void window.promptText("over", "x", "확인");
   });
   await expect(page.locator(".modal").last().locator("input")).toBeFocused();
   await page.evaluate(() => (window as unknown as { finish: () => void }).finish());
@@ -222,7 +223,7 @@ test("a dialog closed from under another leaves the page behind out of reach", a
 // WebKit stops at.
 test("a Tab that leaves the keys on nothing brings them back into the dialog", async ({ page }) => {
   await pageBehind(page);
-  await page.evaluate(() => void window.promptText("새 파일 이름", "메모.md"));
+  await page.evaluate(() => void window.promptText("새 파일 이름", "메모.md", "확인"));
   const tabOffThePage = (shiftKey: boolean) =>
     page.evaluate((shiftKey) => {
       (document.activeElement as HTMLElement).blur();

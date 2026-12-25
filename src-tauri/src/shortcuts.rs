@@ -93,13 +93,13 @@ pub const COMMANDS: &[Command] = &[
     ),
     command(
         "split-pane",
-        "오른쪽으로 나누기",
+        "오른쪽으로 분할",
         "보기",
         Some("CmdOrCtrl+\\"),
     ),
     command(
         "split-pane-down",
-        "아래로 나누기",
+        "아래로 분할",
         "보기",
         Some("CmdOrCtrl+Shift+\\"),
     ),
@@ -139,7 +139,7 @@ pub const COMMANDS: &[Command] = &[
     yielding("toggle-wrap", "줄 바꿈", "보기", Some("Alt+Z")),
     command(
         "move-tab-to-new-window",
-        "탭을 새 창으로 옮기기",
+        "탭을 새 창으로 이동",
         "윈도우",
         None,
     ),

@@ -49,7 +49,7 @@ export function memoRowMenu(
     ? [
         {
           id: MOVE_TO,
-          text: "다른 워크스페이스로 옮기기",
+          text: "다른 워크스페이스로 이동",
           items: targets.map((item) => ({
             id: `${MOVE_TO_PREFIX}${item.path}`,
             text: item.name.normalize("NFC"),
@@ -66,7 +66,7 @@ export function memoRowMenu(
     ...(one
       ? [
           MENU_SEPARATOR,
-          { id: REVEAL_IN_FINDER, text: "Finder 에서 보기" },
+          { id: REVEAL_IN_FINDER, text: "Finder에서 보기" },
           { id: COPY_PATH, text: "경로 복사" },
         ]
       : []),
@@ -81,7 +81,7 @@ export function tabFileItems(kind: "memo" | "external" | "trashed"): PopupMenuIt
   return [
     MENU_SEPARATOR,
     ...(kind === "memo" ? [{ id: DUPLICATE, text: "복제" }] : []),
-    { id: REVEAL_IN_FINDER, text: "Finder 에서 보기" },
+    { id: REVEAL_IN_FINDER, text: "Finder에서 보기" },
     { id: COPY_PATH, text: "경로 복사" },
   ];
 }
@@ -89,8 +89,8 @@ export function tabFileItems(kind: "memo" | "external" | "trashed"): PopupMenuIt
 /** A trashed row's menu, for `count` rows picked: Finder is for one alone. */
 export function trashRowMenu(count = 1): PopupMenuItem[] {
   return [
-    { id: RESTORE, text: "복구" },
-    ...(count === 1 ? [{ id: REVEAL_IN_FINDER, text: "Finder 에서 보기" }] : []),
+    { id: RESTORE, text: "복원" },
+    ...(count === 1 ? [{ id: REVEAL_IN_FINDER, text: "Finder에서 보기" }] : []),
     MENU_SEPARATOR,
     { id: PURGE, text: "영구 삭제" },
   ];

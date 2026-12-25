@@ -9,7 +9,7 @@ export type LinkTarget =
   | { kind: "refused" };
 
 /** The status bar's line for a link to a file that is not a memo of the workspace. */
-export const LINK_OUTSIDE = "워크스페이스 밖의 파일은 열지 않습니다";
+export const LINK_OUTSIDE = "워크스페이스 밖의 파일은 열 수 없습니다";
 export const linkMissing = (name: string): string => `워크스페이스에 없는 메모입니다: ${name}`;
 
 /** The schemes `open_link` takes (src-tauri/src/app/links.rs `OPENABLE_SCHEMES`). */

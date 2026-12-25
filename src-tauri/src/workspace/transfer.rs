@@ -1,5 +1,5 @@
 //! A memo copied within its workspace, or moved to another workspace (conveniences spec
-//! 「메모 복제」·「다른 워크스페이스로 옮기기」).
+//! 「메모 복제」·「다른 워크스페이스로 이동」).
 
 use std::fs::{self, File};
 use std::io::{self, Read};

@@ -84,7 +84,7 @@ pub fn handle(app: &AppHandle, request: CliRequest) {
                 notify(
                     app,
                     &label,
-                    format!("{} 를 가져오지 못했습니다: {err}", path.display()),
+                    format!("가져오지 못했습니다: {}: {err}", path.display()),
                 );
             }
         }
@@ -133,7 +133,7 @@ const STDIN_FAILED: &str = "표준 입력을 받지 못했습니다";
 /// then with 0, and nothing reads the inbox again, so this notice is the only way to the text.
 fn stdin_kept(file: &Path) -> String {
     let shown = shown_from_home(file, dirs::home_dir().as_deref());
-    format!("표준 입력을 메모로 만들지 못했습니다: 받은 글은 {shown} 에 있습니다")
+    format!("표준 입력을 메모로 만들지 못했습니다: 받은 내용은 {shown}에 있습니다")
 }
 
 /// A request no workspace window could take: what it was to say goes to the window the person
@@ -264,7 +264,7 @@ mod tests {
 
     fn kept_at(file: &Path) -> String {
         format!(
-            "표준 입력을 메모로 만들지 못했습니다: 받은 글은 {} 에 있습니다",
+            "표준 입력을 메모로 만들지 못했습니다: 받은 내용은 {}에 있습니다",
             shown_from_home(file, dirs::home_dir().as_deref())
         )
     }

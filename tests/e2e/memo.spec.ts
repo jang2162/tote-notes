@@ -33,7 +33,7 @@ test("closing an empty new memo leaves no file behind", async ({ page }) => {
   await menu(page, "close-tab");
   await expect(page.locator(".tab")).toHaveCount(0);
   expect(await page.evaluate(() => Object.keys(window.__tote.backend.data.memos))).toEqual([]);
-  await expect(page.locator(".editor-placeholder")).toContainText("새 메모를 만드세요");
+  await expect(page.locator(".editor-placeholder")).toContainText("열린 메모가 없습니다");
 });
 
 test("closing an empty new memo leaves the file when another app has written into it", async ({
@@ -380,7 +380,7 @@ test("keys typed in a tab showing a placeholder do not reach the tab left", asyn
       data: fakeFile(new Uint8Array([0x63, 0x61, 0x66, 0xe9])),
       modifiedMs: 1,
     },
-    (page) => page.locator(".editor-placeholder p", { hasText: "텍스트로 열 수 없음" }),
+    (page) => page.locator(".editor-placeholder p", { hasText: "텍스트로 열 수 없는 파일입니다" }),
   );
 });
 
@@ -473,7 +473,7 @@ test("the not-openable notice sits together in the middle", async ({ page }) => 
   const area = page.locator(".editor-placeholder");
   const body = area.locator(".editor-placeholder-body");
   await expect(body).toHaveCount(1);
-  await expect(body.locator("p")).toHaveText("열 수 없음");
+  await expect(body.locator("p")).toHaveText("미리 볼 수 없는 파일입니다");
   await expect(body.getByRole("button", { name: "텍스트로 열기" })).toHaveCount(1);
   const [outer, inner, title, button] = await Promise.all([
     area.boundingBox(),
@@ -612,7 +612,7 @@ test("a video in the workspace under a text name says it is not text", async ({ 
     memos: { a: { file: "녹화.ts", autoTitle: false, data: video, modifiedMs: 1 } },
   });
   await page.locator(".memo-row", { hasText: "녹화" }).click();
-  await expect(page.locator(".editor-placeholder p")).toHaveText("텍스트로 열 수 없음");
+  await expect(page.locator(".editor-placeholder p")).toHaveText("텍스트로 열 수 없는 파일입니다");
 });
 
 /** The tabs the window keeps a highlighter document for that are in none of its panes: each holds

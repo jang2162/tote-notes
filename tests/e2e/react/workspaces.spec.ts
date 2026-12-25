@@ -157,7 +157,7 @@ test("a closed workspace is renamed and trashed; an open one's buttons are off",
   await expect(dialog.getByRole("button", { name: "업무 이름 바꾸기" })).toBeDisabled();
   await expect(dialog.getByRole("button", { name: "업무 휴지통으로 이동" })).toBeDisabled();
   await dialog.getByRole("button", { name: "개인 이름 바꾸기" }).click();
-  const asked = page.getByRole("dialog", { name: "새 워크스페이스 이름" });
+  const asked = page.getByRole("dialog", { name: "워크스페이스 이름 바꾸기" });
   await expect(asked.getByRole("textbox")).toBeFocused();
   await page.keyboard.type("새 이름");
   await page.keyboard.press("Enter");
@@ -165,7 +165,7 @@ test("a closed workspace is renamed and trashed; an open one's buttons are off",
   await expect.poll(() => names(dialog)).toEqual(["업무", "새 이름", "가계부"]);
 
   await dialog.getByRole("button", { name: "가계부 휴지통으로 이동" }).click();
-  const question = page.getByRole("alertdialog", { name: /「가계부」 워크스페이스를 휴지통으로/ });
+  const question = page.getByRole("alertdialog", { name: /‘가계부’ 워크스페이스를 휴지통으로/ });
   await expect(question.getByRole("button", { name: "취소" })).toBeFocused();
   await question.getByRole("button", { name: "휴지통으로 이동" }).click();
   await expect.poll(() => names(dialog)).toEqual(["업무", "새 이름"]);
@@ -184,7 +184,7 @@ test("a workspace without an id cannot be hidden and stays last; none at all say
   await dialog.getByRole("tab", { name: "일반" }).click();
   await page.keyboard.press("Escape");
   await openSection(page, "워크스페이스");
-  await expect(dialog.getByText("워크스페이스 루트에 워크스페이스가 없습니다.")).toBeVisible();
+  await expect(dialog.getByText("워크스페이스가 없습니다")).toBeVisible();
 });
 
 test("a row dragged past the ones without an id lands before them", async ({ page }) => {
@@ -218,7 +218,7 @@ test("a new name already there, or a workspace opened meanwhile, is refused and 
   const dialog = await open(page);
   const rename = async (to: string) => {
     await dialog.getByRole("button", { name: "개인 이름 바꾸기" }).click();
-    const prompt = page.getByRole("dialog", { name: "새 워크스페이스 이름" });
+    const prompt = page.getByRole("dialog", { name: "워크스페이스 이름 바꾸기" });
     await prompt.getByRole("textbox").fill(to);
     await page.keyboard.press("Enter");
     await expect(prompt).toHaveCount(0);
@@ -231,7 +231,9 @@ test("a new name already there, or a workspace opened meanwhile, is refused and 
   });
   await rename("새 이름");
   await expect(
-    dialog.getByText("열린 창을 닫거나 다른 워크스페이스로 바꾼 뒤 바꿀 수 있습니다"),
+    dialog.getByText(
+      "열려 있는 워크스페이스입니다. 창을 닫거나 다른 워크스페이스로 전환한 뒤 다시 시도하세요.",
+    ),
   ).toBeVisible();
   // Read again, the row says it is open now.
   await expect(rows(dialog).nth(1)).toContainText("열림");

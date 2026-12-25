@@ -758,7 +758,7 @@ pub async fn discard_external_draft(core: State<'_, AppCore>, path: String) -> C
     Ok(())
 }
 
-/// 「내 버전」 picked for a draft whose file changed: the file as it is now is what the edits are
+/// 「내 변경 사항 사용」 picked for a draft whose file changed: the file as it is now is what the edits are
 /// measured against from here on (`ExternalFiles::rebase`).
 #[tauri::command]
 pub async fn rebase_external(core: State<'_, AppCore>, path: String) -> CmdResult<()> {
@@ -986,7 +986,7 @@ pub async fn install_update(app: AppHandle, on_progress: Channel<UpdateProgress>
     let updates = app.state::<update::Updates>();
     let found = updates.begin_install().map_err(|code| {
         let message = match code {
-            "installing" => "다른 창에서 업데이트를 받는 중입니다",
+            "installing" => "다른 창에서 업데이트를 다운로드하는 중입니다",
             _ => "설치할 업데이트가 없습니다",
         };
         CommandError::new(code, message)
@@ -1031,7 +1031,7 @@ pub fn restart_for_update(app: AppHandle) -> CmdResult<()> {
     let installed = app.state::<update::Updates>().installed();
     update::try_restart(installed, || lifecycle::begin_restart(&app)).map_err(|code| {
         let message = match code {
-            "busy" => "다른 창이 저장하는 중입니다",
+            "busy" => "다른 창에서 저장하는 중입니다",
             _ => "이번 실행에서 설치한 업데이트가 없습니다",
         };
         CommandError::new(code, message)
@@ -1492,7 +1492,7 @@ mod tests {
         );
     }
 
-    /// The page tells a file that is not text by `not-text` (「텍스트로 열 수 없음」), whether it is
+    /// The page tells a file that is not text by `not-text` (「텍스트로 열 수 없는 파일입니다」), whether it is
     /// an outside file or a memo whose error comes wrapped in `WorkspaceError::Io`.
     #[test]
     fn a_file_that_is_not_text_reaches_the_page_as_not_text() {

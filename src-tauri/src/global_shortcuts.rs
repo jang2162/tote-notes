@@ -170,7 +170,7 @@ pub fn table(
 
 /// What a row says when macOS would not take its shortcut: `RegisterEventHotKey` fails when another
 /// app holds the keys for itself.
-pub const REGISTER_FAILED: &str = "다른 앱이 쓰고 있어 등록하지 못했습니다";
+pub const REGISTER_FAILED: &str = "등록하지 못했습니다. 다른 앱에서 사용 중입니다.";
 
 #[cfg(test)]
 mod tests {

@@ -59,7 +59,7 @@ test("the settings screen shows the root, the themes and the extensions, and sav
     .toBe("dark");
   await section(panel, "확장");
   await expect(panel.locator(".extension-row")).toHaveText([
-    /Tote Notes 기본 언어 묶음/,
+    /Tote Notes 기본 언어/,
     /Tote Notes 마크다운 미리보기/,
     /Tote Notes 미디어 뷰어/,
     /Tote Notes 기본 테마/,
@@ -80,7 +80,7 @@ test("installing, replacing, disabling and removing a user extension", async ({ 
   await expect(row).toContainText("someone.night@1.0.0");
   await panel.locator("button", { hasText: "파일에서 설치…" }).click();
   await expect(page.locator(".modal.confirm")).toContainText(
-    "someone.night 1.0.0 이(가) 이미 설치돼 있습니다",
+    "설치된 someone.night 1.0.0 확장을 교체할까요?",
   );
   await page.locator(".modal.confirm button", { hasText: "교체" }).click();
   await expect(row).toContainText("someone.night@2.0.0");
@@ -137,7 +137,7 @@ test("Escape closes only the confirmation on top of the settings screen", async 
   await expect(page.locator(".modal.confirm")).toBeVisible();
   // Every modal is a labelled one, not only the settings screen.
   await expect(
-    page.getByRole("dialog", { name: "Night Theme 을(를) 제거할까요?" }),
+    page.getByRole("dialog", { name: "‘Night Theme’ 확장을 제거할까요?" }),
   ).toHaveAttribute("aria-modal", "true");
   await page.keyboard.press("Escape");
   await expect(page.locator(".modal.confirm")).toHaveCount(0);
@@ -215,13 +215,13 @@ for (const leaving of [false, true]) {
 test("a manifest problem is listed with its path", async ({ page }) => {
   plainSettingsOnly();
   await start(page, {
-    problems: [{ path: "/ext/broken@1.0.0", message: "package.json 을 읽을 수 없습니다" }],
+    problems: [{ path: "/ext/broken@1.0.0", message: "package.json을 불러오지 못했습니다" }],
   });
   await openSection(page, "확장");
   const problems = page.locator(".modal.settings .extension-problems");
   await expect(problems).toBeVisible();
   await expect(problems.locator("li")).toHaveText([
-    "/ext/broken@1.0.0: package.json 을 읽을 수 없습니다",
+    "/ext/broken@1.0.0: package.json을 불러오지 못했습니다",
   ]);
 });
 
@@ -501,12 +501,12 @@ test("switching the picked theme's extension off draws as auto and keeps the pic
   const night = { extension: "someone.night", label: "Night" };
   expect(await page.evaluate(() => window.__tote.backend.data.settings.theme.mode)).toEqual(night);
   await section(panel, "모양");
-  await expect(picker.locator("option:checked")).toHaveText("Night (찾을 수 없음, 지금은 자동)");
+  await expect(picker.locator("option:checked")).toHaveText("Night (찾을 수 없음, 자동 사용 중)");
   await expect(picker.locator("option:checked")).toBeDisabled();
   await expect(picker.locator("optgroup option")).toHaveText([
     "Light+",
     "Dark+",
-    "Night (찾을 수 없음, 지금은 자동)",
+    "Night (찾을 수 없음, 자동 사용 중)",
   ]);
 
   await section(panel, "확장");
@@ -764,7 +764,7 @@ test("the editor section saves line numbers, font size and font at once", async 
   const patches = () => page.evaluate(() => (window as unknown as { patches: object[] }).patches);
   const editor = () => page.evaluate(() => window.__tote.backend.data.settings.editor);
   const panel = await openSection(page, "모양");
-  const lineNumbers = panel.getByLabel("줄번호 표시");
+  const lineNumbers = panel.getByLabel("줄 번호 표시");
   const size = panel.getByLabel("글꼴 크기");
   const font = panel.getByLabel("글꼴", { exact: true });
   await expect(lineNumbers).toBeChecked();
@@ -936,15 +936,15 @@ test("the 모양 section holds the theme, editor and sidebar settings, each unde
       shown.getByRole("heading", { name: "테마" }),
       shown.getByRole("combobox", { name: "테마" }),
       shown.getByRole("heading", { name: "편집기" }),
-      toggle(shown, "줄번호 표시"),
-      toggle(shown, "접기 표시"),
+      toggle(shown, "줄 번호 표시"),
+      toggle(shown, "접기 버튼 표시"),
       toggle(shown, "줄 바꿈"),
       shown.getByRole("combobox", { name: "들여쓰기" }),
       shown.getByRole("spinbutton", { name: "글꼴 크기" }),
       shown.getByRole("textbox", { name: "글꼴" }),
-      toggle(shown, "글자 수 보이기"),
+      toggle(shown, "글자 수 표시"),
       shown.getByRole("heading", { name: "사이드바" }),
-      toggle(shown, "메모 목록에 내용 미리보기"),
+      toggle(shown, "메모 목록에 내용 표시"),
     ].map(async (control) => (await control.boundingBox())!.y),
   );
   expect(tops).toEqual([...tops].sort((a, b) => a - b));

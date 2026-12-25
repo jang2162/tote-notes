@@ -257,10 +257,10 @@ const RELEASES: &str = "https://github.com/jang2162/tote-notes/releases/latest";
 pub fn failure_words(err: &Error) -> String {
     match err {
         Error::ReleaseNotFound => {
-            format!("업데이트 정보를 찾지 못했습니다. 새 버전은 {RELEASES} 에서 직접 받을 수 있습니다.")
+            format!("업데이트 정보를 찾지 못했습니다. {RELEASES}에서 직접 다운로드하세요.")
         }
         Error::TargetNotFound(_) | Error::TargetsNotFound(_) => {
-            format!("이 맥에 맞는 업데이트 파일이 없습니다. {RELEASES} 에서 확인해 주세요.")
+            format!("이 Mac에 맞는 업데이트 파일이 없습니다. {RELEASES}에서 확인하세요.")
         }
         Error::Minisign(_)
         | Error::Base64(_)
@@ -270,26 +270,26 @@ pub fn failure_words(err: &Error) -> String {
             "업데이트 파일의 서명이 맞지 않아 설치하지 않았습니다.".into()
         }
         Error::Reqwest(_) | Error::Network(_) => {
-            "서버에서 받지 못했습니다. 네트워크 연결을 확인하고 다시 시도해 주세요.".into()
+            "다운로드하지 못했습니다. 네트워크 연결을 확인하고 다시 시도하세요.".into()
         }
         // Run from the DMG, or from 「다운로드」 where macOS runs it in a read-only copy.
         Error::Io(io) if io.kind() == ErrorKind::ReadOnlyFilesystem => {
-            "앱이 읽기 전용 자리에 있습니다. Tote Notes 를 응용 프로그램 폴더로 옮겨 다시 열어 주세요."
+            "앱이 읽기 전용 위치에 있습니다. Tote Notes를 응용 프로그램 폴더로 이동한 뒤 다시 여세요."
                 .into()
         }
         // The plugin asks for an administrator first: this is that question turned down.
         Error::Io(io) if io.kind() == ErrorKind::PermissionDenied => {
-            "앱을 바꿀 권한을 받지 못했습니다. 다시 시도해 관리자 암호를 입력해 주세요.".into()
+            "앱을 교체할 권한이 없습니다. 다시 시도하고 관리자 암호를 입력하세요.".into()
         }
         Error::Io(io) if io.kind() == ErrorKind::StorageFull => {
-            "디스크에 남은 공간이 모자랍니다. 공간을 비우고 다시 시도해 주세요.".into()
+            "디스크 공간이 부족합니다. 공간을 확보하고 다시 시도하세요.".into()
         }
         Error::PreviousAppNotRestored(kept) => format!(
-            "쓰던 앱을 제자리에 되돌리지 못했습니다. {} 에 있으니 응용 프로그램 폴더로 옮겨 주세요.",
+            "기존 앱을 원래 위치로 복원하지 못했습니다. {}에 있는 앱을 응용 프로그램 폴더로 이동하세요.",
             kept.display()
         ),
         _ => format!(
-            "다시 시도해 주세요. 계속 실패하면 {RELEASES} 에서 새 버전을 직접 받을 수 있습니다."
+            "다시 시도하세요. 계속 실패하면 {RELEASES}에서 직접 다운로드하세요."
         ),
     }
 }
@@ -299,7 +299,7 @@ pub fn install_failure_words(err: &Error) -> String {
     let words = failure_words(err);
     match err {
         Error::PreviousAppNotRestored(_) => words,
-        _ => format!("{words} 지금 버전은 그대로 쓸 수 있습니다."),
+        _ => format!("{words} 현재 버전은 그대로 사용할 수 있습니다."),
     }
 }
 
@@ -397,7 +397,7 @@ pub fn check_now(app: &AppHandle, window: Option<String>) {
             Ok(None) => tell(
                 &app,
                 format!(
-                    "Tote Notes {} 이 최신 버전입니다.",
+                    "최신 버전입니다. (Tote Notes {})",
                     app.package_info().version
                 ),
             ),
@@ -405,7 +405,7 @@ pub fn check_now(app: &AppHandle, window: Option<String>) {
                 eprintln!("tote: could not check for updates: {}", failure_log(&err));
                 tell(
                     &app,
-                    format!("업데이트를 확인하지 못했습니다: {}", failure_words(&err)),
+                    format!("업데이트를 확인하지 못했습니다. {}", failure_words(&err)),
                 );
             }
         }
@@ -544,22 +544,22 @@ mod tests {
             (Error::ReleaseNotFound, RELEASES),
             (
                 Error::TargetsNotFound(vec!["darwin".into()]),
-                "이 맥에 맞는",
+                "이 Mac에 맞는",
             ),
             (mismatch, "서명이 맞지 않아"),
             (Error::MissingSignedVersion, "서명이 맞지 않아"),
             (Error::Network("status: 503".into()), "네트워크"),
             (
                 io(ErrorKind::ReadOnlyFilesystem),
-                "응용 프로그램 폴더로 옮겨",
+                "응용 프로그램 폴더로 이동",
             ),
             (io(ErrorKind::PermissionDenied), "관리자 암호"),
-            (io(ErrorKind::StorageFull), "공간을 비우고"),
+            (io(ErrorKind::StorageFull), "공간을 확보하고"),
             (io(ErrorKind::Other), RELEASES),
         ] {
             let words = install_failure_words(&err);
             assert!(words.contains(part), "{err:?}: {words}");
-            assert!(words.ends_with("지금 버전은 그대로 쓸 수 있습니다."));
+            assert!(words.ends_with("현재 버전은 그대로 사용할 수 있습니다."));
             assert!(!words.contains("someone"), "{words}");
             // Not the plugin's English.
             assert!(!words.contains(&err.to_string()), "{words}");

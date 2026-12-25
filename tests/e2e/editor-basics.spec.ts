@@ -59,8 +59,8 @@ test("the settings screen's editor settings apply in every window at once", asyn
   await panel.getByRole("tab", { name: "모양", exact: true }).click();
   // The default is the editor as it was: wrapping, two spaces, markers, no count.
   await expect(toggle(panel, "줄 바꿈")).toBeChecked();
-  await expect(toggle(panel, "접기 표시")).toBeChecked();
-  await expect(toggle(panel, "글자 수 보이기")).not.toBeChecked();
+  await expect(toggle(panel, "접기 버튼 표시")).toBeChecked();
+  await expect(toggle(panel, "글자 수 표시")).not.toBeChecked();
   await expect(panel.getByRole("combobox", { name: "들여쓰기" })).toHaveValue("spaces-2");
   await expect(panel.getByRole("combobox", { name: "들여쓰기" }).locator("option")).toHaveText([
     "공백 2",
@@ -69,8 +69,8 @@ test("the settings screen's editor settings apply in every window at once", asyn
   ]);
 
   await flip(panel, "줄 바꿈");
-  await flip(panel, "접기 표시");
-  await flip(panel, "글자 수 보이기");
+  await flip(panel, "접기 버튼 표시");
+  await flip(panel, "글자 수 표시");
   await panel.getByRole("combobox", { name: "들여쓰기" }).selectOption("tab");
   for (const page of [first, second]) {
     await expect.poll(() => wraps(page)).toBe(false);

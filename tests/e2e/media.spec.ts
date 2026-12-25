@@ -113,7 +113,7 @@ test("a file that cannot play says so", async ({ page }) => {
   });
   await menu(page, "open-file");
   // Four bytes are not an MP4: the element errors and the viewer says the format is unsupported.
-  await expect(frame(page).locator(".media-error")).toHaveText("지원하지 않는 포맷");
+  await expect(frame(page).locator(".media-error")).toHaveText("지원하지 않는 파일 형식입니다");
   await expect(frame(page).locator("video.media")).toHaveCount(0);
 });
 

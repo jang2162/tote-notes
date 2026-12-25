@@ -111,8 +111,8 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 const MB = 1024 * 1024;
 
 function progressText(done: number, total: number | null): string {
-  if (total) return `받는 중… ${Math.floor((done / total) * 100)}%`;
-  return `받는 중… ${(done / MB).toFixed(1)} MB`;
+  if (total) return `다운로드 중 ${Math.floor((done / total) * 100)}%`;
+  return `다운로드 중 ${(done / MB).toFixed(1)} MB`;
 }
 
 function contents(
@@ -132,14 +132,14 @@ function contents(
   const text = (line: string) => h("p", { textContent: line });
   const question = () => {
     const parts: Node[] = [
-      text(`새 버전 Tote Notes ${offer.version} 이 있습니다. 지금 버전은 ${offer.current} 입니다.`),
+      text(`Tote Notes ${offer.version} 버전이 있습니다. 현재 버전은 ${offer.current}입니다.`),
     ];
     if (offer.notes) {
       parts.push(
         h(
           "details",
           { class: "update-notes" },
-          h("summary", { textContent: "바뀐 점" }),
+          h("summary", { textContent: "변경 사항" }),
           h("pre", { textContent: offer.notes }),
         ),
       );
@@ -159,12 +159,12 @@ function contents(
     case "downloading":
       return status(progressText(stage.done, stage.total));
     case "installing":
-      return status("설치하는 중…");
+      return status("설치 중");
     case "restarting":
-      return status("저장하고 다시 시작하는 중…");
+      return status("저장하고 다시 시작하는 중");
     case "failed":
       return [
-        text(`업데이트하지 못했습니다: ${stage.message}`),
+        text(`업데이트하지 못했습니다. ${stage.message}`),
         buttons(
           button("닫기", () => close(null)),
           button("다시 시도", () => void steps[stage.step](), true),
@@ -172,7 +172,7 @@ function contents(
       ];
     case "busy":
       return [
-        text("다른 창이 저장하는 중입니다. 잠시 뒤 다시 눌러 주세요."),
+        text("다른 창에서 저장하는 중입니다. 잠시 후 다시 시도하세요."),
         buttons(
           button("닫기", () => close(null)),
           button("다시 시작", () => void steps.restart(), true),
@@ -180,12 +180,12 @@ function contents(
       ];
     case "elsewhere":
       return [
-        text(`새 버전 Tote Notes ${offer.version} 을 다른 창에서 받는 중입니다.`),
+        text(`다른 창에서 Tote Notes ${offer.version} 버전을 다운로드하는 중입니다.`),
         buttons(button("닫기", () => close(null), true)),
       ];
     case "installed":
       return [
-        text("업데이트는 설치됐습니다. 다음에 Tote Notes 를 열면 새 버전으로 시작합니다."),
+        text("업데이트를 설치했습니다. 다시 시작하면 새 버전이 열립니다."),
         buttons(
           button("닫기", () => close(null)),
           button("다시 시작", () => void steps.restart(), true),

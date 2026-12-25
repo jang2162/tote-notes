@@ -125,7 +125,10 @@ fn open_in_finder(path: &Path) -> io::Result<()> {
 
 #[cfg(not(target_os = "macos"))]
 fn open_in_finder(_path: &Path) -> io::Result<()> {
-    Err(io::Error::new(io::ErrorKind::Unsupported, "지원하지 않음"))
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "지원하지 않습니다",
+    ))
 }
 
 #[cfg(test)]

@@ -44,7 +44,10 @@ pub fn open_url(url: &str) -> io::Result<()> {
 
 #[cfg(not(target_os = "macos"))]
 pub fn open_url(_url: &str) -> io::Result<()> {
-    Err(io::Error::new(io::ErrorKind::Unsupported, "지원하지 않음"))
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "지원하지 않습니다",
+    ))
 }
 
 #[cfg(test)]

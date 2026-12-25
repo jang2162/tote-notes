@@ -25,7 +25,7 @@ test("⇧⌘F shows the search panel and Esc brings the memo list back", async (
   await expect(page.locator(".search-panel")).toBeVisible();
   await expect(page.locator(".memo-pane")).toBeHidden();
   await page.keyboard.type("foo");
-  await expect(page.locator(".search-status")).toHaveText("검색 중…");
+  await expect(page.locator(".search-status")).toHaveText("검색 중");
   await page.keyboard.press("Escape");
   await expect(page.locator(".memo-pane")).toBeVisible();
   await expect(page.locator(".search-panel")).toBeHidden();
@@ -234,7 +234,7 @@ test("too many results say so", async ({ page }) => {
   });
   await openSearch(page);
   await page.keyboard.type("foo");
-  await expect(page.locator(".search-status")).toHaveText("결과가 많아 일부만 보입니다");
+  await expect(page.locator(".search-status")).toHaveText("결과가 많아 일부만 표시합니다");
   // The backend's cap of one file (`MAX_MATCHES_PER_FILE` in src-tauri/src/search/mod.rs).
   await expect(page.locator(".search-match")).toHaveCount(200);
 });

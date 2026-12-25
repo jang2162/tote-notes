@@ -176,7 +176,7 @@ const optionId = (id: string) => `memo-option-${id}`;
 export class MemoList {
   private readonly filter = h("input", {
     type: "search",
-    placeholder: "제목·내용 검색",
+    placeholder: "메모 검색",
     class: "memo-filter",
   });
   private readonly sortButton = h("button", { class: "memo-sort", type: "button" }, sortMark());
@@ -218,7 +218,7 @@ export class MemoList {
     h("div", { class: "memo-filter-row" }, this.filter, this.sortButton),
     this.box,
   );
-  private readonly none = h("p", { class: "memo-none", textContent: "맞는 메모가 없습니다" });
+  private readonly none = h("p", { class: "memo-none", textContent: "검색 결과가 없습니다" });
   private memos: MemoInfo[] = [];
   private activeId: string | null = null;
   private sort: MemoSort = "modified-desc";

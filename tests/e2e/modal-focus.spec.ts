@@ -132,7 +132,7 @@ test("a question over the settings screen holds it off, then gives the keys back
   page,
 }) => {
   plainSettingsOnly();
-  // A changed shortcut: 「모두 기본값으로」 has something to ask about.
+  // A changed shortcut: 「모두 초기화」 has something to ask about.
   await start(page, {
     memos: MEMOS,
     settings: { ...defaultFakeData().settings, shortcuts: { "new-memo": "CmdOrCtrl+Shift+M" } },
@@ -140,7 +140,7 @@ test("a question over the settings screen holds it off, then gives the keys back
   await menu(page, "settings");
   const settings = page.locator(".modal.settings");
   await settings.getByRole("tab", { name: "단축키", exact: true }).click();
-  const reset = settings.getByRole("button", { name: "모두 기본값으로", exact: true });
+  const reset = settings.getByRole("button", { name: "모두 초기화", exact: true });
   await expect(reset).toBeEnabled();
   await reset.focus();
   await page.keyboard.press("Enter");
@@ -218,7 +218,7 @@ test("a question over the settings screen opened with the mouse gives the keys b
   await menu(page, "settings");
   const settings = page.locator(".modal.settings");
   await settings.getByRole("tab", { name: "단축키", exact: true }).click();
-  await settings.getByRole("button", { name: "모두 기본값으로", exact: true }).click();
+  await settings.getByRole("button", { name: "모두 초기화", exact: true }).click();
   await expect(page.locator(".modal.confirm")).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(page.locator(".modal.confirm")).toHaveCount(0);
@@ -231,7 +231,7 @@ test("a dialog whose opener has left the page gives the keys to the editor", asy
   await start(page, { memos: MEMOS, trash: TRASH });
   await openMemo(page);
   await page.getByRole("button", { name: "휴지통", exact: true }).click();
-  const empty = page.getByRole("button", { name: "휴지통 비우기" });
+  const empty = page.getByRole("navigation").getByRole("button", { name: "휴지통 비우기" });
   await empty.focus();
   await page.keyboard.press("Enter");
   await expect(page.locator(".modal.confirm")).toHaveCount(1);

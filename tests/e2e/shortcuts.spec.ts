@@ -59,7 +59,7 @@ test("recording a new shortcut saves it and the menu table follows", async ({ pa
   await expect(row(panel, "new-memo")).toContainText("새 메모");
   await expect(row(panel, "new-memo")).toContainText("파일");
   await expect(
-    row(panel, "new-memo").getByRole("button", { name: "되돌리기", exact: true }),
+    row(panel, "new-memo").getByRole("button", { name: "초기화", exact: true }),
   ).toHaveCount(0);
 
   await record(panel, "new-memo");
@@ -69,7 +69,7 @@ test("recording a new shortcut saves it and the menu table follows", async ({ pa
   expect(await suspendCalls(page)).toEqual([true, false]);
   await expect(keys(panel, "new-memo")).toHaveText("⇧⌘M");
   await expect(
-    row(panel, "new-memo").getByRole("button", { name: "되돌리기", exact: true }),
+    row(panel, "new-memo").getByRole("button", { name: "초기화", exact: true }),
   ).toBeVisible();
   // The table the menu and the pane hints read has it too.
   const table = await page.evaluate(() => window.__tote.backend.shortcutTable());
@@ -79,7 +79,7 @@ test("recording a new shortcut saves it and the menu table follows", async ({ pa
   ]);
 });
 
-test("Backspace clears a shortcut and 되돌리기 brings the default back", async ({ page }) => {
+test("Backspace clears a shortcut and 초기화 brings the default back", async ({ page }) => {
   const panel = await startShortcuts(page);
   await record(panel, "save");
   await page.keyboard.press("Backspace");
@@ -87,28 +87,28 @@ test("Backspace clears a shortcut and 되돌리기 brings the default back", asy
   await expect(keys(panel, "save")).toHaveText("없음");
   expect(await suspendCalls(page)).toEqual([true, false]);
 
-  await row(panel, "save").getByRole("button", { name: "되돌리기", exact: true }).click();
+  await row(panel, "save").getByRole("button", { name: "초기화", exact: true }).click();
   await expect.poll(() => savedMap(page)).toEqual({});
   await expect(keys(panel, "save")).toHaveText("⌘S");
-  await expect(
-    row(panel, "save").getByRole("button", { name: "되돌리기", exact: true }),
-  ).toHaveCount(0);
+  await expect(row(panel, "save").getByRole("button", { name: "초기화", exact: true })).toHaveCount(
+    0,
+  );
 });
 
-test("a key another command uses offers 바꾸기 and swaps them in one save", async ({ page }) => {
+test("a key another command uses offers 덮어쓰기 and swaps them in one save", async ({ page }) => {
   const panel = await startShortcuts(page);
   await expect(keys(panel, "rename")).toHaveText("없음");
   await record(panel, "rename");
   await page.keyboard.press("Meta+N");
   await expect(row(panel, "rename").locator(".shortcut-note")).toHaveText(
-    /새 메모 에 이미 쓰고 있습니다/,
+    /‘새 메모’에서 사용 중입니다/,
   );
   // Nothing is saved until 바꾸기, and the shortcuts are back already.
   expect(await patches(page)).toEqual([]);
   expect(await suspendCalls(page)).toEqual([true, false]);
   await expect(keys(panel, "rename")).toHaveText("없음");
 
-  await row(panel, "rename").getByRole("button", { name: "바꾸기", exact: true }).click();
+  await row(panel, "rename").getByRole("button", { name: "덮어쓰기", exact: true }).click();
   await expect.poll(() => savedMap(page)).toEqual({ "new-memo": null, rename: "CmdOrCtrl+N" });
   expect(await patches(page)).toEqual([
     { shortcuts: { "new-memo": null, rename: "CmdOrCtrl+N" }, shortcutsExpected: {} },
@@ -118,7 +118,7 @@ test("a key another command uses offers 바꾸기 and swaps them in one save", a
   await expect(row(panel, "rename").locator(".shortcut-note")).toHaveCount(0);
 });
 
-test("resetting a key another command took on the way offers 바꾸기 like recording does", async ({
+test("resetting a key another command took on the way offers 덮어쓰기 like recording does", async ({
   page,
 }) => {
   const panel = await startShortcuts(page, {
@@ -127,12 +127,12 @@ test("resetting a key another command took on the way offers 바꾸기 like reco
       shortcuts: { "new-memo": null, rename: "CmdOrCtrl+N" },
     },
   });
-  await row(panel, "new-memo").getByRole("button", { name: "되돌리기", exact: true }).click();
+  await row(panel, "new-memo").getByRole("button", { name: "초기화", exact: true }).click();
   await expect(row(panel, "new-memo").locator(".shortcut-note")).toHaveText(
-    /이름 바꾸기… 에 이미 쓰고 있습니다/,
+    /‘이름 바꾸기…’에서 사용 중입니다/,
   );
   expect(await patches(page)).toEqual([]);
-  await row(panel, "new-memo").getByRole("button", { name: "바꾸기", exact: true }).click();
+  await row(panel, "new-memo").getByRole("button", { name: "덮어쓰기", exact: true }).click();
   await expect.poll(() => savedMap(page)).toEqual({});
   await expect(keys(panel, "new-memo")).toHaveText("⌘N");
   await expect(keys(panel, "rename")).toHaveText("없음");
@@ -146,12 +146,12 @@ test("a saved ⌘B keeps its command, and resetting the sidebar toggle asks befo
   });
   await expect(keys(panel, "rename")).toHaveText("⌘B");
   await expect(keys(panel, "toggle-sidebar")).toHaveText("없음");
-  await row(panel, "toggle-sidebar").getByRole("button", { name: "되돌리기", exact: true }).click();
+  await row(panel, "toggle-sidebar").getByRole("button", { name: "초기화", exact: true }).click();
   await expect(row(panel, "toggle-sidebar").locator(".shortcut-note")).toHaveText(
-    /이름 바꾸기… 에 이미 쓰고 있습니다/,
+    /‘이름 바꾸기…’에서 사용 중입니다/,
   );
   expect(await patches(page)).toEqual([]);
-  await row(panel, "toggle-sidebar").getByRole("button", { name: "바꾸기", exact: true }).click();
+  await row(panel, "toggle-sidebar").getByRole("button", { name: "덮어쓰기", exact: true }).click();
   await expect.poll(() => savedMap(page)).toEqual({});
   await expect(keys(panel, "toggle-sidebar")).toHaveText("⌘B");
   await expect(keys(panel, "rename")).toHaveText("없음");
@@ -202,7 +202,7 @@ test("swapping back a default leaves it out of the map", async ({ page }) => {
   });
   await record(panel, "new-memo");
   await page.keyboard.press("Meta+N");
-  await row(panel, "new-memo").getByRole("button", { name: "바꾸기", exact: true }).click();
+  await row(panel, "new-memo").getByRole("button", { name: "덮어쓰기", exact: true }).click();
   // 새 메모 is on its default again; only 이름 바꾸기's none is saved.
   await expect.poll(() => savedMap(page)).toEqual({});
   expect(await patches(page)).toEqual([
@@ -219,7 +219,7 @@ test("⌘Q is fixed and recording it is refused", async ({ page }) => {
   await record(panel, "new-memo");
   await page.keyboard.press("Meta+Q");
   await expect(row(panel, "new-memo").locator(".shortcut-note")).toHaveText(
-    "Tote Notes 종료 에 고정된 단축키입니다",
+    "‘Tote Notes 종료’의 단축키라 변경할 수 없습니다",
   );
   await expect(keys(panel, "new-memo")).toHaveText("⌘N");
   expect(await patches(page)).toEqual([]);
@@ -230,10 +230,10 @@ test("a fixed key is refused", async ({ page }) => {
   await record(panel, "new-memo");
   await page.keyboard.press("Meta+C");
   await expect(row(panel, "new-memo").locator(".shortcut-note")).toHaveText(
-    "복사하기 에 고정된 단축키입니다",
+    "‘복사하기’의 단축키라 변경할 수 없습니다",
   );
   await expect(
-    row(panel, "new-memo").getByRole("button", { name: "바꾸기", exact: true }),
+    row(panel, "new-memo").getByRole("button", { name: "덮어쓰기", exact: true }),
   ).toHaveCount(0);
   await expect(keys(panel, "new-memo")).toHaveText("⌘N");
   expect(await patches(page)).toEqual([]);
@@ -257,7 +257,7 @@ test("an editor key is saved with a warning", async ({ page }) => {
   await expect.poll(() => savedMap(page)).toEqual({ rename: "CmdOrCtrl+L" });
   await expect(keys(panel, "rename")).toHaveText("⌘L");
   const warning = row(panel, "rename").locator(".shortcut-note");
-  await expect(warning).toHaveText("편집기의 selectLine 을 가립니다");
+  await expect(warning).toHaveText("편집기의 selectLine 단축키는 사용할 수 없게 됩니다");
   // Read out, being news; the warnings of the rows not touched are not.
   await expect(warning).toHaveAttribute("role", "status");
   await expect(row(panel, "split-pane-down").locator(".shortcut-note")).not.toHaveAttribute(
@@ -275,7 +275,7 @@ test("an editor key made by a function without a name is still named after its e
   await page.keyboard.press("Meta+Shift+U");
   await expect.poll(() => savedMap(page)).toEqual({ rename: "CmdOrCtrl+Shift+U" });
   await expect(row(panel, "rename").locator(".shortcut-note")).toHaveText(
-    "편집기의 redoSelection 을 가립니다",
+    "편집기의 redoSelection 단축키는 사용할 수 없게 됩니다",
   );
 });
 
@@ -312,7 +312,7 @@ test("the keys pressed while recording reach nothing else", async ({ page }) => 
   await expect(keys(panel, "new-memo")).toHaveText("키를 누르세요");
   await page.keyboard.press("Control+1");
   await expect(row(panel, "new-memo").locator(".shortcut-note")).toHaveText(
-    "워크스페이스 1 에 고정된 단축키입니다",
+    "‘워크스페이스 1’의 단축키라 변경할 수 없습니다",
   );
   expect(heard).toEqual([]);
   // Not recording, the keys go where they always went.
@@ -399,7 +399,7 @@ test("recording ends when the focus goes to an input outside the row, which then
   expect(await suspendCalls(page)).toEqual([true, false]);
 });
 
-test("모두 기본값으로 asks first and clears the map", async ({ page }) => {
+test("모두 초기화 asks first and clears the map", async ({ page }) => {
   const panel = await startShortcuts(page, {
     settings: {
       ...defaultFakeData().settings,
@@ -407,36 +407,36 @@ test("모두 기본값으로 asks first and clears the map", async ({ page }) =>
     },
   });
   await expect(keys(panel, "new-memo")).toHaveText("⇧⌘M");
-  await panel.getByRole("button", { name: "모두 기본값으로", exact: true }).click();
+  await panel.getByRole("button", { name: "모두 초기화", exact: true }).click();
   const ask = page.locator(".modal.confirm");
-  await expect(ask).toContainText("모든 단축키를 기본값으로 되돌릴까요?");
+  await expect(ask).toContainText("모든 단축키를 초기화할까요?");
   await page.keyboard.press("Escape");
   await expect(ask).toHaveCount(0);
   expect(await patches(page)).toEqual([]);
 
-  await panel.getByRole("button", { name: "모두 기본값으로", exact: true }).click();
-  await ask.getByRole("button", { name: "되돌리기", exact: true }).click();
+  await panel.getByRole("button", { name: "모두 초기화", exact: true }).click();
+  await ask.getByRole("button", { name: "초기화", exact: true }).click();
   await expect.poll(() => savedMap(page)).toEqual({});
   expect(await patches(page)).toEqual([
     { shortcuts: {}, shortcutsExpected: { "new-memo": "CmdOrCtrl+Shift+M", save: null } },
   ]);
   await expect(keys(panel, "new-memo")).toHaveText("⌘N");
   await expect(keys(panel, "save")).toHaveText("⌘S");
-  await expect(panel.getByRole("button", { name: "모두 기본값으로", exact: true })).toBeDisabled();
+  await expect(panel.getByRole("button", { name: "모두 초기화", exact: true })).toBeDisabled();
 });
 
 test("the search filters by name and by shortcut", async ({ page }) => {
   const panel = await startShortcuts(page);
   const search = panel.getByPlaceholder("명령 검색");
-  await search.fill("나누기");
+  await search.fill("분할");
   await expect(panel.locator(".shortcut-row:visible .shortcut-name")).toHaveText([
-    "오른쪽으로 나누기",
-    "아래로 나누기",
+    "오른쪽으로 분할",
+    "아래로 분할",
   ]);
   await search.fill("⌘N");
   await expect(panel.locator(".shortcut-row:visible .shortcut-name")).toHaveText(["새 메모"]);
   await search.fill("");
-  // Every app command's row (28 with 줄 바꿈) and every global one's (the 「전역」 group).
+  // Every app command's row (28 with 줄 바꿈) and every global one's (the 「전역 단축키」 group).
   await expect(panel.locator(".shortcut-row:visible")).toHaveCount(
     FAKE_SHORTCUT_COMMANDS.length + FAKE_GLOBAL_COMMANDS.length,
   );
@@ -456,7 +456,7 @@ test("the update check command takes a shortcut", async ({ page }) => {
 test("the fixed group lists the fixed keys and cannot be edited", async ({ page }) => {
   const panel = await startShortcuts(page);
   const fixed = panel.locator(".shortcut-fixed");
-  await expect(fixed.getByRole("heading")).toHaveText("고정");
+  await expect(fixed.getByRole("heading")).toHaveText("변경할 수 없는 단축키");
   const rows = fixed.locator(".shortcut-fixed-row");
   await expect(rows).toHaveCount(21);
   await expect(rows.first()).toHaveText(/설정….*⌘,/);
@@ -516,21 +516,21 @@ test("a shortcut change from another window reloads the table and ends a recordi
   expect(await suspendCalls(first)).toEqual([true, false]);
 });
 
-test("모두 기본값으로 that fails says so and keeps the shortcuts", async ({ page }) => {
+test("모두 초기화 that fails says so and keeps the shortcuts", async ({ page }) => {
   const panel = await startShortcuts(page, {
     settings: { ...defaultFakeData().settings, shortcuts: { "new-memo": "CmdOrCtrl+Shift+M" } },
   });
   await page.evaluate(() => {
     window.__tote.backend.patchSettings = () => Promise.reject(new Error("디스크가 가득 찼습니다"));
   });
-  await panel.getByRole("button", { name: "모두 기본값으로", exact: true }).click();
-  await page.locator(".modal.confirm").getByRole("button", { name: "되돌리기" }).click();
+  await panel.getByRole("button", { name: "모두 초기화", exact: true }).click();
+  await page.locator(".modal.confirm").getByRole("button", { name: "초기화" }).click();
   await expect(panel.locator(".shortcut-problem")).toHaveText("오류: 디스크가 가득 찼습니다");
   await expect(keys(panel, "new-memo")).toHaveText("⇧⌘M");
   expect(await savedMap(page)).toEqual({ "new-memo": "CmdOrCtrl+Shift+M" });
 });
 
-test("a row puts its name, shortcut, default and 되돌리기 on one line, in columns", async ({
+test("a row puts its name, shortcut, default and 초기화 on one line, in columns", async ({
   page,
 }) => {
   const panel = await startShortcuts(page, {
@@ -541,15 +541,15 @@ test("a row puts its name, shortcut, default and 되돌리기 on one line, in co
   const name = await box(changed.locator(".shortcut-name"));
   const menuName = await box(changed.locator(".shortcut-menu"));
   const shortcut = await box(keys(panel, "new-memo"));
-  const reset = await box(changed.getByRole("button", { name: "되돌리기", exact: true }));
+  const reset = await box(changed.getByRole("button", { name: "초기화", exact: true }));
   const middle = (b: { y: number; height: number }) => b.y + b.height / 2;
   expect(Math.abs(middle(reset) - middle(name))).toBeLessThanOrEqual(4);
   expect(reset.x).toBeGreaterThan(name.x + name.width);
-  // Name first, its menu after it; then the shortcut, the default, and 되돌리기 last.
+  // Name first, its menu after it; then the shortcut, the default, and 초기화 last.
   expect(menuName.x).toBeGreaterThan(name.x);
   expect(shortcut.x).toBeGreaterThan(menuName.x + menuName.width);
   expect(reset.x).toBeGreaterThan(shortcut.x + shortcut.width);
-  // A row without 되돌리기 has its shortcut in the same column.
+  // A row without 초기화 has its shortcut in the same column.
   const plain = await box(keys(panel, "save"));
   expect(plain.x).toBeCloseTo(shortcut.x, 0);
   expect(plain.width).toBeCloseTo(shortcut.width, 0);
@@ -577,7 +577,7 @@ test("a shortcut saved from a stale table is refused and the other window's chan
   await record(panel, "save");
   await second.keyboard.press("Meta+Shift+K");
   await expect(row(panel, "save").locator(".shortcut-note")).toHaveText(
-    "다른 창에서 단축키가 바뀌어 다시 읽었습니다. 다시 해 주세요",
+    "저장하지 못했습니다. 다른 창에서 단축키를 변경했습니다. 다시 시도하세요.",
   );
   expect(await savedMap(first)).toEqual({ "new-memo": "CmdOrCtrl+Shift+M" });
   await expect(keys(panel, "new-memo")).toHaveText("⇧⌘M");
@@ -640,7 +640,7 @@ test("the stale note stays when a read that began later ends after the refusal",
   await open(3);
   await expect(keys(panel, "new-memo")).toHaveText("⌥⇧⌘M");
   await expect(row(panel, "save").locator(".shortcut-note")).toHaveText(
-    "다른 창에서 단축키가 바뀌어 다시 읽었습니다. 다시 해 주세요",
+    "저장하지 못했습니다. 다른 창에서 단축키를 변경했습니다. 다시 시도하세요.",
   );
 });
 
@@ -658,13 +658,13 @@ test("an entry saved equal to its default does not make a save look stale", asyn
   await expect(keys(panel, "new-memo")).toHaveText("⇧⌘M");
 });
 
-test("모두 기본값으로 from a stale table is refused and the other window's change stays", async ({
+test("모두 초기화 from a stale table is refused and the other window's change stays", async ({
   context,
 }) => {
   const first = await startWindows(context);
   const [second] = await Promise.all([nextWindow(first), menu(first, "new-window")]);
   const panel = await openShortcuts(second);
-  // 모두 기본값으로 is off while nothing is changed: give window 2 a table that has something.
+  // 모두 초기화 is off while nothing is changed: give window 2 a table that has something.
   await first.evaluate(() =>
     window.__tote.backend.patchSettings({ shortcuts: { rename: "CmdOrCtrl+K" } }),
   );
@@ -684,10 +684,10 @@ test("모두 기본값으로 from a stale table is refused and the other window'
     delete (window.__tote.backend as { shortcutTable?: unknown }).shortcutTable;
   });
 
-  await panel.getByRole("button", { name: "모두 기본값으로", exact: true }).click();
-  await second.locator(".modal.confirm").getByRole("button", { name: "되돌리기" }).click();
+  await panel.getByRole("button", { name: "모두 초기화", exact: true }).click();
+  await second.locator(".modal.confirm").getByRole("button", { name: "초기화" }).click();
   await expect(panel.locator(".shortcut-problem")).toHaveText(
-    "다른 창에서 단축키가 바뀌어 다시 읽었습니다. 다시 해 주세요",
+    "저장하지 못했습니다. 다른 창에서 단축키를 변경했습니다. 다시 시도하세요.",
   );
   expect(await savedMap(first)).toEqual({
     rename: "CmdOrCtrl+K",
@@ -870,9 +870,9 @@ test("a keypad key records as its main-row twin, which another command may have"
   await record(panel, "new-memo");
   await page.keyboard.press("Meta+Numpad1");
   await expect(row(panel, "new-memo").locator(".shortcut-note")).toHaveText(
-    /이름 바꾸기… 에 이미 쓰고 있습니다/,
+    /‘이름 바꾸기…’에서 사용 중입니다/,
   );
-  await row(panel, "new-memo").getByRole("button", { name: "바꾸기", exact: true }).click();
+  await row(panel, "new-memo").getByRole("button", { name: "덮어쓰기", exact: true }).click();
   // 이름 바꾸기… has no default: 「없음」 is what it has anyway.
   await expect.poll(() => savedMap(page)).toEqual({ "new-memo": "CmdOrCtrl+1" });
   await expect(keys(panel, "new-memo")).toHaveText("⌘1");

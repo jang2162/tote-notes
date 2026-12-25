@@ -18,13 +18,14 @@ export interface WorkspacesSectionOptions {
 /** Why a workspace a window shows has its rename and trash buttons off (conveniences spec
  * 「워크스페이스 이름 바꾸기·지우기」). */
 export const OPEN_WORKSPACE_NOTE =
-  "열린 워크스페이스는 그 창을 닫거나 다른 워크스페이스로 바꾼 뒤 이름을 바꾸거나 지울 수 있습니다.";
+  "열려 있는 워크스페이스는 창을 닫거나 다른 워크스페이스로 전환한 뒤 이름을 바꾸거나 휴지통으로 이동할 수 있습니다.";
 
-/** The question before a workspace goes to the macOS trash, with the memos going along. */
-export function trashWorkspaceQuestion(name: string, memos: number): string {
-  const asked = `「${name.normalize("NFC")}」 워크스페이스를 휴지통으로 옮길까요?`;
-  return memos > 0 ? `${asked} 메모 ${memos}개가 함께 옮겨집니다.` : asked;
-}
+/** The question before a workspace goes to the macOS trash. */
+export const trashWorkspaceQuestion = (name: string): string =>
+  `‘${name.normalize("NFC")}’ 워크스페이스를 휴지통으로 이동할까요?`;
+/** The memos going along. */
+export const trashWorkspaceDetail = (memos: number): string | undefined =>
+  memos > 0 ? `메모 ${memos}개도 함께 이동합니다.` : undefined;
 
 /** `list` with the item at `from` moved to `to`, the index it has once moved. */
 export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
@@ -94,7 +95,7 @@ export function workspacesSection(options: WorkspacesSectionOptions): {
   const frame = h("div", { class: "ws-order-frame", hidden: true }, list);
   const empty = h("p", {
     class: "settings-note ws-order-empty",
-    textContent: "워크스페이스 루트에 워크스페이스가 없습니다.",
+    textContent: "워크스페이스가 없습니다",
     hidden: true,
   });
   const openNote = h("p", {
@@ -212,7 +213,7 @@ export function workspacesSection(options: WorkspacesSectionOptions): {
   };
 
   const renameWorkspace = async (item: WorkspaceListItem, name: string) => {
-    const typed = await promptText("새 워크스페이스 이름", name);
+    const typed = await promptText("워크스페이스 이름 바꾸기", name, "이름 바꾸기");
     if (disposed || typed === null || typed.trim() === "" || typed.trim() === name) return;
     try {
       await backend.renameWorkspace(item.path, typed);
@@ -228,7 +229,12 @@ export function workspacesSection(options: WorkspacesSectionOptions): {
     try {
       const memos = await backend.workspaceMemoCount(item.path);
       if (disposed) return;
-      const sure = await confirm(trashWorkspaceQuestion(name, memos), "휴지통으로 이동", "danger");
+      const sure = await confirm(
+        trashWorkspaceQuestion(name),
+        "휴지통으로 이동",
+        "danger",
+        trashWorkspaceDetail(memos),
+      );
       if (!sure || disposed) return;
       await backend.trashWorkspace(item.path);
       if (!disposed) options.saved();

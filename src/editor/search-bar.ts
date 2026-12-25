@@ -195,7 +195,7 @@ class SearchBar implements Panel {
     prev.addEventListener("click", () => findPrevious(view));
     const next = button("next", "다음 결과", "↓", "find-bar-icon");
     next.addEventListener("click", () => findNext(view));
-    this.replaceToggle = button("replace-toggle", "바꾸기 펼치기", "⇄", "find-bar-icon");
+    this.replaceToggle = button("replace-toggle", "바꾸기 표시", "⇄", "find-bar-icon");
     this.replaceToggle.addEventListener("click", () =>
       view.dispatch({ effects: setReplaceOpen.of(!isReplaceOpen(view.state)) }),
     );

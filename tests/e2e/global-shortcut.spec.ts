@@ -114,15 +114,15 @@ test.describe("빠른 메모", () => {
 });
 
 test.describe("설정 › 단축키 › 전역", () => {
-  test("records a new key, and 되돌리기 brings ⌃⌥N back", async ({ page }) => {
+  test("records a new key, and 초기화 brings ⌃⌥N back", async ({ page }) => {
     const panel = await openShortcuts(page);
-    await expect(panel.locator(".shortcut-global-title")).toHaveText("전역");
+    await expect(panel.locator(".shortcut-global-title")).toHaveText("전역 단축키");
     await expect(globalRow(panel)).toContainText("빠른 메모");
-    await expect(globalRow(panel)).toContainText("다른 앱에서도");
+    await expect(globalRow(panel)).toContainText("다른 앱에서도 작동");
     await expect(globalKeys(panel)).toHaveText("⌃⌥N");
-    await expect(
-      globalRow(panel).getByRole("button", { name: "되돌리기", exact: true }),
-    ).toHaveCount(0);
+    await expect(globalRow(panel).getByRole("button", { name: "초기화", exact: true })).toHaveCount(
+      0,
+    );
 
     await recordGlobal(panel);
     await page.keyboard.press("Control+Alt+Shift+N");
@@ -139,7 +139,7 @@ test.describe("설정 › 단축키 › 전역", () => {
     const table = await page.evaluate(() => window.__tote.backend.globalShortcutTable());
     expect(table.commands[0].current).toBe("Ctrl+Alt+Shift+N");
 
-    await globalRow(panel).getByRole("button", { name: "되돌리기", exact: true }).click();
+    await globalRow(panel).getByRole("button", { name: "초기화", exact: true }).click();
     await expect.poll(() => savedGlobal(page)).toEqual({});
     await expect(globalKeys(panel)).toHaveText("⌃⌥N");
   });
@@ -157,13 +157,13 @@ test.describe("설정 › 단축키 › 전역", () => {
     await recordGlobal(panel);
     await page.keyboard.press("Meta+N");
     const note = globalRow(panel).locator(".shortcut-note");
-    await expect(note).toHaveText("새 메모 에 쓰고 있는 단축키입니다");
-    await expect(globalRow(panel).getByRole("button", { name: "바꾸기" })).toHaveCount(0);
+    await expect(note).toHaveText("‘새 메모’에서 사용 중입니다");
+    await expect(globalRow(panel).getByRole("button", { name: "덮어쓰기" })).toHaveCount(0);
     await expect(globalKeys(panel)).toHaveText("⌃⌥N");
 
     await recordGlobal(panel);
     await page.keyboard.press("Meta+Q");
-    await expect(note).toHaveText("Tote Notes 종료 에 고정된 단축키입니다");
+    await expect(note).toHaveText("‘Tote Notes 종료’의 단축키라 변경할 수 없습니다");
     expect(await patches(page)).toEqual([]);
   });
 
@@ -172,7 +172,7 @@ test.describe("설정 › 단축키 › 전역", () => {
     await appRow(panel, "rename").locator(".shortcut-keys").click();
     await page.keyboard.press("Control+Alt+N");
     await expect(appRow(panel, "rename").locator(".shortcut-note")).toHaveText(
-      "전역 단축키 빠른 메모 에 쓰고 있습니다",
+      "전역 단축키 ‘빠른 메모’에서 사용 중입니다",
     );
     await expect(appRow(panel, "rename").locator(".shortcut-keys")).toHaveText("없음");
     expect(await patches(page)).toEqual([]);
@@ -184,14 +184,14 @@ test.describe("설정 › 단축키 › 전역", () => {
     await page.keyboard.press("Meta+L");
     await expect.poll(() => savedGlobal(page)).toEqual({ "quick-note": "CmdOrCtrl+L" });
     const warning = globalRow(panel).locator(".shortcut-note");
-    await expect(warning).toHaveText("편집기의 selectLine 을 가립니다");
+    await expect(warning).toHaveText("편집기의 selectLine 단축키는 사용할 수 없게 됩니다");
     await expect(warning).toHaveAttribute("role", "status");
   });
 
   test("a key macOS would not take says so, until another key is taken", async ({ page }) => {
     const panel = await openShortcuts(page, { refusedGlobalKeys: ["Ctrl+Alt+N"] });
     const note = globalRow(panel).locator(".shortcut-note");
-    await expect(note).toHaveText("다른 앱이 쓰고 있어 등록하지 못했습니다");
+    await expect(note).toHaveText("등록하지 못했습니다. 다른 앱에서 사용 중입니다.");
     await recordGlobal(panel);
     await page.keyboard.press("Control+Alt+Shift+N");
     await expect(globalKeys(panel)).toHaveText("⌃⌥⇧N");
@@ -209,7 +209,7 @@ test.describe("설정 › 단축키 › 전역", () => {
     });
     await page.keyboard.press("Escape");
     await expect(globalRow(panel).locator(".shortcut-note")).toHaveText(
-      "다른 앱이 쓰고 있어 등록하지 못했습니다",
+      "등록하지 못했습니다. 다른 앱에서 사용 중입니다.",
     );
   });
 
@@ -226,15 +226,15 @@ test.describe("설정 › 단축키 › 전역", () => {
     await expect(panel.locator(".shortcut-global")).toBeHidden();
   });
 
-  test("모두 기본값으로 puts the global key back too", async ({ page }) => {
+  test("모두 초기화 puts the global key back too", async ({ page }) => {
     const panel = await openShortcuts(page, {
       settings: { ...defaultFakeData().settings, globalShortcuts: { "quick-note": null } },
     });
     await expect(globalKeys(panel)).toHaveText("없음");
-    const resetAll = panel.getByRole("button", { name: "모두 기본값으로", exact: true });
+    const resetAll = panel.getByRole("button", { name: "모두 초기화", exact: true });
     await expect(resetAll).toBeEnabled();
     await resetAll.click();
-    await page.locator(".modal.confirm").getByRole("button", { name: "되돌리기" }).click();
+    await page.locator(".modal.confirm").getByRole("button", { name: "초기화" }).click();
     await expect.poll(() => savedGlobal(page)).toEqual({});
     await expect(globalKeys(panel)).toHaveText("⌃⌥N");
     expect(await patches(page)).toEqual([
@@ -247,13 +247,13 @@ test("설정 › 일반 shows the menu bar icon switch, off, and saves it", asyn
   await start(page);
   await menu(page, "settings");
   const panel = settingsScreen(page);
-  const box = toggle(panel, "메뉴 막대에 아이콘 보이기");
+  const box = toggle(panel, "메뉴 막대에 아이콘 표시");
   await expect(box).not.toBeChecked();
-  await flip(panel, "메뉴 막대에 아이콘 보이기");
+  await flip(panel, "메뉴 막대에 아이콘 표시");
   await expect
     .poll(() => page.evaluate(() => window.__tote.backend.data.settings.tray?.visible))
     .toBe(true);
-  await flip(panel, "메뉴 막대에 아이콘 보이기");
+  await flip(panel, "메뉴 막대에 아이콘 표시");
   await expect
     .poll(() => page.evaluate(() => window.__tote.backend.data.settings.tray?.visible))
     .toBe(false);

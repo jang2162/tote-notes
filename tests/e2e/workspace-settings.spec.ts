@@ -529,7 +529,7 @@ test("no workspaces under the root says so", async ({ page }) => {
   const panel = page.locator(".modal.settings");
   await panel.getByRole("tab", { name: "워크스페이스", exact: true }).click();
   await expect(
-    panel.locator("p.settings-note", { hasText: "워크스페이스 루트에 워크스페이스가 없습니다." }),
+    panel.locator("p.settings-note", { hasText: "워크스페이스가 없습니다" }),
   ).toBeVisible();
   await expect(rows(panel)).toHaveCount(0);
 });

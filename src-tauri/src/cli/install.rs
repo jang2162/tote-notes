@@ -43,7 +43,7 @@ fn link(script: &Path, at: &Path) -> io::Result<()> {
             return Err(io::Error::new(
                 io::ErrorKind::AlreadyExists,
                 format!(
-                    "{} 가 이미 있고 Tote Notes 가 만든 것이 아닙니다",
+                    "{}에 Tote Notes가 만들지 않은 파일이 이미 있습니다",
                     at.display()
                 ),
             ))

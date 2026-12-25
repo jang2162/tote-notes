@@ -22,8 +22,8 @@ describe("trashView", () => {
     const empty = trashView([]);
     expect(empty).toEqual({
       rows: [],
-      heading: "휴지통 0",
-      none: "휴지통이 비었습니다",
+      heading: "휴지통",
+      none: "휴지통이 비어 있습니다",
       canEmpty: false,
     });
   });

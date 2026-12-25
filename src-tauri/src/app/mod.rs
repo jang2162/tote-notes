@@ -387,7 +387,7 @@ fn save_viewed_now(workspace: &Mutex<Workspace>) {
 /// What a window says when outside changes will not reach it (spec 「외부 변경」): its workspace
 /// could not be watched, or the watcher did not start at all.
 pub fn unwatched_notice(err: &dyn std::fmt::Display) -> String {
-    format!("외부 변경을 감시하지 못해 다른 앱에서 바꾼 내용이 반영되지 않습니다: {err}")
+    format!("외부 변경을 감시하지 못해 다른 앱에서 변경한 내용이 반영되지 않습니다: {err}")
 }
 
 /// `what` happened to a file of this device, and the name the file was set aside under (next to
@@ -450,15 +450,15 @@ impl AppCore {
         let asides = [
             (
                 settings_aside,
-                "settings.json 을 읽지 못해 기본 설정으로 시작했습니다",
+                "settings.json을 불러오지 못해 기본 설정으로 시작했습니다",
             ),
             (
                 machine_aside,
-                "machine.json 을 읽지 못해 이 기기의 탭 배치를 새로 시작했습니다",
+                "machine.json을 불러오지 못해 이 기기의 탭 배치를 새로 시작했습니다",
             ),
             (
                 launch_aside,
-                "state.json 을 읽지 못해 지난번에 열려 있던 창을 다시 열지 않았습니다",
+                "state.json을 불러오지 못해 지난번에 열려 있던 창을 다시 열지 않았습니다",
             ),
         ];
         for (aside, what) in asides {
@@ -2669,7 +2669,7 @@ mod tests {
         assert_eq!(told.len(), 1, "{told:?}");
         assert!(
             told[0].starts_with(
-                "machine.json 을 읽지 못해 이 기기의 탭 배치를 새로 시작했습니다(원래 파일: machine.json.corrupt-"
+                "machine.json을 불러오지 못해 이 기기의 탭 배치를 새로 시작했습니다(원래 파일: machine.json.corrupt-"
             ),
             "{told:?}"
         );
@@ -2703,15 +2703,15 @@ mod tests {
             told,
             vec![
                 format!(
-                    "settings.json 을 읽지 못해 기본 설정으로 시작했습니다(원래 파일: {})",
+                    "settings.json을 불러오지 못해 기본 설정으로 시작했습니다(원래 파일: {})",
                     aside("settings.json")
                 ),
                 format!(
-                    "machine.json 을 읽지 못해 이 기기의 탭 배치를 새로 시작했습니다(원래 파일: {})",
+                    "machine.json을 불러오지 못해 이 기기의 탭 배치를 새로 시작했습니다(원래 파일: {})",
                     aside("machine.json")
                 ),
                 format!(
-                    "state.json 을 읽지 못해 지난번에 열려 있던 창을 다시 열지 않았습니다(원래 파일: {})",
+                    "state.json을 불러오지 못해 지난번에 열려 있던 창을 다시 열지 않았습니다(원래 파일: {})",
                     aside("state.json")
                 ),
             ]
@@ -2739,7 +2739,7 @@ mod tests {
             assert_eq!(told.len(), 1, "{told:?}");
             assert!(
                 told[0].starts_with(
-                    "외부 변경을 감시하지 못해 다른 앱에서 바꾼 내용이 반영되지 않습니다: "
+                    "외부 변경을 감시하지 못해 다른 앱에서 변경한 내용이 반영되지 않습니다: "
                 ),
                 "{told:?}"
             );

@@ -142,7 +142,7 @@ fn read_folder(dir: &Path, source: Source, scan: &mut Scan) {
             continue;
         }
         let parsed = fs::read_to_string(&file)
-            .map_err(|err| format!("package.json 을 읽을 수 없습니다: {err}"))
+            .map_err(|err| format!("package.json을 불러오지 못했습니다: {err}"))
             .and_then(|text| Manifest::parse(&text).map_err(|err| err.to_string()));
         match parsed {
             Ok(manifest) => {
@@ -150,7 +150,7 @@ fn read_folder(dir: &Path, source: Source, scan: &mut Scan) {
                 if scan.extensions.iter().any(|e| e.manifest.id() == id) {
                     scan.problems.push(ExtensionProblem {
                         path,
-                        message: format!("{id} 는 이미 다른 폴더에 설치돼 있습니다"),
+                        message: format!("이미 다른 폴더에 설치된 확장입니다: {id}"),
                     });
                 } else {
                     scan.extensions.push(Installed {

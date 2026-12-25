@@ -17,11 +17,11 @@ use crate::workspace::Workspace;
 pub const REQUEST_FLAG: &str = "--tote-request=";
 
 pub const USAGE: &str = "사용법: tote [-w 워크스페이스] [--import] [파일…] [-]
-  tote                 앱을 앞으로 가져온다
-  tote a.sh b.md       가장 최근 창에 외부 탭으로 연다
-  tote -w 업무 a.sh    그 워크스페이스에 연다
-  tote --import a.sh   워크스페이스로 복사해 메모로 연다
-  echo 내용 | tote -   표준 입력으로 새 메모를 만든다";
+  tote                 앱을 앞으로 가져오기
+  tote a.sh b.md       가장 최근 창에 외부 탭으로 열기
+  tote -w 업무 a.sh    그 워크스페이스에서 열기
+  tote --import a.sh   워크스페이스로 복사해 메모로 열기
+  echo 내용 | tote -   표준 입력으로 새 메모 만들기";
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

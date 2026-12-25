@@ -37,8 +37,8 @@ Change them in the settings under **단축키** (Shortcuts).
 | ⌘B         | **사이드바 접기/펼치기** (Toggle the sidebar)            |
 | ⌘F         | Find in the editor                                       |
 | ⇧⌘F        | **워크스페이스 검색** (Workspace search)                 |
-| ⌘\\        | **오른쪽으로 나누기** (Split right)                      |
-| ⇧⌘\\       | **아래로 나누기** (Split down)                           |
+| ⌘\\        | **오른쪽으로 분할** (Split right)                        |
+| ⇧⌘\\       | **아래로 분할** (Split down)                             |
 | ⌥⌘ + arrow | Move to the pane in that direction                       |
 | ⇧⌘] / ⇧⌘[  | Next tab / previous tab                                  |
 | ⇧⌘P        | **미리보기 전환** (Toggle the preview)                   |

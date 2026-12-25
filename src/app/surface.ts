@@ -54,10 +54,9 @@ export class Surface {
     this.view.requestMeasure();
   }
 
-  showPlaceholder(text: string, action?: { label: string; run: () => void }, hint?: string): void {
+  showPlaceholder(text: string, action?: { label: string; run: () => void }): void {
     this.only(this.placeholder);
     const children: (Node | string)[] = [h("p", { textContent: text })];
-    if (hint) children.push(h("p", { class: "editor-placeholder-hint", textContent: hint }));
     if (action) {
       const button = h("button", { textContent: action.label });
       button.addEventListener("click", action.run);
@@ -82,8 +81,10 @@ export class Surface {
     hint: string;
     action: { label: string; run: () => void };
   }): void {
-    this.showPlaceholder(view.title, view.action, view.hint);
-    this.placeholder.querySelector("button")?.classList.add("primary");
+    this.showPlaceholder(view.title, view.action);
+    const button = this.placeholder.querySelector("button")!;
+    button.classList.add("primary");
+    button.title = view.hint;
   }
 
   private only(shown: HTMLElement): void {

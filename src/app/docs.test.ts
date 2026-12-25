@@ -549,7 +549,10 @@ describe("MemoDoc outside changes", () => {
     await doc.onOutside({ kind: "modified", id: "a" });
     expect(doc.banner?.kind).toBe("conflict");
     expect(doc.banner?.text).toBe(CONFLICT_TEXT);
-    expect(doc.banner?.actions.map((a) => a.label)).toEqual(["디스크 버전", "내 버전"]);
+    expect(doc.banner?.actions.map((a) => a.label)).toEqual([
+      "파일 버전 사용",
+      "내 변경 사항 사용",
+    ]);
     expect(doc.state!.doc.toString()).toBe("원래 내 글");
     // The save waits for the choice: the other app's text stays on disk meanwhile.
     await vi.advanceTimersByTimeAsync(MEMO_SAVE_DELAY_MS * 4);
@@ -560,7 +563,7 @@ describe("MemoDoc outside changes", () => {
     expect(doc.banner).toBeNull();
   });
 
-  it("디스크 버전 takes the disk's text and drops the unsaved edit", async () => {
+  it("파일 버전 사용 takes the disk's text and drops the unsaved edit", async () => {
     const { backend, doc } = await opened("원래");
     type(doc, " 내 글");
     backend.data.memos.a.data = fakeFile("다른 앱");
@@ -596,7 +599,7 @@ describe("MemoDoc outside changes", () => {
     expect(backend.memoText("a")).toBe("원래 내 글");
     expect(doc.banner).toBeNull();
 
-    // 내 버전 was for that one write: the next change elsewhere asks again.
+    // 내 변경 사항 사용 was for that one write: the next change elsewhere asks again.
     type(doc, "!");
     backend.data.memos.a.data = fakeFile("또 다른 앱");
     await vi.advanceTimersByTimeAsync(MEMO_SAVE_DELAY_MS);
@@ -612,12 +615,12 @@ describe("MemoDoc outside changes", () => {
     expect(doc.banner).toBeNull();
   });
 
-  it("내 버전 that could not be written does not outlive 디스크 버전", async () => {
+  it("내 변경 사항 사용 that could not be written does not outlive 파일 버전 사용", async () => {
     const { backend, doc } = await opened("원래");
     type(doc, " 내 글");
     backend.data.memos.a.data = fakeFile("다른 앱");
     await doc.onOutside({ kind: "modified", id: "a" });
-    // The disk is full when 내 버전 is picked — for the write and for the second try a save makes
+    // The disk is full when 내 변경 사항 사용 is picked — for the write and for the second try a save makes
     // at once: it waits for its retry.
     backend.data.failWrites = 2;
     doc.banner!.actions[1].run();
@@ -637,20 +640,20 @@ describe("MemoDoc outside changes", () => {
     expect(doc.banner?.kind).toBe("conflict");
   });
 
-  it("내 버전 that could not be written is retried as a plain save", async () => {
+  it("내 변경 사항 사용 that could not be written is retried as a plain save", async () => {
     const chosen = async () => {
       const ctx = await opened("원래");
       type(ctx.doc, " 내 글");
       ctx.backend.data.memos.a.data = fakeFile("다른 앱");
       await ctx.doc.onOutside({ kind: "modified", id: "a" });
-      // The disk is full for the write 내 버전 asks for and for the second try made at once.
+      // The disk is full for the write 내 변경 사항 사용 asks for and for the second try made at once.
       ctx.backend.data.failWrites = 2;
       ctx.doc.banner!.actions[1].run();
       await vi.advanceTimersByTimeAsync(0);
       expect(ctx.doc.saveFailed).toBe(true);
       return ctx;
     };
-    // The file is as it was when 내 버전 was picked: the retry writes over it, unasked.
+    // The file is as it was when 내 변경 사항 사용 was picked: the retry writes over it, unasked.
     const same = await chosen();
     await vi.advanceTimersByTimeAsync(SAVE_RETRY_MS);
     expect(same.backend.memoText("a")).toBe("원래 내 글");
@@ -757,7 +760,7 @@ describe("MemoDoc outside changes", () => {
     expect(doc.saveFailed).toBe(false);
   });
 
-  it("a window close or quit with the conflict open keeps both: the file and 내 버전 as a new memo", async () => {
+  it("a window close or quit with the conflict open keeps both: the file and 내 변경 사항 사용 as a new memo", async () => {
     const { backend, doc } = await opened("원래");
     type(doc, " 내 글");
     backend.data.memos.a.data = fakeFile("다른 앱");
@@ -881,7 +884,7 @@ describe("MemoDoc outside changes", () => {
     expect(changes).toContain("reloaded");
   });
 
-  it("디스크 버전 of a memo turned into a video drops the unsaved text, so a close leaves the video", async () => {
+  it("파일 버전 사용 of a memo turned into a video drops the unsaved text, so a close leaves the video", async () => {
     const { backend, doc } = await opened("원래");
     type(doc, " 내 글");
     backend.data.memos.a.data = fakeFile("다른 앱");
@@ -957,8 +960,11 @@ describe("ExternalDoc", () => {
     expect(doc.state!.doc.toString()).toBe("mine");
     expect(doc.notice).toBeNull();
     expect(doc.banner?.kind).toBe("conflict");
-    expect(doc.banner?.actions.map((a) => a.label)).toEqual(["디스크 버전", "내 버전"]);
-    // 디스크 버전: the disk's text, the draft gone.
+    expect(doc.banner?.actions.map((a) => a.label)).toEqual([
+      "파일 버전 사용",
+      "내 변경 사항 사용",
+    ]);
+    // 파일 버전 사용: the disk's text, the draft gone.
     doc.banner!.actions[0].run();
     await vi.runAllTimersAsync();
     expect(doc.state!.doc.toString()).toBe("v1");
@@ -966,7 +972,7 @@ describe("ExternalDoc", () => {
     expect(doc.banner).toBeNull();
     expect(backend.data.drafts["/x/a.sh"]).toBeUndefined();
 
-    // 내 버전: the edits stay unsaved, for ⌘S to write; nothing is written now.
+    // 내 변경 사항 사용: the edits stay unsaved, for ⌘S to write; nothing is written now.
     const other = setup(seed);
     const mine = new ExternalDoc(other.host, "/x/a.sh");
     await mine.ensureLoaded();
@@ -998,7 +1004,7 @@ describe("ExternalDoc", () => {
     expect(again.banner).toBeNull();
   });
 
-  it("an edited external file changed elsewhere raises the conflict banner; 내 버전 saves", async () => {
+  it("an edited external file changed elsewhere raises the conflict banner; 내 변경 사항 사용 saves", async () => {
     const { backend, host } = setup({ files: { "/x/a.sh": fakeFile("v1") } });
     const doc = new ExternalDoc(host, "/x/a.sh");
     await doc.ensureLoaded();
@@ -1014,7 +1020,7 @@ describe("ExternalDoc", () => {
     expect(doc.banner).toBeNull();
   });
 
-  it("⌘S over another app's text the watcher has not reported asks instead of writing; 내 버전 writes", async () => {
+  it("⌘S over another app's text the watcher has not reported asks instead of writing; 내 변경 사항 사용 writes", async () => {
     const { backend, host, changes } = setup({ files: { "/x/a.sh": fakeFile("v1") } });
     const doc = new ExternalDoc(host, "/x/a.sh");
     await doc.ensureLoaded();
@@ -1032,14 +1038,14 @@ describe("ExternalDoc", () => {
     expect(backend.fileText("/x/a.sh")).toBe("v1!");
     expect(doc.banner).toBeNull();
     expect(doc.dirty).toBe(false);
-    // 내 버전 was for that one write.
+    // 내 변경 사항 사용 was for that one write.
     type(doc, "!");
     backend.data.files["/x/a.sh"] = fakeFile("v3");
     expect(await doc.save()).toBe(false);
     expect(backend.fileText("/x/a.sh")).toBe("v3");
   });
 
-  it("내 버전 picked for a restored draft is about the file as it was then, not a later change", async () => {
+  it("내 변경 사항 사용 picked for a restored draft is about the file as it was then, not a later change", async () => {
     const seed = {
       files: { "/x/a.sh": fakeFile("v1") },
       drafts: { "/x/a.sh": { base: fakeFile("v0"), data: fakeFile("mine") } },
@@ -1107,7 +1113,7 @@ describe("ExternalDoc", () => {
     expect(draft(other.backend)).toBe("v1!");
   });
 
-  it("⌘S with the conflict banner in sight is the answer 내 버전", async () => {
+  it("⌘S with the conflict banner in sight is the answer 내 변경 사항 사용", async () => {
     const { backend, host } = setup({ files: { "/x/a.sh": fakeFile("v1") } });
     const doc = new ExternalDoc(host, "/x/a.sh");
     await doc.ensureLoaded();

@@ -38,8 +38,8 @@ export const FAKE_SHORTCUT_COMMANDS: Omit<ShortcutCommand, "current">[] = [
     menu: "보기",
     default: "CmdOrCtrl+Shift+F",
   },
-  { id: "split-pane", label: "오른쪽으로 나누기", menu: "보기", default: "CmdOrCtrl+\\" },
-  { id: "split-pane-down", label: "아래로 나누기", menu: "보기", default: "CmdOrCtrl+Shift+\\" },
+  { id: "split-pane", label: "오른쪽으로 분할", menu: "보기", default: "CmdOrCtrl+\\" },
+  { id: "split-pane-down", label: "아래로 분할", menu: "보기", default: "CmdOrCtrl+Shift+\\" },
   { id: "focus-pane-left", label: "왼쪽 칸으로", menu: "보기", default: "Alt+CmdOrCtrl+Left" },
   { id: "focus-pane-right", label: "오른쪽 칸으로", menu: "보기", default: "Alt+CmdOrCtrl+Right" },
   { id: "focus-pane-up", label: "위쪽 칸으로", menu: "보기", default: "Alt+CmdOrCtrl+Up" },
@@ -54,7 +54,7 @@ export const FAKE_SHORTCUT_COMMANDS: Omit<ShortcutCommand, "current">[] = [
     yields: true,
   },
   { id: "toggle-wrap", label: "줄 바꿈", menu: "보기", default: "Alt+Z", yields: true },
-  { id: "move-tab-to-new-window", label: "탭을 새 창으로 옮기기", menu: "윈도우", default: null },
+  { id: "move-tab-to-new-window", label: "탭을 새 창으로 이동", menu: "윈도우", default: null },
 ];
 
 /** `FIXED` in src-tauri/src/shortcuts.rs. */

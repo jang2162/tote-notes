@@ -123,7 +123,7 @@ export function manifestFor(
     name: "languages",
     publisher: "tote",
     version: "1.0.0",
-    displayName: "Tote Notes 기본 언어 묶음",
+    displayName: "Tote Notes 기본 언어",
     contributes: {
       languages: languages.map((lang) => ({
         id: lang.id,

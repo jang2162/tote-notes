@@ -19,7 +19,7 @@ export const PASTED_IMAGE_TYPES: Readonly<Record<string, string>> = {
   "image/webp": "webp",
 };
 
-export const IMAGE_TOO_LARGE = "20MB 가 넘는 이미지는 넣을 수 없습니다";
+export const IMAGE_TOO_LARGE = "20MB가 넘는 이미지는 삽입할 수 없습니다";
 
 export function isImageName(name: string): boolean {
   const { ext } = splitName(name);

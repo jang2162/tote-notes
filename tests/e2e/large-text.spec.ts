@@ -33,7 +33,7 @@ test("a file with a line over the limit opens read-only in the large text viewer
   await menu(page, "open-file");
   const viewer = page.locator(".large-text");
   await expect(viewer).toBeVisible();
-  await expect(page.locator(".status-message")).toHaveText("읽기 전용 · 대용량 텍스트 뷰어");
+  await expect(page.locator(".status-message")).toHaveText("파일이 커서 읽기 전용으로 열었습니다");
   await expect(viewer.locator(".large-text-info")).toHaveText("3,000줄");
   await expect(viewer.locator(".large-text-line").first()).toHaveText("row 0 needle hit");
   await page.evaluate(() => window.__tote.app.largeText!.viewer.goToLine(1500));
@@ -66,10 +66,10 @@ test("search runs in the backend and walks the matches", async ({ page }) => {
   await viewer.locator("button", { hasText: "다음" }).click();
   await expect(viewer.locator(".large-text-count")).toHaveText("2 / 5");
   await expect(viewer.locator(".large-text-line.current")).toHaveText("row 700 needle hit");
-  await viewer.locator("label", { hasText: "대소문자" }).click();
+  await viewer.locator("label", { hasText: "대소문자 구분" }).click();
   await input.press("Enter");
   await expect(viewer.locator(".large-text-count")).toHaveText("0");
-  await viewer.locator("label", { hasText: "대소문자" }).click();
+  await viewer.locator("label", { hasText: "대소문자 구분" }).click();
   await viewer.locator("label", { hasText: "정규식" }).click();
   await input.fill("row 2[0-9]00 ");
   await input.press("Enter");

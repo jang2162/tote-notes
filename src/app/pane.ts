@@ -19,39 +19,36 @@ import { describeError } from "./errors";
 import { Surface } from "./surface";
 import { Tabs } from "./tabs";
 
-export const NOT_OPENABLE = "열 수 없음";
+export const NOT_OPENABLE = "미리 볼 수 없는 파일입니다";
 export const OPEN_AS_TEXT = "텍스트로 열기";
 /** What an empty pane says, however many panes the window has. */
-export const EMPTY_TITLE = "새 메모를 만드세요";
+export const EMPTY_TITLE = "열린 메모가 없습니다";
 export const EMPTY_NEW_MEMO = "새 메모";
 
-/** The empty pane's hint, naming the shortcut `new-memo` has now (`shortcut`, as written); none
- * while the shortcuts are not read, rather than a sentence that may change (`undefined`). */
+/** What the empty pane's button says under the pointer: the shortcut `new-memo` has now, when the
+ * shortcuts are read and it has one. */
 export function emptyHint(shortcut: string | null | undefined): string {
-  if (shortcut === undefined) return "";
-  return shortcut
-    ? `메모 목록에서 메모를 열거나 ${shortcut} 을 누르세요`
-    : "메모 목록에서 메모를 여세요";
+  return shortcut ? `${EMPTY_NEW_MEMO} (${shortcut})` : EMPTY_NEW_MEMO;
 }
 
 const PROBLEM_TEXT: Record<Problem, string> = {
   binary: NOT_OPENABLE,
-  "not-utf8": "텍스트로 열 수 없음",
-  "too-large": "100MB 가 넘어 편집기로 열 수 없습니다",
+  "not-utf8": "텍스트로 열 수 없는 파일입니다",
+  "too-large": "100MB가 넘어 편집기로 열 수 없습니다",
   "long-line": "한 줄이 너무 길어 편집기로 열 수 없습니다",
   missing: "파일을 찾을 수 없습니다",
-  unreadable: "파일을 읽지 못했습니다",
+  unreadable: "파일을 불러오지 못했습니다",
 };
 
 /** The status bar's hint over a preview, naming the shortcut `toggle-preview` has now. */
 function previewHint(shortcut: string | null | undefined): string {
-  return shortcut ? `미리보기 · ${shortcut} 로 편집` : "미리보기";
+  return shortcut ? `미리보기 · 편집은 ${shortcut}` : "미리보기";
 }
-const LARGE_TEXT_HINT = "읽기 전용 · 대용량 텍스트 뷰어";
+const LARGE_TEXT_HINT = "파일이 커서 읽기 전용으로 열었습니다";
 /** A checkbox pressed in a preview drawn from a text the tab no longer holds (spec 2026-11-14
  * md-preview 「체크박스」). */
-export const TASK_STALE = "미리보기가 원본과 달라 다시 그렸습니다. 다시 눌러 주세요";
-export const TASK_NOT_FOUND = "이 할 일을 원본에서 찾지 못했습니다";
+export const TASK_STALE = "메모가 변경되어 미리보기를 새로 고쳤습니다. 다시 선택하세요.";
+export const TASK_NOT_FOUND = "메모에서 이 할 일을 찾지 못했습니다";
 export const LINK_REFUSED = "열 수 없는 링크입니다";
 
 /** A panel on show that reads its file through tokens issued to `owner`; closing it revokes them. */
@@ -449,7 +446,7 @@ export class Pane {
       // whose kind is not text), so go back to the editor.
       doc.mode = "edit";
       this.show(doc);
-      this.host.statusOf(this)?.setMessage("미리보기를 열 수 없어 편집으로 돌아왔습니다", "error");
+      this.host.statusOf(this)?.setMessage("미리보기를 열지 못했습니다", "error");
       this.host.saveSessionSoon();
     };
     const host = new ViewerHost({

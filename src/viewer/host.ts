@@ -108,7 +108,9 @@ export class ViewerHost {
         if (this.init) this.send({ type: "init", ...this.init });
         return;
       case "error":
-        this.fail(typeof message.message === "string" ? message.message : "뷰어 오류");
+        this.fail(
+          typeof message.message === "string" ? message.message : "뷰어에서 오류가 발생했습니다",
+        );
         return;
       case "resolveRelative":
         if (typeof message.path !== "string" || typeof message.id !== "number") return;

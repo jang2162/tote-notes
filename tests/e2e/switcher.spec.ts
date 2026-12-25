@@ -278,7 +278,7 @@ test("typed keys go nowhere, ArrowDown stops at the end, Enter runs a command", 
   await page.keyboard.press("ArrowUp");
   await expect(highlight).toHaveText("새 워크스페이스…");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".modal")).toContainText("새 워크스페이스 이름");
+  await expect(page.locator(".modal")).toContainText("새 워크스페이스");
   await expect(page.locator(".ws-switcher-list")).toBeHidden();
 });
 
@@ -596,7 +596,7 @@ test("a tab moved out while the window switches stays and says why in words", as
   await answered(page);
   await menu(page, "move-tab-to-new-window");
   await expect(page.locator(".status-message")).toHaveText(
-    "창을 닫거나 바꾸는 중이라 탭을 옮기지 못했습니다",
+    "탭을 이동하지 못했습니다. 창을 닫거나 전환하는 중입니다.",
   );
   expect(await page.evaluate(() => window.__tote.backend.data.tornOff ?? [])).toEqual([]);
   await expect(page.locator(".tab")).toHaveCount(1);
@@ -771,7 +771,7 @@ test("⌃2 does nothing while a dialog is open", async ({ page }) => {
     Object.assign(window, { switches });
   });
   await menu(page, "rename");
-  await expect(page.locator(".modal")).toContainText("새 파일 이름");
+  await expect(page.locator(".modal")).toContainText("이름 바꾸기");
   await page.keyboard.press("Control+Digit2");
   // A switch would have reached the backend by now; the page would have reloaded soon after.
   await page.waitForTimeout(300);
@@ -831,7 +831,7 @@ test("a workspace that cannot be found leaves the switcher after a failed switch
 test("새 워크스페이스… creates a workspace and switches this window to it", async ({ page }) => {
   await open(page);
   await pickCommand(page, "새 워크스페이스…");
-  await expect(page.locator(".modal")).toContainText("새 워크스페이스 이름");
+  await expect(page.locator(".modal")).toContainText("새 워크스페이스");
   await page.locator(".modal input").fill("여행");
   await page.locator(".modal input").press("Enter");
   await switchedTo(page, "여행");
@@ -843,7 +843,7 @@ test("새 워크스페이스… creates a workspace and switches this window to 
 test("새 워크스페이스… in the menu switches this window too", async ({ page }) => {
   await open(page);
   await menu(page, "new-workspace");
-  await expect(page.locator(".modal")).toContainText("새 워크스페이스 이름");
+  await expect(page.locator(".modal")).toContainText("새 워크스페이스");
   await page.locator(".modal input").fill("독서");
   await page.locator(".modal input").press("Enter");
   await switchedTo(page, "독서");

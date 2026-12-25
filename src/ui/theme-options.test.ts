@@ -77,7 +77,7 @@ describe("themeOptions", () => {
     expect(options.themes.map((o) => [o.label, !!o.disabled])).toEqual([
       ["Light+", false],
       ["Dark+", false],
-      ["Night (찾을 수 없음, 지금은 자동)", true],
+      ["Night (찾을 수 없음, 자동 사용 중)", true],
     ]);
     expect(options.themes.at(-1)?.value).toBe(options.selected);
     expect(choiceOf(options.selected)).toEqual({ extension: "someone.night", label: "Night" });

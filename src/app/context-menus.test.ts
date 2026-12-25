@@ -61,9 +61,9 @@ describe("memoRowMenu", () => {
       "이름 바꾸기…",
       "맨 위에 고정",
       "복제",
-      "다른 워크스페이스로 옮기기",
+      "다른 워크스페이스로 이동",
       "",
-      "Finder 에서 보기",
+      "Finder에서 보기",
       "경로 복사",
       "",
       "휴지통으로 이동",
@@ -84,7 +84,7 @@ describe("memoRowMenu", () => {
     expect(items.map((item) => item.text)).toEqual([
       "맨 위에 고정",
       "복제",
-      "다른 워크스페이스로 옮기기",
+      "다른 워크스페이스로 이동",
       "",
       "휴지통으로 이동",
     ]);
@@ -126,8 +126,8 @@ describe("tabFileItems", () => {
 describe("trashRowMenu", () => {
   it("puts Finder between 복구 and 영구 삭제", () => {
     expect(trashRowMenu().map((item) => item.text)).toEqual([
-      "복구",
-      "Finder 에서 보기",
+      "복원",
+      "Finder에서 보기",
       "",
       "영구 삭제",
     ]);
@@ -136,7 +136,7 @@ describe("trashRowMenu", () => {
 
 describe("trashRowMenu for several", () => {
   it("leaves Finder out", () => {
-    expect(trashRowMenu(2).map((item) => item.text)).toEqual(["복구", "", "영구 삭제"]);
+    expect(trashRowMenu(2).map((item) => item.text)).toEqual(["복원", "", "영구 삭제"]);
   });
 });
 

@@ -162,7 +162,7 @@ fn run_steps(app: &AppHandle, id: u64, steps: Vec<Step>) {
 fn blocked_labels(goal: &FlushGoal) -> (&'static str, &'static str) {
     match goal {
         FlushGoal::CloseWindow(_) => ("그래도 닫기", "그래도 닫으면"),
-        FlushGoal::SwitchWorkspace { .. } => ("그래도 바꾸기", "그래도 바꾸면"),
+        FlushGoal::SwitchWorkspace { .. } => ("그래도 전환", "그래도 전환하면"),
         FlushGoal::Quit => ("그래도 종료", "그래도 종료하면"),
         FlushGoal::Restart => ("그래도 다시 시작", "그래도 다시 시작하면"),
     }
@@ -172,7 +172,7 @@ fn blocked_labels(goal: &FlushGoal) -> (&'static str, &'static str) {
 fn blocked_message(goal: &FlushGoal, reasons: &[String]) -> String {
     let (_, anyway) = blocked_labels(goal);
     format!(
-        "{}\n{anyway} 저장하지 못한 글은 사라집니다.",
+        "{}\n{anyway} 저장하지 못한 내용이 사라집니다.",
         reasons.join("\n")
     )
 }
@@ -859,7 +859,7 @@ mod tests {
     fn every_goal_has_one_button_and_one_sentence() {
         for (goal, labels) in [
             (close(), ("그래도 닫기", "그래도 닫으면")),
-            (switch(), ("그래도 바꾸기", "그래도 바꾸면")),
+            (switch(), ("그래도 전환", "그래도 전환하면")),
             (FlushGoal::Quit, ("그래도 종료", "그래도 종료하면")),
             (
                 FlushGoal::Restart,
@@ -874,15 +874,15 @@ mod tests {
     fn the_blocked_question_says_the_text_is_lost() {
         let reasons = ["저장하지 못한 메모 1개".to_string()];
         for (goal, text) in [
-            (close(), "그래도 닫으면 저장하지 못한 글은 사라집니다."),
-            (switch(), "그래도 바꾸면 저장하지 못한 글은 사라집니다."),
+            (close(), "그래도 닫으면 저장하지 못한 내용이 사라집니다."),
+            (switch(), "그래도 전환하면 저장하지 못한 내용이 사라집니다."),
             (
                 FlushGoal::Quit,
-                "그래도 종료하면 저장하지 못한 글은 사라집니다.",
+                "그래도 종료하면 저장하지 못한 내용이 사라집니다.",
             ),
             (
                 FlushGoal::Restart,
-                "그래도 다시 시작하면 저장하지 못한 글은 사라집니다.",
+                "그래도 다시 시작하면 저장하지 못한 내용이 사라집니다.",
             ),
         ] {
             assert_eq!(

@@ -26,7 +26,7 @@ test("a failing save marks the tab and keeps the text", async ({ page }) => {
   await expect(tab.getByRole("tab")).toHaveAttribute("title", new RegExp(WRITE_FAILED));
   await expect(tab.getByRole("tab")).toHaveAccessibleDescription(new RegExp(WRITE_FAILED));
   const message = page.locator(".status-message");
-  await expect(message).toHaveText(`작업을 마치지 못했습니다: ${WRITE_FAILED}`);
+  await expect(message).toHaveText(`작업을 완료하지 못했습니다: ${WRITE_FAILED}`);
   await expect(message).toHaveClass(/error/);
   await expect(page.locator(".cm-content")).toHaveText("우유 계란");
   expect(await page.evaluate(() => window.__tote.backend.memoText("a"))).toBe("우유");
@@ -101,7 +101,7 @@ test("a flush with nothing to write says nothing first", async ({ page }) => {
   expect(await saidWriting(page)).toEqual([]);
 });
 
-// The file holds the other app's text, and 「내 버전」 is in no file until the flush writes it as a
+// The file holds the other app's text, and 「내 변경 사항 사용」 is in no file until the flush writes it as a
 // new memo.
 test("a flush counts a conflict nobody answered among what is only in memory", async ({ page }) => {
   await typeWhileChangedElsewhere(page);
@@ -128,7 +128,7 @@ test("a flush whose save is the first to meet another app's text keeps both befo
   const release = await holdWrites(page);
   await page.evaluate(() => window.__tote.backend.requestFlush(7));
   await expect.poll(() => saidWriting(page)).toEqual([{ id: 7, unwritten: UNWRITTEN }]);
-  // 「내 버전」 is in no file yet: no answer.
+  // 「내 변경 사항 사용」 is in no file yet: no answer.
   expect(await flushed(page)).toEqual([]);
   await release();
   await expect.poll(() => flushed(page)).toEqual([{ id: 7 }]);

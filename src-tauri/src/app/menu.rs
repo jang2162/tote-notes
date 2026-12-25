@@ -868,10 +868,10 @@ fn target_window(app: &AppHandle) -> Option<WebviewWindow> {
 fn install_cli(app: &AppHandle) {
     let message = match link_cli(app) {
         Ok(Installed::Preferred(at)) => {
-            format!("{} 에 설치했습니다. 터미널에서 tote 를 쓸 수 있습니다.", at.display())
+            format!("{}에 설치했습니다. 터미널에서 tote를 사용할 수 있습니다.", at.display())
         }
         Ok(Installed::Fallback(at)) => format!(
-            "{} 에 설치했습니다.\n셸의 PATH 에 이 폴더가 없다면 ~/.zshrc 에 다음 줄을 넣으세요.\nexport PATH=\"$HOME/.local/bin:$PATH\"",
+            "{}에 설치했습니다.\n셸의 PATH에 이 폴더가 없으면 ~/.zshrc에 다음 줄을 추가하세요.\nexport PATH=\"$HOME/.local/bin:$PATH\"",
             at.display()
         ),
         Err(err) => format!("설치하지 못했습니다: {err}"),
@@ -886,7 +886,7 @@ fn link_cli(app: &AppHandle) -> io::Result<Installed> {
     let exe = std::env::current_exe()?;
     if app_bundle(&exe).is_none() {
         return Err(io::Error::other(
-            "앱 번들(Tote Notes.app)에서 실행할 때만 설치할 수 있습니다",
+            "Tote Notes.app에서 실행할 때만 설치할 수 있습니다",
         ));
     }
     let script = app
@@ -988,9 +988,9 @@ mod tests {
     #[test]
     fn a_popup_item_with_items_is_a_submenu_whose_items_answer_with_their_ids() {
         let items: Vec<PopupMenuItem> = serde_json::from_str(
-            r#"[{"id":"move-to","text":"다른 워크스페이스로 옮기기","items":[
+            r#"[{"id":"move-to","text":"다른 워크스페이스로 이동","items":[
                 {"id":"move-to:/w/가","text":"가"},{"separator":true},{"id":"move-to:/w/나","text":"나"}
-            ]},{"id":"reveal","text":"Finder 에서 보기"}]"#,
+            ]},{"id":"reveal","text":"Finder에서 보기"}]"#,
         )
         .unwrap();
         let children = items[0].items.as_ref().unwrap();

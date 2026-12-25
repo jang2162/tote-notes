@@ -111,9 +111,10 @@ export class ShortcutStore extends Store<ShortcutState> {
     const key = rowKey("app", id);
     if (accelerator !== null) {
       const taken = global?.commands.find((each) => same(each.current, accelerator));
-      if (taken) return this.say(key, `전역 단축키 ${taken.label} 에 쓰고 있습니다`);
+      if (taken) return this.say(key, `전역 단축키 ‘${taken.label}’에서 사용 중입니다`);
       const clash = conflict(table, id, accelerator);
-      if (clash?.kind === "fixed") return this.say(key, `${clash.name} 에 고정된 단축키입니다`);
+      if (clash?.kind === "fixed")
+        return this.say(key, `‘${clash.name}’의 단축키라 변경할 수 없습니다`);
       if (clash?.kind === "command")
         return this.note(key, { kind: "taken", id: clash.id, label: clash.label, accelerator });
     }
@@ -126,8 +127,9 @@ export class ShortcutStore extends Store<ShortcutState> {
     if (!table || !global || !command || same(accelerator, command.current)) return;
     const key = rowKey("global", id);
     const clash = accelerator === null ? null : conflict(table, key, accelerator);
-    if (clash?.kind === "fixed") return this.say(key, `${clash.name} 에 고정된 단축키입니다`);
-    if (clash?.kind === "command") return this.say(key, `${clash.label} 에 쓰고 있는 단축키입니다`);
+    if (clash?.kind === "fixed")
+      return this.say(key, `‘${clash.name}’의 단축키라 변경할 수 없습니다`);
+    if (clash?.kind === "command") return this.say(key, `‘${clash.label}’에서 사용 중입니다`);
     const globalShortcuts = mapOf(global.commands, { [id]: accelerator });
     void this.send(key, () => this.backend.patchSettings({ globalShortcuts }));
   }
@@ -180,7 +182,7 @@ export class ShortcutStore extends Store<ShortcutState> {
     if (said?.kind === "taken")
       return {
         tone: "error",
-        text: `${said.label} 에 이미 쓰고 있습니다`,
+        text: `‘${said.label}’에서 사용 중입니다`,
         swap: () => void this.commit(key, { [said.id]: null, [id]: said.accelerator }),
       };
     const clash = table && current ? conflict(table, id, current) : null;

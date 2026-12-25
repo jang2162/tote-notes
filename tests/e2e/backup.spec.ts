@@ -28,7 +28,7 @@ test("previous versions list, preview and restore undoably", async ({ page }) =>
   await expect(preview).toHaveText("v2");
   await rows.nth(1).click();
   await expect(preview).toHaveText("v1");
-  await page.getByRole("button", { name: "이 버전으로 되돌리기" }).click();
+  await page.getByRole("button", { name: "이 버전 복원" }).click();
   await expect(page.locator(".modal")).toHaveCount(0);
   await expect(page.locator(".cm-content")).toHaveText("v1");
   const saved = () => page.evaluate(() => window.__tote.backend.memoText("a"));
@@ -72,7 +72,7 @@ test("a version restored under a preview is coloured as the new text once the ed
   await expect(page.locator("iframe.viewer-frame")).toHaveCount(1);
 
   await menu(page, "versions");
-  await page.getByRole("button", { name: "이 버전으로 되돌리기" }).click();
+  await page.getByRole("button", { name: "이 버전 복원" }).click();
   await expect(page.locator(".modal")).toHaveCount(0);
   await menu(page, "toggle-preview");
   await expect(lines).toHaveText(["본문", "", "# 제목"]);
@@ -96,7 +96,7 @@ test("a memo without versions says so", async ({ page }) => {
   const message = page.locator(".status-message");
   // No tab yet: nothing to look back on.
   await menu(page, "versions");
-  await expect(message).toHaveText("메모 탭에서만 쓸 수 있습니다");
+  await expect(message).toHaveText("메모 탭에서만 사용할 수 있습니다");
 
   await page.locator(".memo-row", { hasText: "장보기" }).click();
   await expect(page.locator(".cm-content")).toHaveText("우유");

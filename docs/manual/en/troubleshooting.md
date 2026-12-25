@@ -21,13 +21,13 @@ If the update still fails, download the new version from the [latest release](ht
 
 ## The shell command is not installed because `tote` exists
 
-- **What you see:** `…/tote 가 이미 있고 Tote Notes 가 만든 것이 아닙니다` (it exists and was not made by Tote Notes).
+- **What you see:** `…/tote에 Tote Notes가 만들지 않은 파일이 이미 있습니다` (a file Tote Notes did not make is already there).
 - **Cause:** another program has a command of the same name. Tote Notes does not replace it.
 - **Fix:** rename or remove the other command if you do not need it, then install the shell command again.
 
 ## A memo is gone or has the wrong text
 
-- **Deleted memo:** open the trash at the bottom of the sidebar, right-click the memo and choose **복구** (Restore).
+- **Deleted memo:** open the trash at the bottom of the sidebar, right-click the memo and choose **복원** (Restore).
 - **Wrong text:** open the memo, choose **파일 › 이전 버전…** (Previous versions) in the menu bar and pick a snapshot.
 
 ## ⌃⌥N does nothing in other apps

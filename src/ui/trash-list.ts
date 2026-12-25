@@ -23,7 +23,7 @@ export interface TrashListHost {
   empty(): void;
 }
 
-export const TRASH_EMPTY = "휴지통이 비었습니다";
+export const TRASH_EMPTY = "휴지통이 비어 있습니다";
 
 /** When a memo went into the trash, in local time to the minute (`2026-11-01 14:05`): the digits
  * of the 「이전 버전」 list's labels (`versionLabel`) less the seconds. */
@@ -64,7 +64,7 @@ export function trashView(items: TrashedInfo[]): {
     }));
   return {
     rows,
-    heading: `휴지통 ${rows.length}`,
+    heading: rows.length ? `휴지통 ${rows.length}` : "휴지통",
     none: rows.length ? null : TRASH_EMPTY,
     canEmpty: rows.length > 0,
   };
@@ -94,7 +94,7 @@ export class TrashList {
   private items: TrashedInfo[] = [];
 
   constructor(private readonly host: TrashListHost) {
-    const back = h("button", { class: "trash-back", type: "button", textContent: "← 메모" });
+    const back = h("button", { class: "trash-back", type: "button", textContent: "메모 목록" });
     back.addEventListener("click", () => this.host.back());
     this.emptyButton.addEventListener("click", () => this.host.empty());
     this.el = h(

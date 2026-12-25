@@ -23,8 +23,8 @@ function ExtensionRow({ ext, backend }: { ext: ExtensionSummary; backend: Backen
   const remove = async () => {
     const sure = await confirm({
       tone: "danger",
-      title: `${ext.displayName} 을(를) 제거할까요?`,
-      description: "이 확장의 테마와 언어를 쓸 수 없게 됩니다. 다시 쓰려면 새로 설치해야 합니다.",
+      title: `‘${ext.displayName}’ 확장을 제거할까요?`,
+      description: "이 확장의 테마와 언어를 사용할 수 없게 됩니다.",
       confirmLabel: "제거",
     });
     if (sure) await store.attempt(ext.id, () => backend.removeExtension(ext.id));
@@ -35,7 +35,7 @@ function ExtensionRow({ ext, backend }: { ext: ExtensionSummary; backend: Backen
       description={`${ext.id}@${ext.version}`}
       error={state.errors[ext.id]}
     >
-      <Badge>{ext.source === "bundled" ? "번들" : "사용자"}</Badge>
+      <Badge>{ext.source === "bundled" ? "기본" : "직접 설치"}</Badge>
       {ext.source === "user" ? (
         <>
           <Switch isSelected={enabled} onChange={setEnabled} />
@@ -73,7 +73,7 @@ export function Extensions({ backend }: { backend: Backend }) {
         if (errorCode(error) !== "already-installed") throw error;
         const [id, version] = (error instanceof Error ? error.message : String(error)).split(" ");
         const sure = await confirm({
-          title: `${id} ${version} 이(가) 이미 설치돼 있습니다. 교체할까요?`,
+          title: `설치된 ${id} ${version} 확장을 교체할까요?`,
           confirmLabel: "교체",
         });
         if (sure) await backend.installExtension(path, true);
@@ -101,7 +101,7 @@ export function Extensions({ backend }: { backend: Backend }) {
         >
           폴더에서 설치…
         </Button>
-        <span className="tn-note">사용자 설치 확장의 뷰어는 아직 실리지 않습니다.</span>
+        <span className="tn-note">설치한 확장에서는 테마와 언어만 사용할 수 있습니다.</span>
       </div>
       {state.errors.install ? (
         <Alert color="danger" live="polite" onClose={() => store.clear("install")}>
@@ -109,7 +109,7 @@ export function Extensions({ backend }: { backend: Backend }) {
         </Alert>
       ) : null}
       {registry.problems.length > 0 ? (
-        <Alert color="warn" title="읽지 못한 확장">
+        <Alert color="warn" title="불러오지 못한 확장">
           <ul className="tn-problems">
             {registry.problems.map((problem) => (
               <li key={problem.path}>{`${problem.path}: ${problem.message}`}</li>
@@ -123,15 +123,15 @@ export function Extensions({ backend }: { backend: Backend }) {
         ))}
       </SettingsGroup>
       <SettingsGroup title={<h2 className="tn-heading">우선순위</h2>}>
-        <SettingsRow label="같은 확장자를 두 확장이 주장하면" error={state.errors.precedence}>
+        <SettingsRow label="같은 파일 형식을 여러 확장이 지원하면" error={state.errors.precedence}>
           <RadioGroup
             name="precedence"
             orientation="horizontal"
             value={precedence}
             onChange={(value) => setPrecedence(value as "user" | "bundled")}
           >
-            <Radio value="user">사용자 설치 우선</Radio>
-            <Radio value="bundled">번들 우선</Radio>
+            <Radio value="user">직접 설치한 확장 우선</Radio>
+            <Radio value="bundled">기본 확장 우선</Radio>
           </RadioGroup>
         </SettingsRow>
       </SettingsGroup>

@@ -52,22 +52,22 @@ export const LONG_LINE_LIMIT = 200_000;
  * wrap setting says: wrapping one huge line costs seconds. */
 export const WRAP_LIMIT = 20_000;
 
-export const RECOVERED_NOTICE = "원래 파일을 찾지 못해 새 메모로 저장했습니다";
+export const RECOVERED_NOTICE = "원래 파일이 없어 새 메모로 저장했습니다";
 // Spec 「외부 변경」.
-export const CONFLICT_TEXT = "다른 앱이 이 파일을 바꿨습니다. 어느 쪽을 둘까요?";
-export const DELETED_TEXT = "파일이 지워졌습니다. 다시 저장하거나 탭을 닫을 수 있습니다";
-export const DISK_VERSION = "디스크 버전";
-export const MY_VERSION = "내 버전";
+export const CONFLICT_TEXT = "다른 앱에서 이 파일을 변경했습니다. 사용할 버전을 선택하세요.";
+export const DELETED_TEXT = "파일이 삭제되었습니다. 계속 쓰려면 다시 저장하세요.";
+export const DISK_VERSION = "파일 버전 사용";
+export const MY_VERSION = "내 변경 사항 사용";
 export const RESAVE = "다시 저장";
 export const OPEN_ORIGINAL = "원래 메모 열기";
 export const DISMISS = "닫기";
-export const CHOOSE_VERSION_FIRST = "먼저 디스크 버전과 내 버전 중 하나를 고르세요";
+export const CHOOSE_VERSION_FIRST = "먼저 사용할 버전을 선택하세요";
 
 /** The banner on the memo that took 「내 버전」 when a conflict was left open; `original` is the
  * name of the memo that kept the other app's text, `null` when it is not in the list. */
 export function conflictKeptText(original: string | null): string {
-  const where = original === null ? "원래 메모" : `원래 메모 「${original}」`;
-  return `내 버전은 이 메모로 따로 저장했습니다. 다른 앱이 바꾼 버전은 ${where}에 있습니다.`;
+  const where = original === null ? "원래 메모" : `원래 메모 ‘${original}’`;
+  return `내 변경 사항을 새 메모로 저장했습니다. 다른 앱에서 변경한 내용은 ${where}에 있습니다.`;
 }
 
 /** `binary`: the kind (by file name) is not text, so the bytes were not read; `not-utf8`: they
@@ -718,7 +718,7 @@ export class MemoDoc extends Doc {
     return Math.min(at.from + column, at.to);
   }
 
-  /** 「이 버전으로 되돌리기」 (spec 「백업」 복원): the whole text becomes `text` in one transaction,
+  /** 「이 버전 복원」 (spec 「백업」 복원): the whole text becomes `text` in one transaction,
    * so one ⌘Z brings back what was there, and it saves as typing does. */
   restoreText(text: string): void {
     const start = this.state;
@@ -1233,8 +1233,8 @@ export class ExternalDoc extends Doc {
   }
 }
 
-export const TRASHED_TEXT = "휴지통에 있는 메모입니다";
-export const RESTORE = "복구";
+export const TRASHED_TEXT = "휴지통에 있는 메모";
+export const RESTORE = "복원";
 export const PURGE = "영구 삭제";
 
 /** A tab that holds a place among the windows' tabs and has a file a viewer can read. */

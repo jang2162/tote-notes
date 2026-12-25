@@ -13,7 +13,12 @@ import {
 import { useState } from "react";
 
 import type { Backend, WorkspaceListItem } from "../../backend/types";
-import { keysOf, OPEN_WORKSPACE_NOTE, trashWorkspaceQuestion } from "../../ui/workspace-settings";
+import {
+  keysOf,
+  OPEN_WORKSPACE_NOTE,
+  trashWorkspaceDetail,
+  trashWorkspaceQuestion,
+} from "../../ui/workspace-settings";
 import { useStore } from "../store";
 import { useRowDrag } from "./row-drag";
 import type { WorkspaceStore } from "./workspace-store";
@@ -36,7 +41,8 @@ export function Workspaces({ backend, store }: { backend: Backend; store: Worksp
       const memos = await backend.workspaceMemoCount(item.path);
       const sure = await confirm({
         tone: "danger",
-        title: trashWorkspaceQuestion(nameOf(item), memos),
+        title: trashWorkspaceQuestion(nameOf(item)),
+        description: trashWorkspaceDetail(memos),
         confirmLabel: "휴지통으로 이동",
       });
       if (sure) await backend.trashWorkspace(item.path);
@@ -65,7 +71,7 @@ export function Workspaces({ backend, store }: { backend: Backend; store: Worksp
           getKey={(item) => item.path}
           getText={nameOf}
           onReorder={(next) => void store.reorder(next)}
-          emptyState={<EmptyState title="워크스페이스 루트에 워크스페이스가 없습니다." />}
+          emptyState={<EmptyState title="워크스페이스가 없습니다" />}
         >
           {(item) => {
             const name = nameOf(item);
@@ -112,12 +118,12 @@ export function Workspaces({ backend, store }: { backend: Backend; store: Worksp
       <ConfirmDialog
         isOpen={renaming !== null}
         onOpenChange={() => setRenaming(null)}
-        title="새 워크스페이스 이름"
+        title="워크스페이스 이름 바꾸기"
         confirmLabel="이름 바꾸기"
         onConfirm={rename}
       >
         <TextInput
-          aria-label="새 워크스페이스 이름"
+          aria-label="워크스페이스 이름"
           spellCheck={false}
           value={renaming?.typed ?? ""}
           onFocus={(event) => event.target.select()}
