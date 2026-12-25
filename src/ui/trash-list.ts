@@ -113,7 +113,9 @@ export class TrashList {
   }
 
   setActive(id: string | null): void {
+    if (id === this.activeId) return;
     this.activeId = id;
+    this.paint();
   }
 
   get count(): number {
@@ -135,12 +137,13 @@ export class TrashList {
     this.paint();
   }
 
-  /** Marks the rows picked and the current one. */
+  /** Marks the row on show, the rows picked and the current one. */
   private paint(): void {
     for (const el of this.rows.children) {
       const id = (el as HTMLElement).dataset.id!;
       const picked = this.picks.isPicked(id);
       el.setAttribute("aria-selected", String(picked));
+      el.classList.toggle("active", id === this.activeId);
       el.classList.toggle("picked", picked);
       el.classList.toggle("current", id === this.picks.cursor);
     }

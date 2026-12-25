@@ -533,7 +533,8 @@ html:not(.sidebar-collapsed) .tab-lead {
   background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
-.memo-row.active {
+.memo-row.active,
+.trash-row.active {
   background: var(--active-bg);
 }
 

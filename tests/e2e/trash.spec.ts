@@ -285,6 +285,22 @@ test("영구 삭제 asks once and removes for good", async ({ page }) => {
   await expect(trashButton(page)).toHaveAttribute("title", "휴지통 (1개)");
 });
 
+test("the trashed memo on show is marked in the list, and only while it is", async ({ page }) => {
+  await start(page, {
+    memos: { m: fakeMemo("메모.md", "글") },
+    trash: { a: trashed("가.md", "첫째", 2), b: trashed("나.md", "둘째", 1) },
+  });
+  await trashButton(page).click();
+  const marked = page.locator(".trash-row.active .memo-name");
+  await expect(marked).toHaveCount(0);
+  await trashRow(page, "가").click();
+  await expect(marked).toHaveText(["가"]);
+  await trashRow(page, "나").click();
+  await expect(marked).toHaveText(["나"]);
+  await page.getByRole("button", { name: "나 탭 닫기" }).click();
+  await expect(marked).toHaveText(["가"]);
+});
+
 test("휴지통 비우기 asks with the count", async ({ page }) => {
   await start(page, {
     trash: {
