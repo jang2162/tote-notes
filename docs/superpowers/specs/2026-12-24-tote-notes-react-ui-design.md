@@ -39,6 +39,7 @@
 
 - **아무것도 안 켜면 React 를 불러오지도 않는다.** `src/main.ts` 가 켤 것이 있을 때만 `src/ui-react` 를 동적으로 부른다.
 - `AppController` 는 `Screens`(`src/ui/screens.ts`)로 화면의 부분을 받는다. 옛것과 새것이 같은 약속을 지킨다. 계산과 키 처리가 앱에 남는 곳(목록, 검색, 큰 텍스트)은 부품만 `Controls`(`src/ui/controls.ts`)로 갈아 끼운다.
+- **시험 버전(`-preview.N`)의 릴리스 빌드에서는 모두 켜고, 정식에서는 끈다**(2026-12-26). 주인이 켜기 전에 한 번에 볼 버전을 시험 채널로 받기 때문이다. 켤 목록은 `react-parts.ts` 의 `REACT_PARTS` 하나이고 `scripts/react-parts.ts` 가 빌드에 넘긴다.
 - **되돌리기는 스위치를 끄는 것이다.** 자료 형식은 바뀌지 않으므로 끄면 바로 옛 화면이다.
 
 시험은 `TOTE_REACT_PARTS=settings,tabs,dialogs,quick,lists,bars,sidebar pnpm test:e2e` 로 켠 채 돌린다. `tests/e2e/react` 는 스스로 켠다.

@@ -149,7 +149,7 @@ git push origin v<버전>       # 태그 하나만 민다(git push --tags 를 �
 
 사람이 실제 앱으로 확인할 버전은 `vX.Y.Z-preview.N` 태그로 낸다. 식별자, 서명, 공증, 파일 다섯이 정식과 같고 릴리스만 prerelease 다. 그래서 Latest 를 가져가지 않고, 설정의 「업데이트 채널」 이 「시험」 인 앱만 받는다. `X.Y.Z` 는 **다음에 낼** 정식 버전이다.
 
-1. 위 「버전 올리고 릴리스하기」 의 명령을 그대로 하되 버전을 `X.Y.Z-preview.N` 으로 준다. CHANGELOG 의 `Unreleased` 와 번역본의 `source:` 줄은 정식을 낼 때까지 그대로 둔다.
+1. 위 「버전 올리고 릴리스하기」 의 명령을 그대로 하되 버전을 `X.Y.Z-preview.N` 으로 준다. CHANGELOG 의 `Unreleased` 와 번역본의 `source:` 줄은 정식을 낼 때까지 그대로 둔다. 시험 버전에만 있는 것은 `Unreleased` 끝의 「In the previews only」 에 적는다.
    ```bash
    pnpm version:set X.Y.Z-preview.1
    git commit -m "build: release X.Y.Z-preview.1" -- package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock
@@ -160,10 +160,11 @@ git push origin v<버전>       # 태그 하나만 민다(git push --tags 를 �
    curl -fsSL https://github.com/jang2162/tote-notes/releases/latest/download/latest.json | grep '"version"'   # 앞선 정식 버전
    ```
 4. 릴리스 글 맨 앞에 앱 자료의 형식이 바뀌는지, 직전 정식 버전이 그 자료를 여는지 적는다.
-5. 확인이 끝나면 **그 커밋 위에** 버전 커밋만 더해 정식 `X.Y.Z` 를 낸다. 다른 변경이 들어갔으면 무엇이 더 들어갔는지 알린다.
+5. 확인이 끝나면 **그 커밋 위에** 버전 커밋만 더해 정식 `X.Y.Z` 를 낸다. 그 커밋에서 CHANGELOG 의 `Unreleased` 를 `X.Y.Z` 로 바꿀 때 「In the previews only」 는 지운다. 정식에도 들어갔으면 「Changed」 로 옮긴다. 다른 변경이 들어갔으면 무엇이 더 들어갔는지 알린다.
 
 - **채널이 없는 버전(0.10.0 까지)은 시험 버전을 보지 못한다.** 채널이 든 첫 버전을 시험 버전으로 내면 그 DMG 를 한 번 「응용 프로그램」 에 덮어 설치하고 설정에서 「시험」 을 고른다. 식별자와 서명이 같아 권한과 자료는 그대로다.
 - **앱 자료의 형식을 바꾸는 변경은 바꾸기 전에 복사본을 남긴다.** 지금 앱은 자료 형식을 바꾸는 단계가 없다. 데이터베이스가 없고, `settings.json` 의 모르는 필드는 옛 버전이 저장해도 남으며(`Unknown`, `src-tauri/src/appdata.rs`), 다른 파일의 `version` 은 모두 1 이다. 그 숫자를 올리거나 옛 버전이 못 읽는 모양으로 쓰는 변경은 같은 커밋에서 복사본을 더한다: 이름에 바꾸기 전의 버전, 최근 몇 개만, 복사가 실패하면 바꾸지 않고 멈춘다.
+- **시험 버전에는 React 로 옮긴 새 화면이 켜져 있다**(`docs/superpowers/specs/2026-12-24-tote-notes-react-ui-design.md` 「스위치」). 워크플로가 버전을 보고 `VITE_REACT_PARTS` 를 정하고, 빌드한 뒤 맞게 들어갔는지 본다(`scripts/react-parts.ts`). 정식 빌드에는 값이 없어 옛 화면이다. 정식에서도 켜기로 하면 이 구분을 걷고, 그 상태의 시험 버전을 한 번 더 확인한다.
 - 시험 채널은 GitHub API 의 릴리스 목록을 읽는다. 로그인 없이 IP 마다 시간당 60번이고, 넘으면 그 확인만 실패한다.
 
 ## 태그를 보호한다

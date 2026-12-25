@@ -17,6 +17,7 @@ on:
     paths:
       - .github/workflows/release-macos.yml
       - package.json
+      - scripts/react-parts.ts
       - scripts/updater-json.ts
       - scripts/verify-updater-sig.ts
       - scripts/version.ts
@@ -172,6 +173,11 @@ jobs:
           sudo security add-certificates -k /Library/Keychains/System.keychain "$cer" || true
           security find-certificate -c "Developer ID Certification Authority" /Library/Keychains/System.keychain > /dev/null
 
+      # React 로 옮긴 새 화면은 시험 버전에서만 켠다. 정식이면 아무것도 적지 않는다(목록은 src/ui/react-parts.ts).
+      # dry-run 도 같은 화면을 빌드한다
+      - name: 새 화면(시험 버전만)
+        run: node scripts/react-parts.ts "$VERSION" >> "$GITHUB_ENV"
+
       # 인증서는 번들러가 무작위 임시 키체인에 넣고 끝나면 지운다(APPLE_CERTIFICATE·APPLE_CERTIFICATE_PASSWORD).
       # 공증 자격이 빠지면 번들러는 경고만 남기고 공증을 건너뛴다 — 그래서 아래 「서명·공증 검사」 가 따로 있다.
       # build:mac 은 CI=true 라서 DMG 의 Finder 꾸미기(AppleScript)를 건너뛴다(러너에서 Finder 를 부를 수 없다).
@@ -189,6 +195,10 @@ jobs:
       - name: 빌드 (dry-run — 서명 없음)
         if: env.RELEASE != 'true'
         run: pnpm build:mac
+
+      # 앱에 든 화면이 이 dist 다
+      - name: 새 화면 확인
+        run: node scripts/react-parts.ts "$VERSION" dist >> "$GITHUB_STEP_SUMMARY"
 
       # 두 모드 모두: 유니버설이 아니거나, 버전·식별자·실행 파일 이름·최소 macOS 가 다르면 여기서 멈춘다.
       # 앱 이름(Tote Notes)에는 공백이 있다 — 경로는 늘 따옴표로 감싼다
