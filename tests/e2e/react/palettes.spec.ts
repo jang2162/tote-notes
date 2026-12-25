@@ -158,3 +158,18 @@ test("the language found by a replaced letter is picked, and the current one onc
   await edit(page, [["deleteContentBackward", ""]]);
   await expect(picked(page)).toHaveText(current);
 });
+
+test("the language picker opened by the mouse shows the current language, past the first ones", async ({
+  page,
+}) => {
+  await start(page, { memos: named });
+  await page.locator(".memo-row", { hasText: "배포" }).click();
+  await page.locator(".status-language").click();
+  await expect(picked(page)).toContainText("현재");
+  await expect(picked(page)).toBeInViewport({ ratio: 1 });
+  await page.keyboard.type("python");
+  await expect(picked(page)).toContainText("Python");
+  await page.locator("[role=dialog] input").fill("");
+  await expect(picked(page)).toContainText("현재");
+  await expect(picked(page)).toBeInViewport({ ratio: 1 });
+});
