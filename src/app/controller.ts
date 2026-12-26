@@ -1297,7 +1297,28 @@ export class AppController implements DocHost, PaneHost {
   private async closeDoc(doc: Doc): Promise<boolean> {
     const pane = this.paneOf(doc);
     pane.capture(doc);
-    if (!(await doc.close(() => askUnsaved(doc.title)))) {
+    // The editor lets go of the tab before it is written: the memo is still named, or deleted when
+    // empty, after its last save, and a key typed meanwhile would be saved once the tab is gone —
+    // over what the memo opened again holds by then. An external file with edits stays in sight
+    // while it is asked about.
+    const asks = doc instanceof ExternalDoc && doc.modified;
+    let stay = asks ? null : this.letGo(doc);
+    const ask = async () => {
+      const choice = await askUnsaved(doc.title);
+      if (choice !== "cancel") stay = this.letGo(doc);
+      return choice;
+    };
+    let closed = false;
+    try {
+      closed = await doc.close(ask);
+    } finally {
+      if (!closed) {
+        stay?.();
+        // Showing the tab again cleared the status bar of why it stays.
+        if (stay && doc.error) this.statusBar.setMessage(describeError(doc.error), "error");
+      }
+    }
+    if (!closed) {
       if (doc === pane.tabs.active) pane.view.focus();
       return false;
     }
@@ -1521,6 +1542,7 @@ export class AppController implements DocHost, PaneHost {
   /** Takes `doc` out of `pane` for good (closed, or gone to another window): its place is let go
    * of unless it is no longer held, and a pane left empty closes. */
   private async takeOut(pane: Pane, doc: Doc): Promise<void> {
+    doc.end();
     const shown = pane.detach(doc);
     this.release(doc);
     this.dropHighlight(doc);
@@ -1547,6 +1569,26 @@ export class AppController implements DocHost, PaneHost {
     await this.relocate(doc, to, index);
   }
 
+  /** Takes the keys from `doc`, which is about to go: its pane shows nothing from here on. What it
+   * returns is for the tab that stays after all: it is shown again where it is by then, if it is
+   * the active tab there. A tab on its way already is left to whoever took it. */
+  private letGo(doc: Doc): () => void {
+    if (doc.leaving) return () => {};
+    const from = this.paneOf(doc);
+    doc.leaving = true;
+    if (doc === from.tabs.active) {
+      from.capture(doc);
+      from.surface.showNothing();
+    }
+    return () => {
+      doc.leaving = false;
+      const pane = this.paneOf(doc);
+      if (!this.docs.includes(doc) || doc !== pane.tabs.active) return;
+      pane.show(doc);
+      if (pane === this.focused) pane.takeKeys();
+    };
+  }
+
   /** Moves `doc` into a new window of this workspace (「탭을 새 창으로 이동」), which opens with
    * it alone and reads it afresh: a memo is saved first, an external file's edits kept as its
    * draft. When that fails, or a banner still asks about the file, the tab stays and the status
@@ -1566,20 +1608,7 @@ export class AppController implements DocHost, PaneHost {
     }
     // The editor lets go of the tab first: a key typed while it is written and handed over would
     // reach a tab that is leaving, and its late save would land after the new window has read it.
-    const from = this.paneOf(doc);
-    doc.leaving = true;
-    if (doc === from.tabs.active) {
-      from.capture(doc);
-      from.surface.showNothing();
-    }
-    // The tab stays: it is shown again where it is now, if it is the active tab there.
-    const stay = () => {
-      doc.leaving = false;
-      const pane = this.paneOf(doc);
-      if (!this.docs.includes(doc) || doc !== pane.tabs.active) return;
-      pane.show(doc);
-      if (pane === this.focused) pane.takeKeys();
-    };
+    const stay = this.letGo(doc);
     let handed: boolean;
     try {
       handed = await doc.handOver();

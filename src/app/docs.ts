@@ -176,9 +176,11 @@ export abstract class Doc {
   /** What the tab asks about its file (another app changed or deleted it); kept while the tab is
    * left and come back to. */
   banner: BannerState | null = null;
-  /** The tab is being torn off to a new window: no pane shows it (`Pane.show`), so no key reaches a
-   * tab whose text has been handed over. */
+  /** The tab is closing or being torn off to a new window: no pane shows it (`Pane.show`), so no
+   * key reaches a tab whose text is written for good. */
   leaving = false;
+  /** The tab is gone (`end`). */
+  private ended = false;
   protected eol: Eol = "\n";
   protected bom = false;
   private loading: Promise<void> | null = null;
@@ -214,6 +216,8 @@ export abstract class Doc {
   abstract handOver(): Promise<boolean>;
   protected abstract read(): Promise<Uint8Array | Problem>;
   protected abstract edited(): void;
+  /** The key of the tab's delayed writes in `DocHost.writes`. */
+  protected abstract get writeKey(): string;
   protected loaded(): void {}
 
   get selectionJSON(): SelectionJSON | undefined {
@@ -231,7 +235,16 @@ export abstract class Doc {
 
   update(update: DocUpdate): void {
     this.state = update.state;
-    if (update.docChanged) this.edited();
+    if (update.docChanged && !this.ended) this.edited();
+  }
+
+  /** The tab is gone for good, closed or in another window, with everything written (`close`,
+   * `handOver`): nothing of it is written from here on. The memo may be open again by now, and a
+   * write left on a timer would go over its text. */
+  end(): void {
+    this.ended = true;
+    this.cancelRetry();
+    this.host.writes.cancel(this.writeKey);
   }
 
   /** Reloads the language-configuration data for the current language and tells the host, which
@@ -489,7 +502,7 @@ export class MemoDoc extends Doc {
   get dirty() {
     return false;
   }
-  private get saveKey() {
+  protected get writeKey() {
     return `${this.tabId}:save`;
   }
 
@@ -529,7 +542,7 @@ export class MemoDoc extends Doc {
   protected edited(): void {
     const large = (this.state?.doc.length ?? 0) > LARGE_MEMO_CHARS;
     this.host.writes.schedule(
-      this.saveKey,
+      this.writeKey,
       large ? LARGE_MEMO_SAVE_DELAY_MS : MEMO_SAVE_DELAY_MS,
       () => this.save(),
     );
@@ -559,13 +572,13 @@ export class MemoDoc extends Doc {
     } catch (error) {
       const code = errorCode(error);
       if (code === "conflict") return this.saveRefused();
-      if (code !== "unknown-memo") return this.failSave(error, this.saveKey, retry);
+      if (code !== "unknown-memo") return this.failSave(error, this.writeKey, retry);
       // The file went away under us (renamed or deleted in Finder). Typed text must survive, so
       // it becomes a new memo instead of failing every save from here on.
       try {
         this.setInfo(await this.recover(this.encode(text)));
       } catch (again) {
-        return this.failSave(again, this.saveKey, retry);
+        return this.failSave(again, this.writeKey, retry);
       }
       this.notice = RECOVERED_NOTICE;
       this.host.changed(this, "notice");
@@ -611,10 +624,10 @@ export class MemoDoc extends Doc {
   /** A save that failed has left the scheduler's slot empty, so `flush` alone would write nothing
    * and the text typed since would be lost on close; one more try costs nothing when it is saved. */
   async saveNow(): Promise<void> {
-    await this.host.writes.flush(this.saveKey);
+    await this.host.writes.flush(this.writeKey);
     if (this.unsaved) {
-      this.host.writes.schedule(this.saveKey, 0, () => this.save());
-      await this.host.writes.flush(this.saveKey);
+      this.host.writes.schedule(this.writeKey, 0, () => this.save());
+      await this.host.writes.flush(this.writeKey);
     }
   }
 
@@ -692,7 +705,7 @@ export class MemoDoc extends Doc {
 
   /** 「디스크 버전」: the unsaved text goes for the file's. */
   private async takeDisk(): Promise<void> {
-    this.host.writes.cancel(this.saveKey);
+    this.host.writes.cancel(this.writeKey);
     this.cancelRetry();
     let bytes: Uint8Array | null;
     try {
@@ -823,7 +836,7 @@ export class MemoDoc extends Doc {
       try {
         this.setInfo(await this.recover(this.encode(text)));
       } catch (error) {
-        return this.failSave(error, this.saveKey, () => this.save());
+        return this.failSave(error, this.writeKey, () => this.save());
       }
       this.savedText = text;
       this.keepConflict(original.id, original);
@@ -874,22 +887,24 @@ export class MemoDoc extends Doc {
   }
 
   async close(): Promise<boolean> {
-    await this.saveNow();
-    // Still unsaved: keep the tab, and the text in it, rather than lose what the error was about.
-    // A conflict waits for its answer even when the text is the saved one: the file is not.
-    if (this.unsaved || this.banner?.kind === "conflict") return false;
-    // An empty new memo leaves no file behind (spec 「세션」); "new" means tote still names it.
-    if (this.info.autoTitle && this.state && isBlank(this.state.doc)) {
-      try {
-        // Kept when another app has written into the file meanwhile: the memo stays in the list
-        // with that text, and the watcher's report brings the rest.
-        if (await this.host.backend.deleteMemo(this.info.id)) this.host.changed(this, "deleted");
-      } catch (error) {
-        this.fail(error);
-      }
-      return true;
-    }
-    await this.retitle();
+    // Over only with nothing unsaved: text that came in while the memo was named or deleted is
+    // written too (the editor has let go of the tab by now, `AppController.closeDoc`).
+    do {
+      await this.saveNow();
+      // Still unsaved: keep the tab, and the text in it, rather than lose what the error was about.
+      // A conflict waits for its answer even when the text is the saved one: the file is not.
+      if (this.unsaved || this.banner?.kind === "conflict") return false;
+      // An empty new memo leaves no file behind (spec 「세션」); "new" means tote still names it.
+      if (this.info.autoTitle && this.state && isBlank(this.state.doc)) {
+        try {
+          // Kept when another app has written into the file meanwhile: the memo stays in the list
+          // with that text, and the watcher's report brings the rest.
+          if (await this.host.backend.deleteMemo(this.info.id)) this.host.changed(this, "deleted");
+        } catch (error) {
+          this.fail(error);
+        }
+      } else await this.retitle();
+    } while (this.unsaved);
     return true;
   }
 
@@ -969,7 +984,7 @@ export class ExternalDoc extends Doc {
   get lineFormat(): { eol: Eol; bom: boolean } {
     return { eol: this.eol, bom: this.bom };
   }
-  private get draftKey() {
+  protected get writeKey() {
     return `${this.tabId}:draft`;
   }
 
@@ -1114,7 +1129,7 @@ export class ExternalDoc extends Doc {
       this.modified = true;
       this.host.changed(this, "dirty");
     }
-    this.host.writes.schedule(this.draftKey, DRAFT_DELAY_MS, () => this.keepDraft());
+    this.host.writes.schedule(this.writeKey, DRAFT_DELAY_MS, () => this.keepDraft());
   }
 
   /** Losing the edits since the last ⌘S is a loss too, so a failed draft is retried like a memo. */
@@ -1123,7 +1138,7 @@ export class ExternalDoc extends Doc {
     try {
       await this.host.backend.keepExternalDraft(this.path, this.encode(this.state.doc));
     } catch (error) {
-      return this.failSave(error, this.draftKey, () => this.keepDraft());
+      return this.failSave(error, this.writeKey, () => this.keepDraft());
     }
     const retried = this.saveFailed;
     this.clearSaveFailed();
@@ -1150,8 +1165,8 @@ export class ExternalDoc extends Doc {
     } catch (error) {
       // Settling dropped the draft's write, or its retry; the edits still need their draft — a
       // quit right after would otherwise go with them in no file at all.
-      if (this.saveFailed) this.retryLater(this.draftKey, () => this.keepDraft());
-      else this.host.writes.schedule(this.draftKey, DRAFT_DELAY_MS, () => this.keepDraft());
+      if (this.saveFailed) this.retryLater(this.writeKey, () => this.keepDraft());
+      else this.host.writes.schedule(this.writeKey, DRAFT_DELAY_MS, () => this.keepDraft());
       // Not a failed save: the banner asks.
       if (errorCode(error) === "conflict") this.raiseConflict();
       else this.fail(error);
@@ -1165,7 +1180,7 @@ export class ExternalDoc extends Doc {
     if (this.banner) this.setBanner(null);
     if (this.state.doc === text) this.modified = false;
     // Typed while saving: those edits are still unsaved and need their draft.
-    else this.host.writes.schedule(this.draftKey, DRAFT_DELAY_MS, () => this.keepDraft());
+    else this.host.writes.schedule(this.writeKey, DRAFT_DELAY_MS, () => this.keepDraft());
     this.host.changed(this, "saved");
     return true;
   }
@@ -1181,16 +1196,16 @@ export class ExternalDoc extends Doc {
 
   /** Edits wait for their draft; the draft, not the file, is what keeps them. */
   get unwritten(): boolean {
-    return this.host.writes.pending(this.draftKey);
+    return this.host.writes.pending(this.writeKey);
   }
 
   /** A failed `keepDraft` leaves the scheduler's slot empty, so a second try is made here: this
    * is what the window close and quit run, and the draft is all that survives them. */
   async leave(): Promise<void> {
-    await this.host.writes.flush(this.draftKey);
+    await this.host.writes.flush(this.writeKey);
     if (!this.saveFailed) return;
-    this.host.writes.schedule(this.draftKey, 0, () => this.keepDraft());
-    await this.host.writes.flush(this.draftKey);
+    this.host.writes.schedule(this.writeKey, 0, () => this.keepDraft());
+    await this.host.writes.flush(this.writeKey);
   }
 
   flush(): Promise<void> {
@@ -1219,17 +1234,19 @@ export class ExternalDoc extends Doc {
     if (!this.modified) return true;
     const choice = await ask();
     if (choice === "cancel") return false;
-    if (choice === "save") return this.save();
-    await this.discard();
-    return true;
+    if (choice === "save") {
+      if (!(await this.save())) return false;
+    } else await this.discard();
+    // Edited meanwhile: not what was asked about, so the tab stays.
+    return !this.modified;
   }
 
   /** No draft write pending or running: one landing after a save or discard would bring the
    * draft back. */
   private async settleDraft(): Promise<void> {
     this.cancelRetry();
-    this.host.writes.cancel(this.draftKey);
-    await this.host.writes.flush(this.draftKey);
+    this.host.writes.cancel(this.writeKey);
+    await this.host.writes.flush(this.writeKey);
   }
 }
 
@@ -1306,6 +1323,9 @@ export class TrashDoc extends Doc {
 
   /** Read-only (`EditorOptions.readOnly`): no edit reaches it. */
   protected edited(): void {}
+  protected get writeKey() {
+    return `${this.tabId}:none`;
+  }
 
   async leave(): Promise<void> {}
 

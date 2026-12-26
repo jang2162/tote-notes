@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { LONG_LINE_LIMIT, RECOVERED_NOTICE } from "../../src/app/docs";
+import { LONG_LINE_LIMIT, MEMO_SAVE_DELAY_MS, RECOVERED_NOTICE } from "../../src/app/docs";
 import { fakeFile, fakeMemo } from "../../src/backend/fake";
 import {
   ACTIVE_TITLE,
@@ -40,6 +40,57 @@ test("closing an empty new memo leaves no file behind", async ({ page }) => {
   await expect(page.locator(TAB)).toHaveCount(0);
   expect(await page.evaluate(() => Object.keys(window.__tote.backend.data.memos))).toEqual([]);
   await expect(page.locator(".editor-placeholder")).toContainText("열린 메모가 없습니다");
+});
+
+test("a key pressed while a closing memo is named is not saved over the memo opened again", async ({
+  page,
+}) => {
+  await start(page);
+  await menu(page, "new-memo");
+  await page.keyboard.insertText("제목");
+  // The close saves the memo, then names it after its first line: that answer is held.
+  await page.evaluate(() => {
+    const { backend } = window.__tote;
+    const real = backend.retitleMemo.bind(backend);
+    backend.retitleMemo = async (...args) => {
+      await new Promise<void>((go) => ((window as { letGo?: () => void }).letGo = go));
+      return real(...args);
+    };
+  });
+  await menu(page, "close-tab");
+  await page.waitForFunction(() => "letGo" in window);
+  await page.keyboard.insertText(" 늦은 글");
+  await page.evaluate(() => (window as { letGo?: () => void }).letGo!());
+  await expect(page.locator(TAB)).toHaveCount(0);
+
+  await page.locator(".memo-row", { hasText: "제목" }).click();
+  await expect(page.locator(".cm-content")).toHaveText("제목");
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("End");
+  await page.keyboard.insertText(" 새 글");
+  // Saved at once, as when the window loses the focus, and still there once every timer has run.
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  const text = () => page.evaluate(() => window.__tote.backend.memoTextByFile("제목.md"));
+  await expect.poll(text).toBe("제목 새 글");
+  await page.waitForTimeout(MEMO_SAVE_DELAY_MS * 2);
+  expect(await text()).toBe("제목 새 글");
+});
+
+test("a memo that cannot be saved as it closes is shown again, with the reason", async ({
+  page,
+}) => {
+  await quietErrors(page, "no space left on device");
+  await start(page, { memos: { a: fakeMemo("장보기.md", "우유") }, failWrites: 1000 });
+  await page.locator(".memo-row").click();
+  await expect(page.locator(".cm-content")).toHaveText("우유");
+  await page.keyboard.insertText("두부 ");
+  await menu(page, "close-tab");
+  await expect(page.locator(".status-message")).toHaveText(
+    "작업을 완료하지 못했습니다: no space left on device",
+  );
+  await expect(page.locator(TAB)).toHaveCount(1);
+  await expect(page.locator(".cm-content")).toHaveText("두부 우유");
+  await expect(page.locator(".cm-content")).toBeFocused();
 });
 
 test("closing an empty new memo leaves the file when another app has written into it", async ({

@@ -27,6 +27,7 @@ The screens around the editor are new, and the settings have an update channel. 
 
 ### Fixed
 
+- A key pressed at the moment a memo closed could be saved late, over newer text in the same memo opened again. 0.10.0 has this problem too.
 - The second character typed into an empty line no longer lands in front of the first when the computer is busy, as right after starting a quick note.
 - The trashed memo on show is marked in the trash's list, as a memo is in the memo list.
 - The menu bar is in Korean throughout, with the items macOS adds to it.

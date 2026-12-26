@@ -509,6 +509,91 @@ describe("MemoDoc", () => {
     expect(ext.language).toBe("python");
     expect(backend.data.files["/x/a.txt"]).toBe(fakeFile("x"));
   });
+
+  /** Holds the backend's `name` calls until `go`, and says how many came. */
+  function held(backend: FakeBackend, name: "retitleMemo" | "deleteMemo") {
+    let go!: () => void;
+    const gate = new Promise<void>((resolve) => (go = resolve));
+    const real = backend[name].bind(backend) as (...args: unknown[]) => Promise<never>;
+    const call = vi.spyOn(backend, name).mockImplementation(async (...args: unknown[]) => {
+      await gate;
+      return real(...args);
+    });
+    return { go, call };
+  }
+
+  it("a key typed while the close names the memo is saved before the tab goes", async () => {
+    const { backend, host } = setup();
+    const doc = new MemoDoc(host, await backend.createMemo());
+    doc.startEmpty();
+    type(doc, "제목");
+    const naming = held(backend, "retitleMemo");
+    const closing = doc.close();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(naming.call).toHaveBeenCalledTimes(1);
+    type(doc, " 하나");
+    naming.go();
+    expect(await closing).toBe(true);
+    expect(backend.memoText(doc.info.id)).toBe("제목 하나");
+    expect(doc.info.file).toBe("제목 하나.md");
+
+    // Opened again at once and edited: no write of the closed tab is left to go over it.
+    const again = new MemoDoc(host, (await backend.listMemos())[0]);
+    await again.ensureLoaded();
+    type(again, " 둘");
+    await again.saveNow();
+    await vi.runAllTimersAsync();
+    expect(backend.memoText(doc.info.id)).toBe("제목 하나 둘");
+  });
+
+  it("a memo whose save fails stays open, and closed on a later try leaves no retry behind", async () => {
+    const { backend, host } = setup({ memos: { a: fakeMemo("a.md", "가") }, failWrites: 3 });
+    const doc = new MemoDoc(host, (await backend.listMemos())[0]);
+    await doc.ensureLoaded();
+    type(doc, "나");
+    await vi.advanceTimersByTimeAsync(MEMO_SAVE_DELAY_MS);
+    expect(doc.saveFailed).toBe(true);
+    // The write waiting and one more try fail too: nothing is dropped, the retry goes on.
+    expect(await doc.close()).toBe(false);
+    expect([doc.saveFailed, doc.unwritten]).toEqual([true, true]);
+
+    backend.data.failWrites = 0;
+    expect(await doc.close()).toBe(true);
+    doc.end();
+    expect(vi.getTimerCount()).toBe(0);
+    const again = new MemoDoc(host, (await backend.listMemos())[0]);
+    await again.ensureLoaded();
+    type(again, "다");
+    await again.saveNow();
+    await vi.advanceTimersByTimeAsync(SAVE_RETRY_MS * 2);
+    expect(backend.memoText("a")).toBe("가나다");
+  });
+
+  it("a tab gone writes nothing more, whatever still reaches it", async () => {
+    const { backend, host } = setup({ memos: { a: fakeMemo("a.md", "가") } });
+    const doc = new MemoDoc(host, (await backend.listMemos())[0]);
+    await doc.ensureLoaded();
+    expect(await doc.close()).toBe(true);
+    doc.end();
+    type(doc, "나");
+    await vi.runAllTimersAsync();
+    expect(backend.memoText("a")).toBe("가");
+  });
+
+  it("a key typed while the close deletes the empty memo is saved before the tab goes", async () => {
+    const { backend, host } = setup({ memos: {} });
+    const doc = new MemoDoc(host, await backend.createMemo());
+    doc.startEmpty();
+    const deleting = held(backend, "deleteMemo");
+    const closing = doc.close();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(deleting.call).toHaveBeenCalledTimes(1);
+    type(doc, "가");
+    deleting.go();
+    expect(await closing).toBe(true);
+    expect((await backend.listMemos()).map(({ id }) => backend.memoText(id))).toEqual(["가"]);
+    expect(host.writes.pending()).toBe(0);
+  });
 });
 
 describe("MemoDoc outside changes", () => {
@@ -1311,6 +1396,26 @@ describe("ExternalDoc", () => {
     type(doc, "처음");
     await doc.save();
     expect(backend.fileText("/x/new.txt")).toBe("처음");
+  });
+
+  it("stays open when it was edited while its edits were discarded", async () => {
+    const { backend, host } = setup({ files: { "/a.txt": fakeFile("가") } });
+    const doc = new ExternalDoc(host, "/a.txt");
+    await doc.ensureLoaded();
+    type(doc, "나");
+    const real = backend.discardExternalDraft.bind(backend);
+    let go!: () => void;
+    const gate = new Promise<void>((resolve) => (go = resolve));
+    vi.spyOn(backend, "discardExternalDraft").mockImplementation(async (path) => {
+      await gate;
+      return real(path);
+    });
+    const closing = doc.close(async () => "discard");
+    await vi.advanceTimersByTimeAsync(0);
+    type(doc, "다");
+    go();
+    expect(await closing).toBe(false);
+    expect(doc.modified).toBe(true);
   });
 });
 
