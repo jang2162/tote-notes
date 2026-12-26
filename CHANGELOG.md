@@ -4,13 +4,22 @@ What changed for people who use Tote Notes. Dates are those of the GitHub releas
 
 ## Unreleased
 
+## 0.11.0 - 2026-12-26
+
+The screens around the editor are new, and the settings have an update channel. Your memos and settings are read as they are.
+
 ### Added
 
-- An update channel in the settings, 업데이트 채널. 시험 (preview) also gets versions before their release; 정식 (stable) is the default and works as before.
+- **An update channel**, 업데이트 채널 in the settings under 일반. 정식 (stable) is the default and gets what it always got. 시험 (preview) also gets versions before their release. Back on 정식, the app keeps the version it has until a higher stable one is out.
 
 ### Changed
 
-- The screens are drawn anew: the settings, the tabs, the dialogs, quick open, the controls of the memo list and the trash, the sidebar's buttons and the status bar. The memos and settings are the same ones.
+- **New screens:** the settings, the tabs, the dialogs, quick open, the controls of the memo list and the trash, the sidebar's buttons and the status bar. The editor works as it did. What works differently:
+  - The tab on show has a line under it instead of above it. A tab can take the keys: ⌫ or Delete there closes it.
+  - The settings are in groups with switches, and close with the × at the top. A setting that could not be saved says so under itself.
+  - The workspace switcher goes on from its last entry to the first, and typing a name goes to it.
+  - A workspace in the settings is dragged by its handle, and can be moved with the keys.
+  - A pinned memo has no pin mark: it stands under 고정. An empty trash has no button to empty it.
 - The words on the screen, in the menus, in the errors and in `tote --help` follow one set of terms: splitting is 분할, moving is 이동, bringing back is 복원 and a setting's default is 초기화. An error says what did not happen, then why, then what to do.
 - A question that cannot be undone names what goes, with the warning on its own line, and its button says what it does.
 - The shortcuts that cannot be changed go by the names the menus have: 잘라내기, 복사, 가리기. Redo is 다시 실행 and select all is 모두 선택.
