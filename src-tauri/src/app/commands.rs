@@ -979,42 +979,65 @@ pub enum UpdateProgress {
     Installing,
 }
 
-/// Downloads and installs the update the page was offered — only ever after the person said
-/// 「업데이트하고 다시 시작」 there. The running tote stays as it is until `restart_for_update`.
+/// Downloads and installs `version`, the update the page asked about — only ever after the person
+/// said 「업데이트하고 다시 시작」 there. The running tote stays as it is until `restart_for_update`.
+/// `other-update` when the one found is another version by now (`current_update` says which), and
+/// `no-update` when it is offered no more: its channel was left, before or as it was downloaded.
 #[tauri::command]
-pub async fn install_update(app: AppHandle, on_progress: Channel<UpdateProgress>) -> CmdResult<()> {
+pub async fn install_update(
+    app: AppHandle,
+    version: String,
+    on_progress: Channel<UpdateProgress>,
+) -> CmdResult<()> {
+    let gone = || CommandError::new("no-update", "설치할 업데이트가 없습니다");
     let updates = app.state::<update::Updates>();
-    let found = updates.begin_install().map_err(|code| {
-        let message = match code {
-            "installing" => "다른 창에서 업데이트를 다운로드하는 중입니다",
-            _ => "설치할 업데이트가 없습니다",
-        };
-        CommandError::new(code, message)
-    })?;
+    let found = updates
+        .begin_install(|found| found.version == version)
+        .map_err(|code| match code {
+            "installing" => CommandError::new(code, "다른 창에서 업데이트를 다운로드하는 중입니다"),
+            "other-update" => CommandError::new(code, "다른 버전의 업데이트가 있습니다"),
+            _ => gone(),
+        })?;
     // Installed in this run already: nothing to download, the restart is next.
     let Some(found) = found else {
         return Ok(());
     };
     let mut done = 0u64;
-    let installed = found
-        .download_and_install(
-            |chunk, total| {
-                done += chunk as u64;
-                let _ = on_progress.send(UpdateProgress::Progress { done, total });
-            },
-            || {
-                let _ = on_progress.send(UpdateProgress::Installing);
-            },
-        )
-        .await;
-    updates.end_install(installed.is_ok());
-    installed.map_err(|err| {
+    let download = found.download(
+        |chunk, total| {
+            done += chunk as u64;
+            let _ = on_progress.send(UpdateProgress::Progress { done, total });
+        },
+        || {},
+    );
+    let end = update::run_install(&updates, download, |bytes| {
+        let _ = on_progress.send(UpdateProgress::Installing);
+        found.install(bytes)
+    })
+    .await;
+    let log = |err| {
         eprintln!(
             "tote: could not install the update: {}",
-            update::failure_log(&err)
-        );
-        CommandError::new("update-failed", update::install_failure_words(&err))
-    })
+            update::failure_log(err)
+        )
+    };
+    match end {
+        update::Install::Done => Ok(()),
+        update::Install::Failed(err) => {
+            log(&err);
+            Err(CommandError::new(
+                "update-failed",
+                update::install_failure_words(&err),
+            ))
+        }
+        update::Install::Dropped(err) => {
+            if let Some(err) = &err {
+                log(err);
+            }
+            update::withdraw_and_check(&app);
+            Err(gone())
+        }
+    }
 }
 
 /// The update found and how far it is now, for the sidebar's button as it is pressed: another

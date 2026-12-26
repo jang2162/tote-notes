@@ -87,11 +87,78 @@ test("a change of channel takes the button of the update found on the old one do
   // What the new channel has puts it up again.
   await announce(page);
   await expect(updateButton(page)).toHaveText("업데이트 0.2.0");
-  // On its way in, it stays whatever is picked.
+  // Being downloaded, it stays until the download ends (「an update downloaded as the channel is
+  // changed …」 below).
   await page.evaluate(() => window.__tote.backend.installElsewhere());
   await channel("stable");
   await pendingTaken(page);
   await expect(updateButton(page)).toBeVisible();
+});
+
+const GONE =
+  "업데이트 채널이 바뀌어 Tote Notes 0.2.0 버전을 설치하지 않았습니다. 새 버전은 메뉴의 ‘업데이트 확인…’에서 확인하세요.";
+const install = (page: Page) => page.getByRole("button", { name: "업데이트하고 다시 시작" });
+const pickPreview = (page: Page) =>
+  page.evaluate(() => window.__tote.backend.patchSettings({ updatesChannel: "preview" }));
+
+for (const fails of [false, true])
+  test(`an update downloaded as the channel is changed is not installed${fails ? ", nor offered again when the download fails" : ""}`, async ({
+    page,
+  }) => {
+    await start(page);
+    await offer(page);
+    await page.evaluate(() => window.__tote.backend.holdInstall());
+    if (fails)
+      await page.evaluate(() => window.__tote.backend.failNextInstall("연결이 끊겼습니다."));
+    await install(page).click();
+    await expect(dialog(page)).toContainText("다운로드 중 50%");
+    await pickPreview(page);
+    await expect(updateButton(page)).toBeVisible();
+    await page.evaluate(() => window.__tote.backend.releaseInstall());
+    // Not a failure to try again, and no restart.
+    await expect(dialog(page)).toHaveText(`${GONE}닫기`);
+    await expect(updateButton(page)).toBeHidden();
+    const close = page.getByRole("button", { name: "닫기", exact: true });
+    await expect(close).toBeFocused();
+    await close.click();
+    await expect(dialog(page)).toHaveCount(0);
+    expect(await updateLog(page)).toMatchObject({ installCalls: 1, restartCalls: 0 });
+  });
+
+test("the question about an update whose channel was left installs nothing", async ({ page }) => {
+  await start(page);
+  await offer(page);
+  await expect(dialog(page)).toBeVisible();
+  await pickPreview(page);
+  await install(page).click();
+  await expect(dialog(page)).toHaveText(`${GONE}닫기`);
+  expect((await updateLog(page))?.installCalls ?? 0).toBe(0);
+});
+
+test("only the version the dialog names is installed: another found since is asked about", async ({
+  page,
+}) => {
+  await start(page);
+  await offer(page);
+  await expect(dialog(page)).toContainText("Tote Notes 0.2.0 버전이 있습니다.");
+  // The channel was changed in another window, and the new one has another version.
+  await pickPreview(page);
+  await page.evaluate(() =>
+    window.__tote.backend.announceUpdate({
+      version: "0.3.0-preview.1",
+      current: "0.1.0",
+      notes: null,
+    }),
+  );
+  await install(page).click();
+  await expect(dialog(page)).toContainText(
+    "Tote Notes 0.3.0-preview.1 버전이 있습니다. 현재 버전은 0.1.0입니다.",
+  );
+  expect((await updateLog(page))?.installCalls ?? 0).toBe(0);
+  await expect(install(page)).toBeFocused();
+  await install(page).click();
+  await expect.poll(async () => (await updateLog(page))?.restarted).toBe(true);
+  expect(await updateLog(page)).toMatchObject({ installCalls: 1, restartCalls: 1 });
 });
 
 test("the button asks as the update stands when pressed", async ({ page }) => {

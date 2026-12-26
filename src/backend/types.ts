@@ -554,6 +554,7 @@ export const BACKEND_ERROR_CODES = [
   "conflict",
   // The update's (src-tauri/src/app/commands.rs `install_update`, `restart_for_update`).
   "no-update",
+  "other-update",
   "update-failed",
   "not-installed",
   "busy",
@@ -807,11 +808,13 @@ export interface Backend {
   /** The update found in this run as it stands now (`current_update`), for the update button;
    * `null` before one is found. */
   currentUpdate(): Promise<UpdateOffer | null>;
-  /** Downloads and installs the update this window was offered, telling `onProgress` how far it
-   * is. Only ever after the person said so. The running app stays as it is until
+  /** Downloads and installs `version`, the update this window asked about, telling `onProgress` how
+   * far it is. Only ever after the person said so. The running app stays as it is until
    * `restartForUpdate`. `update-failed` says why it did not install and what to do, in
-   * Korean; it can be tried again. */
-  installUpdate(onProgress: (progress: UpdateProgress) => void): Promise<void>;
+   * Korean; it can be tried again. `other-update`: the one found is another version by now, and
+   * nothing was downloaded. `no-update`: it is offered no more, its channel having been left —
+   * before the call, or while it was downloaded, when it is not installed. */
+  installUpdate(version: string, onProgress: (progress: UpdateProgress) => void): Promise<void>;
   /** Writes every window, then starts the installed version. `busy` while another window closes,
    * switches or quits; `not-installed` when nothing was installed in this run. A restart the
    * person called off at the question about unsaved memos comes as `onRestartOff`. */

@@ -554,6 +554,8 @@ export class FakeBackend implements Backend {
   /** An install is running — this window's, or another's (`installElsewhere`). */
   private installing = false;
   private installingElsewhere = false;
+  /** The channel was changed during this window's install, as `Updates` has it. */
+  private leftBehind = false;
   /** The fake's own flush rounds (`switchWorkspace`), waiting on this window's answer. */
   private readonly flushWaiters = new Map<number, (blocked: string | undefined) => void>();
   private flushRounds = 0;
@@ -703,9 +705,14 @@ export class FakeBackend implements Backend {
     if (!this.foundUpdate || this.updateStatus() === "available") this.foundUpdate = offer;
     return this.foundUpdate;
   }
-  /** As `update::channel_changed`: what was found is taken back, unless it is on its way in. */
+  /** As `update::channel_changed`: what was found is taken back — at the end of its download, if
+   * it is on its way in — unless it is installed. */
   private leaveChannel(): void {
-    if (!this.foundUpdate || this.updateStatus() !== "available") return;
+    this.leftBehind = this.installing;
+    if (this.foundUpdate && this.updateStatus() === "available") this.withdrawUpdate();
+  }
+  /** As `update::withdraw_and_check`. What the new channel has, a test announces. */
+  private withdrawUpdate(): void {
     this.foundUpdate = null;
     this.data.pending = this.data.pending.filter(
       ({ kind }) => kind !== "update" && kind !== "updateFound",
@@ -1679,9 +1686,14 @@ export class FakeBackend implements Backend {
     return this.foundUpdate && { ...this.foundUpdate, status: this.updateStatus() };
   }
 
-  /** As `Updates::begin_install`: refused while one runs, and nothing downloaded (no call
-   * counted) once one is installed. */
-  async installUpdate(onProgress: (progress: UpdateProgress) => void) {
+  /** As `Updates::begin_install`: only the version shown, refused while one runs, and nothing
+   * downloaded (no call counted) once one is installed. One whose channel was left as it was
+   * downloaded is dropped, as `update::run_install` does. */
+  async installUpdate(version: string, onProgress: (progress: UpdateProgress) => void) {
+    const gone = () => new BackendError("no-update", "설치할 업데이트가 없습니다");
+    if (!this.foundUpdate) throw gone();
+    if (this.foundUpdate.version !== version)
+      throw new BackendError("other-update", "다른 버전의 업데이트가 있습니다");
     if (this.installing || this.installingElsewhere)
       throw new BackendError("installing", "다른 창에서 업데이트를 다운로드하는 중입니다");
     if (this.updateInstalled) return;
@@ -1694,6 +1706,11 @@ export class FakeBackend implements Backend {
       await this.installGate?.promise;
       const fails = this.nextInstallFails;
       this.nextInstallFails = null;
+      if (this.leftBehind) {
+        this.leftBehind = false;
+        this.withdrawUpdate();
+        throw gone();
+      }
       if (fails !== null) throw new BackendError("update-failed", fails);
       onProgress({ kind: "progress", done: total, total });
       onProgress({ kind: "installing" });

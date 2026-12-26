@@ -4,6 +4,12 @@ What changed for people who use Tote Notes. Dates are those of the GitHub releas
 
 ## Unreleased
 
+### Fixed
+
+- Changing the update channel while an update is being downloaded no longer installs that update. The new channel is checked instead, if checking at launch is on.
+- The update button goes away when an update of the channel you left could not be downloaded or installed.
+- The update dialog installs only the version it names. If another one was found since, it asks about that one.
+
 ## 0.11.0 - 2026-12-26
 
 The screens around the editor are new, and the settings have an update channel. Your memos and settings are read as they are.

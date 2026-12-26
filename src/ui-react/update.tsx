@@ -21,7 +21,7 @@ function UpdateDialog({
   const [, redraw] = useState({});
   const [run] = useState(() => new UpdateRun(backend, offer, () => redraw({})));
   useEffect(() => () => run.dispose(), [run]);
-  const { text, notes, status, buttons } = stageView(offer, run.stage);
+  const { text, notes, status, buttons } = stageView(run.offer, run.stage);
   const busy = working(run.stage);
   const act = { close, install: run.install, restart: run.restart };
   const press = ({ does }: StageButton) => void act[does]();

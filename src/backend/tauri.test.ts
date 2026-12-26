@@ -326,9 +326,9 @@ describe("TauriBackend", () => {
   // 「받는 중」 and 「다른 창이 저장하는 중」 from a failure by them, and one folded into "app"
   // would read as a failure with 「다시 시도」.
   it("keeps the codes of the update commands", async () => {
-    for (const code of ["no-update", "installing", "update-failed"]) {
+    for (const code of ["no-update", "other-update", "installing", "update-failed"]) {
       invoke.mockRejectedValueOnce({ code, message: "m" });
-      await expect(backend.installUpdate(() => {})).rejects.toMatchObject({ code });
+      await expect(backend.installUpdate("0.2.0", () => {})).rejects.toMatchObject({ code });
     }
     for (const code of ["not-installed", "busy"]) {
       invoke.mockRejectedValueOnce({ code, message: "m" });

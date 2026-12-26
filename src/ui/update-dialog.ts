@@ -19,7 +19,7 @@ export async function openUpdateDialog(backend: Backend, offer: UpdateOffer): Pr
         const dialog = h("div", { class: "modal update", role: "dialog" });
         const draw = (stage: Stage) =>
           dialog.replaceChildren(
-            ...contents(offer, stage, {
+            ...contents(steps.offer, stage, {
               close: () => close(null),
               install: () => void steps.install(),
               restart: () => void steps.restart(),

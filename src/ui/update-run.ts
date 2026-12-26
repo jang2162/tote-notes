@@ -10,7 +10,9 @@ export type Stage =
   | { kind: "failed"; message: string; step: "install" | "restart" }
   | { kind: "busy" }
   | { kind: "elsewhere" }
-  | { kind: "installed" };
+  | { kind: "installed" }
+  /** Offered no more: its channel was left, before or while it was downloaded. */
+  | { kind: "gone" };
 
 /** Downloading, installing and restarting are not called off halfway: the buttons are off and
  * Escape does nothing. */
@@ -32,14 +34,15 @@ function first(offer: UpdateOffer): Stage {
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-/** The steps of one offered update; `onStage` hears each stage it comes to. */
+/** The steps of one offered update; `onStage` hears each stage it comes to. `offer` becomes the one
+ * found since when that is another version: what is installed is always what was asked about. */
 export class UpdateRun {
   stage: Stage;
   private readonly stopListening: () => void;
 
   constructor(
     private readonly backend: Backend,
-    offer: UpdateOffer,
+    public offer: UpdateOffer,
     private readonly onStage: (stage: Stage) => void,
   ) {
     this.stage = first(offer);
@@ -57,7 +60,7 @@ export class UpdateRun {
   readonly install = async (): Promise<void> => {
     this.go({ kind: "downloading", done: 0, total: null });
     try {
-      await this.backend.installUpdate((progress) =>
+      await this.backend.installUpdate(this.offer.version, (progress) =>
         this.go(
           progress.kind === "installing"
             ? { kind: "installing" }
@@ -65,11 +68,16 @@ export class UpdateRun {
         ),
       );
     } catch (error) {
-      return this.go(
-        errorCode(error) === "installing"
-          ? { kind: "elsewhere" }
-          : { kind: "failed", message: messageOf(error), step: "install" },
-      );
+      switch (errorCode(error)) {
+        case "installing":
+          return this.go({ kind: "elsewhere" });
+        case "other-update":
+          return this.askAnew();
+        case "no-update":
+          return this.go({ kind: "gone" });
+        default:
+          return this.go({ kind: "failed", message: messageOf(error), step: "install" });
+      }
     }
     await this.restart();
   };
@@ -86,6 +94,14 @@ export class UpdateRun {
       );
     }
   };
+
+  /** Another version was found since this one was asked about: the question is about that one. */
+  private async askAnew(): Promise<void> {
+    const offer = await this.backend.currentUpdate().catch(() => null);
+    if (!offer) return this.go({ kind: "gone" });
+    this.offer = offer;
+    this.go(first(offer));
+  }
 
   private go(stage: Stage): void {
     this.stage = stage;
@@ -148,6 +164,11 @@ export function stageView(offer: UpdateOffer, stage: Stage): StageView {
         ...close,
         primary: true,
       });
+    case "gone":
+      return say(
+        `업데이트 채널이 바뀌어 Tote Notes ${offer.version} 버전을 설치하지 않았습니다. 새 버전은 메뉴의 ‘업데이트 확인…’에서 확인하세요.`,
+        { ...close, primary: true },
+      );
     case "installed":
       return say("업데이트를 설치했습니다. 다시 시작하면 새 버전이 열립니다.", close, restart);
     default:

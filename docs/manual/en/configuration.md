@@ -20,7 +20,7 @@ With **시험** (preview) picked, Tote Notes also gets versions before their rel
 
 Back on **정식** (stable), the app stays at the version it has until a higher stable version is out. It never goes back to a lower one by itself. To go back at once, download the [latest release](https://github.com/jang2162/tote-notes/releases/latest) and replace the app.
 
-With **실행할 때 업데이트 확인** on, a change of channel checks for an update at once.
+With **실행할 때 업데이트 확인** on, a change of channel checks for an update at once. A version still being downloaded when you change the channel is not installed.
 
 ## 워크스페이스 (Workspaces)
 

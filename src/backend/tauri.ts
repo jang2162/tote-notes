@@ -374,8 +374,11 @@ export class TauriBackend implements Backend {
   currentUpdate() {
     return call<UpdateOffer | null>("current_update");
   }
-  installUpdate(onProgress: (progress: UpdateProgress) => void) {
-    return call<void>("install_update", { onProgress: new Channel<UpdateProgress>(onProgress) });
+  installUpdate(version: string, onProgress: (progress: UpdateProgress) => void) {
+    return call<void>("install_update", {
+      version,
+      onProgress: new Channel<UpdateProgress>(onProgress),
+    });
   }
   restartForUpdate() {
     return call<void>("restart_for_update");

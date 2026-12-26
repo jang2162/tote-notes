@@ -127,12 +127,14 @@ pub struct Updates<U = Update> {
 
 struct State<U> {
     found: Option<U>,
+    /// Being downloaded or written over the app.
     installing: bool,
     installed: bool,
     relaunch: bool,
     /// Counts the channel's changes: what a check begun before the latest one finds is dropped.
     round: u64,
-    /// The update being installed is of the channel left: it is not kept if the install fails.
+    /// The update being installed is of a channel left since: one still downloading is not
+    /// installed, and one whose install fails is not kept.
     left_behind: bool,
 }
 
@@ -170,8 +172,9 @@ impl<U: Clone> Updates<U> {
     }
 
     /// The channel changed: what was found on the one left is dropped, and so is what a check still
-    /// out finds. `false` when an update is being installed or is installed in this run: that one
-    /// is on the disk, or about to be, and stays.
+    /// out finds. `false` when there is nothing to take back yet, or ever: one being downloaded is
+    /// dropped as its download ends (`run_install`), and one installed in this run is on the disk
+    /// and stays.
     pub fn leave_channel(&self) -> bool {
         let mut state = lock(&self.state);
         state.round += 1;
@@ -210,30 +213,42 @@ impl<U: Clone> Updates<U> {
     }
 
     /// The update to install now; `None` when one is installed in this run already, so nothing is
-    /// downloaded again. `Err` with the code the page is told when there is none or one is being
-    /// installed in another window.
-    pub fn begin_install(&self) -> Result<Option<U>, &'static str> {
+    /// downloaded again. `Err` with the code the page is told: `other-update` when the one kept is
+    /// not what the window `shown` to the person, `no-update` when none is kept — its channel was
+    /// left — and `installing` when another window is at it.
+    pub fn begin_install(&self, shown: impl Fn(&U) -> bool) -> Result<Option<U>, &'static str> {
         let mut state = lock(&self.state);
+        let update = state.found.clone().ok_or("no-update")?;
+        if !shown(&update) {
+            return Err("other-update");
+        }
         if state.installing {
             return Err("installing");
         }
         if state.installed {
             return Ok(None);
         }
-        let update = state.found.clone().ok_or("no-update")?;
         state.installing = true;
         Ok(Some(update))
     }
 
+    /// The download is in: whether it may be written over the app. Not when its channel was left
+    /// meanwhile; from here on a change of channel comes too late for it.
+    fn may_write(&self) -> bool {
+        !lock(&self.state).left_behind
+    }
+
     /// The install ended. A failed one keeps the update, so 「다시 시도」 tries it again — unless
-    /// its channel was left meanwhile.
-    pub fn end_install(&self, installed: bool) {
+    /// its channel was left meanwhile: then it is dropped, and this is `false`.
+    fn end_install(&self, installed: bool) -> bool {
         let mut state = lock(&self.state);
         state.installing = false;
         state.installed |= installed;
-        if std::mem::take(&mut state.left_behind) && !installed {
+        let dropped = std::mem::take(&mut state.left_behind) && !installed;
+        if dropped {
             state.found = None;
         }
+        !dropped
     }
 
     /// An update was installed in this run: the next launch is the new version.
@@ -248,6 +263,40 @@ impl<U: Clone> Updates<U> {
 
     pub fn relaunching(&self) -> bool {
         lock(&self.state).relaunch
+    }
+}
+
+/// How an install ended.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Install<E> {
+    Done,
+    /// It can be tried again.
+    Failed(E),
+    /// The channel was changed while it was downloaded: it was not installed, or could not be,
+    /// and is not kept. With what went wrong, if anything did.
+    Dropped(Option<E>),
+}
+
+/// Runs the install `begin_install` allowed: `download`, then `write` over the app — unless the
+/// channel was changed meanwhile, when what was downloaded is let go of.
+pub async fn run_install<U: Clone, B, E>(
+    updates: &Updates<U>,
+    download: impl Future<Output = Result<B, E>>,
+    write: impl FnOnce(B) -> Result<(), E>,
+) -> Install<E> {
+    let written = match download.await {
+        Ok(_) if !updates.may_write() => {
+            updates.end_install(false);
+            return Install::Dropped(None);
+        }
+        Ok(bytes) => write(bytes),
+        Err(err) => Err(err),
+    };
+    let kept = updates.end_install(written.is_ok());
+    match written {
+        Ok(()) => Install::Done,
+        Err(err) if kept => Install::Failed(err),
+        Err(err) => Install::Dropped(Some(err)),
     }
 }
 
@@ -542,11 +591,17 @@ async fn check_quietly(app: &AppHandle, delay: impl Future<Output = ()>) {
 
 /// The channel was changed in the settings: the update found on the one left is taken back, button
 /// and all, and the new one is checked at once — unless the person turned the checks off, when
-/// only 「업데이트 확인…」 sends anything. One being installed or installed already stays.
+/// only 「업데이트 확인…」 sends anything. One being downloaded goes the same way once its download
+/// ends (`commands::install_update`); one installed already stays.
 pub fn channel_changed(app: &AppHandle) {
-    if !app.state::<Updates>().leave_channel() {
-        return;
+    if app.state::<Updates>().leave_channel() {
+        withdraw_and_check(app);
     }
+}
+
+/// The update kept was dropped with its channel: its button comes down in every window, and the
+/// channel picked is checked as the setting has it.
+pub fn withdraw_and_check(app: &AppHandle) {
     tell_windows(app, &app.state::<AppCore>().withdraw_update());
     if !allowed() {
         return;
@@ -682,35 +737,128 @@ mod tests {
         let before = updates.round();
         assert!(updates.leave_channel());
         assert_eq!(updates.current(), None);
-        assert_eq!(updates.begin_install(), Err("no-update"));
+        assert_eq!(updates.begin_install(|_| true), Err("no-update"));
         assert_eq!(updates.found(before, 8), None);
         assert_eq!(updates.current(), None);
         assert_eq!(found(&updates, 6), (6, OfferStatus::Available));
     }
 
-    #[test]
-    fn an_update_on_its_way_in_outlives_its_channel_unless_it_fails() {
-        let updates = Updates::<u32>::default();
-        found(&updates, 7);
-        assert_eq!(updates.begin_install(), Ok(Some(7)));
-        assert!(!updates.leave_channel());
-        assert_eq!(updates.current(), Some((7, OfferStatus::Installing)));
-        updates.end_install(true);
-        assert!(!updates.leave_channel());
-        assert_eq!(updates.current(), Some((7, OfferStatus::Installed)));
+    /// Runs the install of the update kept, its download answering `download` with the channel
+    /// changed meanwhile or as it is written, and whether it was written over the app.
+    fn install(
+        updates: &Updates<u32>,
+        leave: Option<&str>,
+        download: Result<(), &'static str>,
+        written: Result<(), &'static str>,
+    ) -> (Install<&'static str>, bool) {
+        let wrote = Cell::new(false);
+        let end = tauri::async_runtime::block_on(run_install(
+            updates,
+            async {
+                if leave == Some("downloading") {
+                    // Nothing is taken back yet: the button says it is being downloaded.
+                    assert!(!updates.leave_channel());
+                    assert_eq!(updates.current(), Some((7, OfferStatus::Installing)));
+                }
+                download
+            },
+            |()| {
+                wrote.set(true);
+                if leave == Some("writing") {
+                    assert!(!updates.leave_channel());
+                }
+                written
+            },
+        ));
+        (end, wrote.get())
+    }
 
-        // Failed, 「다시 시도」 does not bring in a version of the channel left.
+    fn installing_7() -> Updates<u32> {
         let updates = Updates::<u32>::default();
         found(&updates, 7);
-        assert_eq!(updates.begin_install(), Ok(Some(7)));
-        assert!(!updates.leave_channel());
-        updates.end_install(false);
-        assert_eq!(updates.begin_install(), Err("no-update"));
-        // The next one's failure is an ordinary one.
+        assert_eq!(updates.begin_install(|_| true), Ok(Some(7)));
+        updates
+    }
+
+    #[test]
+    fn an_update_downloaded_as_its_channel_is_left_is_not_installed() {
+        let updates = installing_7();
+        assert_eq!(
+            install(&updates, Some("downloading"), Ok(()), Ok(())),
+            (Install::Dropped(None), false)
+        );
+        assert!(!updates.installed());
+        assert_eq!(updates.current(), None);
+        assert_eq!(updates.begin_install(|_| true), Err("no-update"));
+        // The channel picked has its own, whose install is an ordinary one.
         found(&updates, 8);
-        assert_eq!(updates.begin_install(), Ok(Some(8)));
-        updates.end_install(false);
-        assert_eq!(updates.begin_install(), Ok(Some(8)));
+        assert_eq!(updates.begin_install(|_| true), Ok(Some(8)));
+        assert_eq!(
+            install(&updates, None, Ok(()), Ok(())),
+            (Install::Done, true)
+        );
+        assert!(updates.installed());
+        // Installed, it is on the disk: a change of channel takes nothing back.
+        assert!(!updates.leave_channel());
+        assert_eq!(updates.current(), Some((8, OfferStatus::Installed)));
+    }
+
+    #[test]
+    fn an_update_being_written_as_its_channel_is_left_is_installed() {
+        let updates = installing_7();
+        assert_eq!(
+            install(&updates, Some("writing"), Ok(()), Ok(())),
+            (Install::Done, true)
+        );
+        assert_eq!(updates.current(), Some((7, OfferStatus::Installed)));
+    }
+
+    #[test]
+    fn a_failed_install_is_kept_unless_its_channel_was_left() {
+        let updates = installing_7();
+        assert_eq!(
+            install(&updates, None, Err("offline"), Ok(())),
+            (Install::Failed("offline"), false)
+        );
+        assert_eq!(updates.begin_install(|_| true), Ok(Some(7)));
+        // 「다시 시도」 does not bring in a version of the channel left.
+        assert_eq!(
+            install(&updates, Some("downloading"), Err("offline"), Ok(())),
+            (Install::Dropped(Some("offline")), false)
+        );
+        assert_eq!(updates.current(), None);
+        let updates = installing_7();
+        assert_eq!(
+            install(&updates, Some("writing"), Ok(()), Err("read-only")),
+            (Install::Dropped(Some("read-only")), true)
+        );
+        assert_eq!(updates.current(), None);
+    }
+
+    #[test]
+    fn only_the_version_the_window_shows_is_installed() {
+        let updates = Updates::<u32>::default();
+        found(&updates, 7);
+        // The channel was changed in another window while this one asked about 7.
+        assert!(updates.leave_channel());
+        assert_eq!(updates.begin_install(|shown| *shown == 7), Err("no-update"));
+        found(&updates, 6);
+        assert_eq!(
+            updates.begin_install(|shown| *shown == 7),
+            Err("other-update")
+        );
+        assert_eq!(updates.current(), Some((6, OfferStatus::Available)));
+        assert_eq!(updates.begin_install(|shown| *shown == 6), Ok(Some(6)));
+        // Not said to be downloading in another window, or installed: 6 is.
+        assert_eq!(
+            updates.begin_install(|shown| *shown == 7),
+            Err("other-update")
+        );
+        updates.end_install(true);
+        assert_eq!(
+            updates.begin_install(|shown| *shown == 7),
+            Err("other-update")
+        );
     }
 
     /// `tag`s as GitHub lists them, each with its `latest.json`.
@@ -906,15 +1054,15 @@ mod tests {
     #[test]
     fn an_install_runs_once_and_a_failed_one_can_be_retried() {
         let updates = Updates::<u32>::default();
-        assert_eq!(updates.begin_install(), Err("no-update"));
+        assert_eq!(updates.begin_install(|_| true), Err("no-update"));
         assert_eq!(found(&updates, 7), (7, OfferStatus::Available));
-        assert_eq!(updates.begin_install(), Ok(Some(7)));
-        assert_eq!(updates.begin_install(), Err("installing"));
+        assert_eq!(updates.begin_install(|_| true), Ok(Some(7)));
+        assert_eq!(updates.begin_install(|_| true), Err("installing"));
         // A newer find does not replace the one being installed, and is offered as downloading.
         assert_eq!(found(&updates, 8), (7, OfferStatus::Installing));
         updates.end_install(false);
         assert!(!updates.installed());
-        assert_eq!(updates.begin_install(), Ok(Some(7)));
+        assert_eq!(updates.begin_install(|_| true), Ok(Some(7)));
         updates.end_install(true);
         assert!(updates.installed());
     }
@@ -923,12 +1071,12 @@ mod tests {
     fn an_installed_update_is_not_downloaded_again() {
         let updates = Updates::<u32>::default();
         found(&updates, 7);
-        assert_eq!(updates.begin_install(), Ok(Some(7)));
+        assert_eq!(updates.begin_install(|_| true), Ok(Some(7)));
         updates.end_install(true);
         // The menu's check finds it again (the running version is still the old one): it asks
         // only for the restart, and an install asked for anyway downloads nothing.
         assert_eq!(found(&updates, 7), (7, OfferStatus::Installed));
-        assert_eq!(updates.begin_install(), Ok(None));
+        assert_eq!(updates.begin_install(|_| true), Ok(None));
         assert!(updates.installed());
     }
 
@@ -938,7 +1086,7 @@ mod tests {
         // button and the dialog both name 7, which the restart starts.
         let updates = Updates::<u32>::default();
         found(&updates, 7);
-        assert_eq!(updates.begin_install(), Ok(Some(7)));
+        assert_eq!(updates.begin_install(|_| true), Ok(Some(7)));
         assert_eq!(found(&updates, 8), (7, OfferStatus::Installing));
         assert_eq!(updates.current(), Some((7, OfferStatus::Installing)));
         updates.end_install(true);
@@ -947,7 +1095,7 @@ mod tests {
         // A failed install keeps nothing in: the newer find replaces it.
         let updates = Updates::<u32>::default();
         found(&updates, 7);
-        assert_eq!(updates.begin_install(), Ok(Some(7)));
+        assert_eq!(updates.begin_install(|_| true), Ok(Some(7)));
         updates.end_install(false);
         assert_eq!(found(&updates, 8), (8, OfferStatus::Available));
     }
@@ -959,7 +1107,7 @@ mod tests {
         found(&updates, 7);
         assert_eq!(updates.current(), Some((7, OfferStatus::Available)));
         // Another window began downloading it after the button went up.
-        assert_eq!(updates.begin_install(), Ok(Some(7)));
+        assert_eq!(updates.begin_install(|_| true), Ok(Some(7)));
         assert_eq!(updates.current(), Some((7, OfferStatus::Installing)));
         updates.end_install(true);
         assert_eq!(updates.current(), Some((7, OfferStatus::Installed)));
