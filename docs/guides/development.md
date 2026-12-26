@@ -72,7 +72,7 @@ pnpm test:e2e
 
 ## 업데이트 흐름은 로컬 서버로 시험한다
 
-앱 안 업데이트(실행 때 확인 → 사이드바 맨 아래 버튼 → 눌러서 질문 → 받기·설치 → 저장하고 다시 시작)는 `bash scripts/update-local-test.sh <빈 임시 폴더>` 로 시험한다. 스크립트가 만드는 것:
+앱 안 업데이트(실행 때 확인 → 사이드바 맨 아래 버튼 → 눌러서 질문 → 받기·설치 → 저장하고 다시 시작)는 `bash scripts/update-local-test.sh <빈 임시 폴더>` 로 시험한다. **에이전트가 혼자 볼 때만 쓰는 앱이다.** 사람에게 확인용으로 넘기지 않는다. 사람이 볼 버전은 시험 채널로 낸다(`docs/guides/release-macos.md` 「시험 버전 내기」). 스크립트가 만드는 것:
 
 - 별도 식별자(`com.develma.totenotes.updatetest`)의 `perf` 번들 세 벌 — 0.1.0 의 이름 짓기를 따른 낮은 버전 `0.0.1`(`tote-updatetest.app`, 폴더의 `Applications/` 에 복사), 시험 버전 `0.0.2-preview.1`, 지금 이름 짓기의 루트 `package.json` 버전(`Tote Notes Updatetest.app` 의 업데이트 묶음, 릴리스처럼 공백 없는 이름 `Tote-Notes-Updatetest_<버전>.app.tar.gz` 으로 낸다). 세 벌 모두 임시 서명(`signingIdentity: "-"`)이라 hardened runtime 이 켜진다(`codesign -dv` 의 `flags=…(adhoc,runtime)`). 설치·다시 시작이 배포와 같은 런타임 조건에서 돈다.
 - 임시 업데이트 키(`key`, `key.pub`)와 그 공개 키를 넣은 시험 설정(`update-test.conf.json`, 업데이트 주소 `http://127.0.0.1:$PORT/latest.json`, 기본 포트 18765).
@@ -88,7 +88,7 @@ pnpm test:e2e
 - 화면 없이 볼 수 있는 것은 요청 기록이다: `TOTE_BACKGROUND=1` 로 띄우면 5초 뒤 `server.log` 에 `GET /latest.json` 이 한 줄 생기고, settings.json 에 `"updates": {"autoCheck": false}` 를 넣고 띄우면 생기지 않는다.
 - 설치 자체(받기·서명 확인·번들 바꿔 넣기)는 창 없이 볼 수 있다. 서버가 떠 있는 동안 `tauri::test::mock_builder()` 로 만든 앱에 같은 업데이터 설정(`plugins.updater`)을 주고 `updater_builder().executable_path("$W/Applications/tote-updatetest.app/Contents/MacOS/tote")` 로 `check()`·`download_and_install()` 을 부르는 작은 프로그램(저장소 밖 임시 폴더의 `cargo` 프로젝트, `tauri` 는 `test` 기능, 판은 `Cargo.lock` 과 같게)을 돌린다. 맞는 결과: 번들 파일 이름은 `tote-updatetest.app` 그대로, 내용은 새 판(`CFBundleName` `Tote Notes Updatetest`), `bin/tote` 링크가 새 번들의 스크립트로 `--help` 를 낸다. 시험 버전이 루트 버전과 같으면 `version_comparator(|_, _| true)` 로 비교를 건너뛴다.
 - 창을 띄우지 않고 앱의 코드 그대로 「낮은 버전 → 시험 버전 → 정식 버전」 을 돌릴 수 있다. `dist` 를 임시 폴더에 복사해 `index.html` 에 버튼을 누르는 스크립트를 더하고, `{"build": {"frontendDist": "<그 폴더>", "beforeBuildCommand": ""}}` 를 `EXTRA_CONFIG` 로 준 뒤 `TOTE_BACKGROUND=1` 로 띄운다. 창은 화면에 올라오지 않지만 페이지는 돈다. 보이지 않는 페이지의 `setTimeout` 은 WebKit 이 크게 늦추므로, 기다림은 `invoke` 왕복을 되풀이해 만든다. 스크립트가 본 글은 `window.__TAURI_INTERNALS__.invoke("patch_settings", …)` 로 그 자료 폴더의 settings.json 에 남길 수 있다.
-- 질문·진행 문구·다시 시작·셸 명령 링크가 새 판으로 이어지는지는 창이 있어야 보인다. 사람이나 화면 워커가 찍힌 명령으로 띄워 확인한다.
+- 질문·진행 문구·다시 시작·셸 명령 링크가 새 판으로 이어지는지는 창이 있어야 보인다. 사람이 화면을 써도 된다고 한 때에 에이전트가 찍힌 명령으로 띄워 확인한다. 사람은 시험 채널로 받은 버전에서 본다.
 
 ## vitest 의 실행 개수는 `pnpm test` 의 `Tests` 줄로 센다
 

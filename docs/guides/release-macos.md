@@ -147,7 +147,9 @@ git push origin v<버전>       # 태그 하나만 민다(git push --tags 를 �
 
 ## 시험 버전 내기
 
-사람이 실제 앱으로 확인할 버전은 `vX.Y.Z-preview.N` 태그로 낸다. 식별자, 서명, 공증, 파일 다섯이 정식과 같고 릴리스만 prerelease 다. 그래서 Latest 를 가져가지 않고, 설정의 「업데이트 채널」 이 「시험」 인 앱만 받는다. `X.Y.Z` 는 **다음에 낼** 정식 버전이다.
+사람이 실제 앱으로 확인할 버전은 `vX.Y.Z-preview.N` 태그로 낸다. 식별자, 서명, 공증, 파일 다섯이 정식과 같고 릴리스만 prerelease 다. 그래서 Latest 를 가져가지 않고, 설정의 「업데이트 채널」 이 「시험」 인 앱만 받는다. `X.Y.Z` 는 **다음에 낼** 정식 버전이다. 까닭과 나머지 규칙은 `docs/guideline/github-release/macos/04-channels.md`.
+
+**시험 버전은 묻지 않고 낸다.** 주인이 맡긴 변경을 실제 앱으로 확인받을 때이고 CI 가 통과한 커밋일 때다. 하나라도 아니면 묻는다. 정식은 시험 버전을 확인받았어도 매번 묻는다(`docs/guideline/github-release/00-release-flow.md`).
 
 1. 위 「버전 올리고 릴리스하기」 의 명령을 그대로 하되 버전을 `X.Y.Z-preview.N` 으로 준다. CHANGELOG 의 `Unreleased` 와 번역본의 `source:` 줄은 정식을 낼 때까지 그대로 둔다. 시험 버전에만 있는 것은 `Unreleased` 끝의 「In the previews only」 에 적는다.
    ```bash
@@ -159,8 +161,14 @@ git push origin v<버전>       # 태그 하나만 민다(git push --tags 를 �
    ```bash
    curl -fsSL https://github.com/jang2162/tote-notes/releases/latest/download/latest.json | grep '"version"'   # 앞선 정식 버전
    ```
+   내려받은 앱의 서명 요구 조건이 직전 정식 버전의 앱과 같은지도 본다. 다르면 받은 사람의 권한이 풀린다.
 4. 릴리스 글 맨 앞에 앱 자료의 형식이 바뀌는지, 직전 정식 버전이 그 자료를 여는지 적는다.
-5. 확인이 끝나면 **그 커밋 위에** 버전 커밋만 더해 정식 `X.Y.Z` 를 낸다. 그 커밋에서 CHANGELOG 의 `Unreleased` 를 `X.Y.Z` 로 바꾼다. 「In the previews only」 가 있으면 지우고, 정식에도 들어간 것은 「Changed」 로 옮긴다. 다른 변경이 들어갔으면 무엇이 더 들어갔는지 알린다.
+5. 확인을 부탁하는 글에 순서를 적는다: 「업데이트 채널」 을 「시험」 으로 바꾼다 → 메뉴 막대의 **Tote Notes › 업데이트 확인…** 을 누른다 → **Tote Notes 정보** 가 `X.Y.Z-preview.N` 인지 본다. 에이전트가 확인하지 못한 것을 볼 것의 맨 앞에 둔다.
+6. 답을 받으면 그 컴퓨터에 설치된 버전부터 읽는다. 채널을 바꾸지 않고 업데이트하면 정식 버전을 보고 답한 것이다. 다르면 다른 기기에서 봤는지 묻고, 확인되기 전에는 정식을 내지 않는다.
+   ```bash
+   defaults read "/Applications/Tote Notes.app/Contents/Info.plist" CFBundleShortVersionString
+   ```
+7. 확인이 끝나고 정식을 내도 된다는 답을 받으면 **그 커밋 위에** 버전 커밋만 더해 정식 `X.Y.Z` 를 낸다. 그 커밋에서 CHANGELOG 의 `Unreleased` 를 `X.Y.Z` 로 바꾼다. 「In the previews only」 가 있으면 지우고, 정식에도 들어간 것은 「Changed」 로 옮긴다. 다른 변경이 들어갔으면 정식을 물을 때 무엇이 더 들어갔는지 알리고, 앱의 동작이 바뀌었으면 시험 버전을 한 번 더 내는 쪽을 권한다.
 
 - **채널이 없는 버전(0.10.0 까지)은 시험 버전을 보지 못한다.** 채널이 든 첫 버전을 시험 버전으로 내면 그 DMG 를 한 번 「응용 프로그램」 에 덮어 설치하고 설정에서 「시험」 을 고른다. 식별자와 서명이 같아 권한과 자료는 그대로다.
 - **앱 자료의 형식을 바꾸는 변경은 바꾸기 전에 복사본을 남긴다.** 지금 앱은 자료 형식을 바꾸는 단계가 없다. 데이터베이스가 없고, `settings.json` 의 모르는 필드는 옛 버전이 저장해도 남으며(`Unknown`, `src-tauri/src/appdata.rs`), 다른 파일의 `version` 은 모두 1 이다. 그 숫자를 올리거나 옛 버전이 못 읽는 모양으로 쓰는 변경은 같은 커밋에서 복사본을 더한다: 이름에 바꾸기 전의 버전, 최근 몇 개만, 복사가 실패하면 바꾸지 않고 멈춘다.
