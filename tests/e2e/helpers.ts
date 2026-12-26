@@ -16,7 +16,7 @@ import {
   type PaneSession,
   type SessionNode,
 } from "../../src/core/session";
-import type { ReactPart } from "../../src/ui/react-parts";
+import { REACT_PARTS, type ReactPart } from "../../src/ui/react-parts";
 
 /** Opens the app on the fake backend seeded with `patch`. The seed is written once per test, so
  * reloading keeps the fake's data — that is how these specs simulate a restart. */
@@ -359,7 +359,7 @@ export async function flip(panel: Locator, name: string): Promise<void> {
 
 /** Whether this run draws `part` with React (`TOTE_REACT_PARTS`), for what looks different there. */
 export const drawnWithReact = (part: ReactPart): boolean =>
-  (process.env.TOTE_REACT_PARTS ?? "").split(",").includes(part);
+  (process.env.TOTE_REACT_PARTS?.split(",") ?? REACT_PARTS).includes(part);
 
 /** What `button` says of itself when pointed at: its title, or the tooltip of React's. */
 export async function expectHint(button: Locator, text: string): Promise<void> {

@@ -22,7 +22,7 @@ async function chooseBackend(): Promise<{ backend: Backend; fake: boolean }> {
 void (async () => {
   const { backend, fake } = await chooseBackend();
   const parts = reactParts();
-  // Read only when a part is on: React and `@develma/ui` are no part of the page otherwise.
+  // Read only when a part is on: the plain screens stand without React and `@develma/ui`.
   const screens = parts.size > 0 ? (await import("./ui-react")).reactScreens(parts) : undefined;
   const app = new AppController(document.body, backend, screens);
   // `undoDepth` is the app's own copy of the module: a copy the page imported apart would look

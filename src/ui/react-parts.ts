@@ -1,7 +1,6 @@
-/** The parts drawn with React, all off unless named (react design spec 「스위치」). */
+/** The parts drawn with React, all of them unless some are named (react design spec 「스위치」). */
 export type ReactPart = "settings" | "tabs" | "dialogs" | "quick" | "lists" | "bars" | "sidebar";
 
-/** Every one: a preview turns them all on (scripts/react-parts.ts). */
 export const REACT_PARTS: readonly ReactPart[] = [
   "settings",
   "tabs",
@@ -20,7 +19,9 @@ export function parseReactParts(text: string | null | undefined): Set<ReactPart>
   return new Set(REACT_PARTS.filter((part) => named.includes(part)));
 }
 
-/** What the page's storage says, else what the build was made with (`VITE_REACT_PARTS`). */
+/** What the page's storage says, else what the build was made with (`VITE_REACT_PARTS`), else every
+ * part. An empty name is none: the plain screens. No release names any, and nothing in the app
+ * writes the storage. */
 export function reactParts(): Set<ReactPart> {
   let stored: string | null = null;
   try {
@@ -28,5 +29,6 @@ export function reactParts(): Set<ReactPart> {
   } catch {
     // No storage to read: as built.
   }
-  return parseReactParts(stored ?? import.meta.env.VITE_REACT_PARTS);
+  const named = stored ?? import.meta.env.VITE_REACT_PARTS;
+  return named == null ? new Set(REACT_PARTS) : parseReactParts(named);
 }

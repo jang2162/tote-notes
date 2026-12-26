@@ -93,6 +93,13 @@ describe("the release config", () => {
     expect(gate("none none ")).toBe(1);
   });
 
+  it("builds a preview and a stable version with the same screens", () => {
+    // Which parts React draws is the code's to say (src/ui/react-parts.ts), whatever the version.
+    const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
+    for (const path of [".github/workflows/release-macos.yml", "package.json"])
+      expect(read(path), path).not.toContain("REACT_PARTS");
+  });
+
   it("publishes a preview as a prerelease that leaves the latest release alone", () => {
     const workflow = readFileSync(join(ROOT, ".github/workflows/release-macos.yml"), "utf8");
     const step = /- name: 릴리스 공개\n[^]*? {8}run: \|\n((?: {10}.*\n|\n)+)/.exec(workflow)![1];

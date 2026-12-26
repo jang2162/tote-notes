@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parseReactParts } from "./react-parts";
 
 describe("parseReactParts", () => {
-  it("draws nothing with React unless named", () => {
+  it("takes a name it does not know, or none, for no part", () => {
     for (const text of [null, undefined, "", " ", "on", "true", "Settings"])
       expect(parseReactParts(text)).toEqual(new Set());
   });

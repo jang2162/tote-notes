@@ -10,6 +10,7 @@ What changed for people who use Tote Notes. Dates are those of the GitHub releas
 
 ### Changed
 
+- The screens are drawn anew: the settings, the tabs, the dialogs, quick open, the controls of the memo list and the trash, the sidebar's buttons and the status bar. The memos and settings are the same ones.
 - The words on the screen, in the menus, in the errors and in `tote --help` follow one set of terms: splitting is 분할, moving is 이동, bringing back is 복원 and a setting's default is 초기화. An error says what did not happen, then why, then what to do.
 - A question that cannot be undone names what goes, with the warning on its own line, and its button says what it does.
 - The shortcuts that cannot be changed go by the names the menus have: 잘라내기, 복사, 가리기. Redo is 다시 실행 and select all is 모두 선택.
@@ -22,10 +23,6 @@ What changed for people who use Tote Notes. Dates are those of the GitHub releas
 - The menu bar is in Korean throughout, with the items macOS adds to it.
 - An installed extension's name and its remove button in the settings stay on one line, and the choice of which extension wins sits beside its button.
 - The buttons at the foot of a dialog look off while they are, as during an update's download.
-
-### In the previews only
-
-- The screens drawn anew are on: the settings, the tabs, the dialogs, quick open, the controls of the memo list and the trash, the sidebar's buttons and the status bar. The memos and settings are the same ones, and a stable version shows the screens as they were.
 
 ## 0.10.0 - 2026-12-21
 
