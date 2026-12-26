@@ -74,6 +74,20 @@ export async function ready(page: Page): Promise<void> {
   await page.waitForFunction(() => window.__tote?.ready === true);
 }
 
+/** What the pop-up menus of `page` pick from now on. Kept in the page, not in the fake's data: the
+ * windows of one context share that through `localStorage`, and another window's save, of a copy
+ * read before the pick, takes the pick out again. */
+export function pickMenu(page: Page, id: string | null): Promise<void> {
+  return page.evaluate((id) => {
+    const { backend } = window.__tote;
+    const show = Object.getPrototypeOf(backend).showPopupMenu as typeof backend.showPopupMenu;
+    backend.showPopupMenu = async (...args) => {
+      await show.apply(backend, args);
+      return id;
+    };
+  }, id);
+}
+
 /** Opens memo 장보기 (우유) on the fake backend seeded with `seed`. */
 export async function openShopping(page: Page, seed: Partial<FakeData> = {}): Promise<void> {
   await start(page, { memos: { a: fakeMemo("장보기.md", "우유") }, ...seed });

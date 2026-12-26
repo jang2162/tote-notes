@@ -23,6 +23,7 @@ import {
   startWindows,
   typeWhileChangedElsewhere,
   writesSettled,
+  pickMenu,
 } from "./helpers";
 
 // The memo trash (spec 2026-11-01 「휴지통으로 옮기기」) on the fake backend: what goes into
@@ -38,19 +39,6 @@ const lastMenu = (page: Page) =>
 const trash = (page: Page) => page.evaluate(() => window.__tote.backend.data.trash ?? {});
 const trashedText = (page: Page, id: string) =>
   page.evaluate((memo) => window.__tote.backend.trashedText(memo), id);
-
-/** What the next pop-up menu of the windows of `page`'s context picks. Stored at once: the windows
- * share the fake's data, and another window's write would otherwise read over a change only in
- * this page's memory. */
-const pick = (page: Page, id: string | null) =>
-  page.evaluate(
-    ([id, key]) => {
-      const { backend } = window.__tote;
-      backend.data.popupMenuPick = id;
-      localStorage.setItem(key, JSON.stringify(backend.data));
-    },
-    [id, FAKE_STORAGE_KEY] as const,
-  );
 
 /** Opens 장보기 (우유) with the cursor after 우유 and types behind it. */
 async function typeInto(page: Page, seed: Parameters<typeof start>[1] = {}): Promise<void> {
@@ -154,7 +142,7 @@ test("trashing a memo open in another window saves it there and closes its tab",
   await first.clock.pauseAt(Date.now() + 60_000);
   await first.evaluate(() => window.__tote.app.view.dispatch({ selection: { anchor: 2 } }));
   await first.keyboard.insertText(" 계란");
-  await pick(second, "trash");
+  await pickMenu(second, "trash");
   expect(await first.evaluate(() => window.__tote.backend.memoText("a"))).toBe("우유");
   await row(second, "장보기").click({ button: "right" });
   await expect(first.locator(TAB)).toHaveCount(0);
@@ -351,7 +339,7 @@ test("another window's trash change shows here", async ({ context }) => {
   await trashButton(first).click();
   await expect(first.locator(".trash-none")).toBeVisible();
   const second = await openWindow(context, "ws-2");
-  await pick(second, "trash");
+  await pickMenu(second, "trash");
   await row(second, "장보기").click({ button: "right" });
   await expect(trashNames(first)).toHaveText(["장보기"]);
   await expect(first.locator(".trash-heading")).toHaveText("휴지통 1");
@@ -359,7 +347,7 @@ test("another window's trash change shows here", async ({ context }) => {
   await expectHint(trashButton(second), "휴지통 (1개)");
 
   await trashButton(second).click();
-  await pick(second, "restore");
+  await pickMenu(second, "restore");
   await trashRow(second, "장보기").click({ button: "right" });
   await expect(first.locator(".trash-none")).toBeVisible();
   await expectHint(trashButton(first), "휴지통 (0개)");
@@ -638,7 +626,7 @@ test("a memo restored in another window turns the tab here into the memo", async
   await expect(first.locator(TRASHED_TAB)).toHaveCount(1);
   const second = await openWindow(context, "ws-2");
   await trashButton(second).click();
-  await pick(second, "restore");
+  await pickMenu(second, "restore");
   await trashRow(second, "회의록").click({ button: "right" });
   await expect(first.locator(TRASHED_TAB)).toHaveCount(0);
   await expect(first.locator(ACTIVE_TITLE)).toHaveText("회의록");

@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { FAKE_STORAGE_KEY, fakeFile, fakeMemo, type FakeData } from "../../src/backend/fake";
+import { fakeFile, fakeMemo, type FakeData } from "../../src/backend/fake";
 import type { WorkspaceInfo } from "../../src/backend/types";
 import {
   ACTIVE_TAB,
@@ -18,6 +18,7 @@ import {
   startWindows,
   typeWhileChangedElsewhere,
   writesSettled,
+  pickMenu,
 } from "./helpers";
 
 // Finder, the clipboard, a memo copied or moved to another workspace, and a workspace renamed or
@@ -333,14 +334,7 @@ test("a memo open in another window is saved and closed there, then moved", asyn
   await first.clock.pauseAt(Date.now() + 60_000);
   await first.evaluate(() => window.__tote.app.view.dispatch({ selection: { anchor: 2 } }));
   await first.keyboard.insertText(" 빨래");
-  await second.evaluate(
-    ([id, key]) => {
-      const { backend } = window.__tote;
-      backend.data.popupMenuPick = id;
-      localStorage.setItem(key, JSON.stringify(backend.data));
-    },
-    ["move-to:/fake/가계부", FAKE_STORAGE_KEY] as const,
-  );
+  await pickMenu(second, "move-to:/fake/가계부");
   await row(second, "할 일").click({ button: "right" });
   await expect(first.locator(TAB)).toHaveCount(0);
   await expect(row(first, "할 일")).toHaveCount(0);
