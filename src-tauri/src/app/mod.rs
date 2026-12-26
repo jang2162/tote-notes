@@ -2907,6 +2907,52 @@ mod tests {
     }
 
     #[test]
+    fn two_windows_saving_at_once_lose_nothing_of_each_other() {
+        let dir = tempfile::tempdir().unwrap();
+        let core = core(dir.path());
+        let w1 = open(&core, "가");
+        let path = core.path_of(&w1).unwrap();
+        let windows = [w1, attach(&core, &path)];
+        let ids: Vec<String> = windows
+            .iter()
+            .map(|label| {
+                let workspace = core.workspace(label).unwrap();
+                let id = lock(&workspace).create_memo("md", b"").unwrap().id;
+                let tab = TabRef::Memo { id: id.clone() };
+                assert_eq!(core.claim_tabs(label, &[tab]).unwrap(), vec![Ok(())]);
+                id
+            })
+            .collect();
+        std::thread::scope(|scope| {
+            for (label, id) in windows.iter().zip(&ids) {
+                let core = &core;
+                scope.spawn(move || {
+                    for n in 0..100 {
+                        let workspace = core.workspace_to_change(label).unwrap();
+                        let text = format!("{label} {n}");
+                        lock(&workspace).write_memo(id, text.as_bytes()).unwrap();
+                        lock(&workspace).retitle_memo(id, &text).unwrap();
+                        core.set_layout(label, json!({"focusedPane": n})).unwrap();
+                    }
+                });
+            }
+        });
+        // Read as the next launch reads it: the files, the index and the session.
+        let mut again = Workspace::open(&path).unwrap();
+        for (label, id) in windows.iter().zip(&ids) {
+            let text = format!("{label} 99");
+            assert_eq!(again.read_memo(id).unwrap(), text.as_bytes());
+            let memos = again.list_memos().unwrap();
+            let memo = memos.iter().find(|memo| memo.id == *id).unwrap();
+            assert_eq!(memo.file, format!("{text}.md"));
+        }
+        assert_eq!(
+            layouts(&core, &path),
+            vec![json!({"focusedPane": 99}), json!({"focusedPane": 99})]
+        );
+    }
+
+    #[test]
     fn closing_one_of_two_windows_drops_its_layout() {
         let dir = tempfile::tempdir().unwrap();
         let core = core(dir.path());
