@@ -1,4 +1,4 @@
-<!-- source: README.md @ v0.10.0 -->
+<!-- source: README.md @ v0.11.0 -->
 <p align="center"><a href="README.md">English</a> | <b>한국어</b></p>
 
 <p align="center"><img src="docs/manual/images/logo.svg" width="96" height="96" alt="Tote Notes 로고"></p>
