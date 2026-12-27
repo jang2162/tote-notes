@@ -34,7 +34,7 @@ export const CHANNEL_OPTIONS: [UpdateChannel, string][] = [
   ["preview", "시험"],
 ];
 export const CHANNEL_NOTE =
-  "시험을 선택하면 출시 전 버전도 받습니다. 정식으로 바꾸면 더 높은 정식 버전이 나올 때까지 지금 버전을 사용합니다.";
+  "시험을 선택하면 출시 전 버전도 받습니다. 정식으로 바꾸면 더 높은 정식 버전이 나올 때까지 현재 버전을 사용합니다.";
 
 export type SettingsSection = "general" | "workspaces" | "appearance" | "shortcuts" | "extensions";
 

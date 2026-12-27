@@ -4,6 +4,10 @@ What changed for people who use Tote Notes. Dates are those of the GitHub releas
 
 ## Unreleased
 
+### Changed
+
+- The words under 업데이트 채널 in the settings call the version you have 현재 버전, as the update dialog does.
+
 ### Fixed
 
 - Changing the update channel while an update is being downloaded no longer installs that update. The new channel is checked instead, if checking at launch is on.
