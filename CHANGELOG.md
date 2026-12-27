@@ -9,6 +9,7 @@ What changed for people who use Tote Notes. Dates are those of the GitHub releas
 - Changing the update channel while an update is being downloaded no longer installs that update. The new channel is checked instead, if checking at launch is on.
 - The update button goes away when an update of the channel you left could not be downloaded or installed.
 - The update dialog installs only the version it names. If another one was found since, it asks about that one.
+- What the app prints to the terminal no longer holds the whole of a web address it was asked to open, or the signature in the address of a download that failed.
 
 ## 0.11.0 - 2026-12-26
 
