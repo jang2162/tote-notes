@@ -1,0 +1,19 @@
+# 이 앱의 화면을 Capturebound 에 올릴 때의 크기와 이름이다. 찍는 것은 tests/captures/screens.spec.ts 다.
+profiles:
+  - { key: window-1100, viewport: { width: 1100, height: 760 }, scale: 2 }
+screens:
+  - { key: main, name: 메모 }
+  - { key: preview, name: 마크다운 미리보기 }
+  - { key: quick-open, name: 빠른 열기 }
+  - { key: search, name: 워크스페이스 검색 }
+  - { key: find, name: 찾기 }
+  - { key: switcher, name: 워크스페이스 전환 }
+  - { key: trash, name: 휴지통 }
+  - { key: versions, name: 이전 버전 }
+  - { key: conflict, name: 다른 앱에서 수정한 파일 }
+  - { key: update, name: 업데이트 }
+  - { key: settings/general, name: 설정 · 일반 }
+  - { key: settings/workspaces, name: 설정 · 워크스페이스 }
+  - { key: settings/appearance, name: 설정 · 모양 }
+  - { key: settings/shortcuts, name: 설정 · 단축키 }
+  - { key: settings/extensions, name: 설정 · 확장 }

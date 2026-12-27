@@ -41,3 +41,4 @@
 | 앱 아이콘·메뉴 막대 아이콘·파비콘을 바꿀 때                                                                                                                | `docs/guides/development.md` 「앱 아이콘은 원본 SVG 를 고치고 …」 절                      |
 | 앱 명령(메뉴·단축키)이나 편집기 키맵의 명령을 더하거나 뺄 때                                                                                               | `docs/guides/development.md` 「앱 명령을 더하면 …」·「편집기 명령의 이름은 …」 절         |
 | `@codemirror/view` 를 올리거나 그 패치를 고칠 때                                                                                                           | `docs/guides/development.md` 「`@codemirror/view` 는 패치해서 쓴다 …」 절                 |
+| 화면을 찍어 Capturebound 에 올리거나, 캡처 스크립트(`tests/captures`)나 `capturebound.yaml` 을 고칠 때                                                     | `docs/guides/captures.md`                                                                 |

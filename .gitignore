@@ -25,6 +25,8 @@ node_modules/
 /playwright-report/
 /tests/measure/results/
 perf-fixtures/
+# 찍은 화면과 받아 둔 피드백 (docs/guides/captures.md)
+/temp/
 # MCP 서버 설정 — 작업자마다 로컬로 고르는 파일
 /.mcp.json
 /.mcp.json.bak
