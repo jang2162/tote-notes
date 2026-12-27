@@ -96,7 +96,7 @@ test("a change of channel takes the button of the update found on the old one do
 });
 
 const GONE =
-  "업데이트 채널이 바뀌어 Tote Notes 0.2.0 버전을 설치하지 않았습니다. 새 버전은 메뉴의 ‘업데이트 확인…’에서 확인하세요.";
+  "업데이트 채널이 변경되어 Tote Notes 0.2.0 버전을 설치하지 않았습니다. 새 버전은 메뉴의 ‘업데이트 확인…’에서 확인하세요.";
 const install = (page: Page) => page.getByRole("button", { name: "업데이트하고 다시 시작" });
 const pickPreview = (page: Page) =>
   page.evaluate(() => window.__tote.backend.patchSettings({ updatesChannel: "preview" }));

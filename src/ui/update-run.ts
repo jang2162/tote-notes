@@ -166,7 +166,7 @@ export function stageView(offer: UpdateOffer, stage: Stage): StageView {
       });
     case "gone":
       return say(
-        `업데이트 채널이 바뀌어 Tote Notes ${offer.version} 버전을 설치하지 않았습니다. 새 버전은 메뉴의 ‘업데이트 확인…’에서 확인하세요.`,
+        `업데이트 채널이 변경되어 Tote Notes ${offer.version} 버전을 설치하지 않았습니다. 새 버전은 메뉴의 ‘업데이트 확인…’에서 확인하세요.`,
         { ...close, primary: true },
       );
     case "installed":
