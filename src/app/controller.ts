@@ -346,6 +346,9 @@ export class AppController implements DocHost, PaneHost {
   private shortcuts: ShortcutTable | null = null;
   /** The font the editors were last given (`fontEffect`). */
   private appliedFont: EditorFont | null = null;
+  /** The editor settings the open tabs have. */
+  private appliedEditor: EditorSettings = DEFAULT_EDITOR_SETTINGS;
+  private settingsReads = 0;
   /** The editors' bindings for the app shortcuts that are editor keys too (`menuKeymap`). */
   private menuKeys: KeyBinding[] = [];
   private readonly configListeners = new Set<() => void>();
@@ -773,6 +776,7 @@ export class AppController implements DocHost, PaneHost {
     );
     await this.loadRegistry();
     await Promise.all([this.loadSettings(), shortcutsRead]);
+    this.appliedEditor = this.settings.editor;
     this.applyEditorFont();
     // The rest of the editor settings are read as each tab's state is made (`extensions`).
     this.statusBar.setCharCount(this.settings.editor.charCount);
@@ -917,8 +921,11 @@ export class AppController implements DocHost, PaneHost {
 
   /** A failed read keeps what the editor has (or, at the start, the defaults). */
   private async loadSettings(): Promise<void> {
+    const mine = ++this.settingsReads;
     try {
-      this.settings = await this.backend.settings();
+      const settings = await this.backend.settings();
+      if (mine !== this.settingsReads) return;
+      this.settings = settings;
       this.memoList.setSort(this.settings.sidebar.sort);
       this.memoList.setPreview(this.settings.sidebar.preview);
     } catch (error) {
@@ -994,14 +1001,18 @@ export class AppController implements DocHost, PaneHost {
 
   /** Settings or extensions changed (this window's settings screen or another's). */
   private async onConfigChanged(): Promise<void> {
-    const before = this.settings.editor;
-    const [, shortcuts] = await Promise.all([this.loadSettings(), this.loadShortcuts()]);
+    const shortcutsRead = this.loadShortcuts();
+    await this.loadSettings();
+    // As the editors have them, not as they were when this read began: another change's read may
+    // have been applied since.
+    const before = this.appliedEditor;
+    this.appliedEditor = this.settings.editor;
     this.applyEditorFont();
     this.applyEditorBasics(before);
     if (this.settings.editor.lineNumbers !== before.lineNumbers) {
       for (const doc of this.docs) this.reconfigureLineNumbers(doc);
     }
-    if (shortcuts) this.shortcutsChanged();
+    if (await shortcutsRead) this.shortcutsChanged();
     await this.loadRegistry();
     // An extension may have been reinstalled, replaced, removed or switched: what was read from
     // its files is stale, so every open tab reads its language again. Theme and root changes

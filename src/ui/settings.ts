@@ -100,11 +100,25 @@ export function openSettings(options: SettingsOptions): Promise<void> {
     const fail = (error: unknown) => {
       status.textContent = describeError(error);
     };
+    let reads = 0;
+    let changing = 0;
+    /** Makes a change of what `refresh` reads, as `SettingsStore.change` does: a read from before it
+     * is dropped, and they are read again once the last change is answered. */
+    const change = async (send: () => Promise<void>): Promise<void> => {
+      changing++;
+      reads++;
+      try {
+        await send();
+      } finally {
+        // A task later, so a field whose save failed has its saved value back first.
+        if (--changing === 0) setTimeout(() => void refresh());
+      }
+    };
     // Only the field changed here is sent: a switch flipped a moment ago, or another window's
     // settings screen saving its own field, stays as the backend has it.
     const save = async (patch: SettingsPatch): Promise<boolean> => {
       try {
-        await backend.patchSettings(patch);
+        await change(() => backend.patchSettings(patch));
         status.textContent = "";
         return true;
       } catch (error) {
@@ -386,7 +400,8 @@ export function openSettings(options: SettingsOptions): Promise<void> {
             const enabled = h("input", { type: "checkbox", checked: ext.enabled, title: "활성" });
             enabled.addEventListener(
               "change",
-              () => void backend.setExtensionEnabled(ext.id, enabled.checked).catch(fail),
+              () =>
+                void change(() => backend.setExtensionEnabled(ext.id, enabled.checked)).catch(fail),
             );
             const remove = h("button", { textContent: "제거" });
             remove.addEventListener("click", async () => {
@@ -405,12 +420,15 @@ export function openSettings(options: SettingsOptions): Promise<void> {
     };
 
     const refresh = async () => {
+      if (changing > 0) return;
+      const mine = ++reads;
       try {
         const [current, registry, roots] = await Promise.all([
           backend.settings(),
           backend.extensionRegistry(),
           backend.workspaceRoots(),
         ]);
+        if (mine !== reads) return;
         sync(rootInput, current.workspaceRoot ?? "");
         rootInput.placeholder = roots.defaultShown;
         lineNumbers.checked = current.editor.lineNumbers;
@@ -436,7 +454,7 @@ export function openSettings(options: SettingsOptions): Promise<void> {
         )!.checked = true;
         renderExtensions(registry);
       } catch (error) {
-        fail(error);
+        if (mine === reads) fail(error);
       }
     };
     onConfigChanged(() => void refresh());

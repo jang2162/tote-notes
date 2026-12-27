@@ -28,12 +28,16 @@ export interface SettingsState {
 /** What the settings screen shows of the backend's settings, and the saves it makes. */
 export class SettingsStore extends Store<SettingsState> {
   private reads = 0;
+  /** Changes sent and not answered yet. */
+  private changing = 0;
 
   constructor(private readonly backend: Backend) {
     super({ loaded: null, trashDays: TRASH_DAYS_DEFAULT, problem: null, errors: {} });
   }
 
+  /** While a change is on its way nothing is read: `change` reads once the last is answered. */
   async read(): Promise<void> {
+    if (this.changing > 0) return;
     const mine = ++this.reads;
     try {
       const [settings, registry, roots] = await Promise.all([
@@ -71,13 +75,26 @@ export class SettingsStore extends Store<SettingsState> {
     }
   }
 
+  /** `attempt` for a change of what `read` reads. A read under way is dropped: it may be from before
+   * the change, and a field given that older value back takes the same value typed again for one
+   * saved already, and does not send it. */
+  async change(row: RowId, change: () => Promise<unknown>): Promise<boolean> {
+    this.changing++;
+    this.reads++;
+    const ok = await this.attempt(row, change);
+    // A task later: the field learns first that its save failed, or the read would take the value
+    // still in it for the saved one and put the old one in its place.
+    if (--this.changing === 0) setTimeout(() => void this.read());
+    return ok;
+  }
+
   /** Saves only the field changed here: a switch flipped a moment ago, or another window's settings
    * screen saving its own field, stays as the backend has it. */
   async save(row: RowId, patch: SettingsPatch): Promise<boolean> {
     const before = this.get().trashDays;
     const days = patch.trashRetentionDays;
     if (typeof days === "number") this.set({ trashDays: days });
-    const ok = await this.attempt(row, () => this.backend.patchSettings(patch));
+    const ok = await this.change(row, () => this.backend.patchSettings(patch));
     if (!ok && this.get().trashDays === days) this.set({ trashDays: before });
     return ok;
   }

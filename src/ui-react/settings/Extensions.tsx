@@ -17,7 +17,7 @@ function ExtensionRow({ ext, backend }: { ext: ExtensionSummary; backend: Backen
   const { store, state } = useSettings();
   const confirm = useConfirm();
   const [enabled, setEnabled] = usePicked(ext.enabled, (on) =>
-    store.attempt(ext.id, () => backend.setExtensionEnabled(ext.id, on)),
+    store.change(ext.id, () => backend.setExtensionEnabled(ext.id, on)),
   );
   const remove = async () => {
     const sure = await confirm({
