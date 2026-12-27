@@ -59,7 +59,7 @@ impl CliRequest {
             match url.to_file_path() {
                 Ok(path) if path.is_dir() => request.notices.push(folder_refused(&path)),
                 Ok(path) => request.files.push(path),
-                Err(()) => eprintln!("tote: 파일이 아닌 주소는 열 수 없습니다: {url}"),
+                Err(()) => eprintln!("tote: {}", address_refused(url)),
             }
         }
         request
@@ -83,6 +83,11 @@ impl CliRequest {
             }
         })
     }
+}
+
+/// For the log. The rest of the address can hold a password or a token.
+fn address_refused(url: &tauri::Url) -> String {
+    format!("파일이 아닌 주소는 열 수 없습니다: {}", url.scheme())
 }
 
 #[derive(Debug, PartialEq)]
@@ -304,6 +309,17 @@ mod tests {
         let mut sent = CliRequest::opened(&[url(&dir.path().join("폴더"))]);
         sent = CliRequest::find_in([sent.to_arg()]).unwrap();
         assert!(sent.notices.is_empty());
+    }
+
+    #[test]
+    fn an_address_refused_is_logged_by_its_scheme_alone() {
+        let url = "https://someone:pass@example.com/diary?token=abc"
+            .parse()
+            .unwrap();
+        assert_eq!(
+            address_refused(&url),
+            "파일이 아닌 주소는 열 수 없습니다: https"
+        );
     }
 
     #[test]

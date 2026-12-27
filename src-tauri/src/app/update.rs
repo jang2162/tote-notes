@@ -424,11 +424,15 @@ pub fn install_failure_words(err: &Error) -> String {
 }
 
 /// The plugin's own words for the log. A file error can name a path with the person's name in it:
-/// only its kind is kept.
+/// only its kind is kept. The address of a download is signed in its query, which is left out.
 pub fn failure_log(err: &Error) -> String {
     match err {
         Error::Io(io) => format!("file error: {}", io.kind()),
         Error::PreviousAppNotRestored(_) => "the previous app was not put back".into(),
+        Error::Reqwest(failed) => match failed.url().and_then(|url| url.query()) {
+            Some(query) => err.to_string().replace(query, "…"),
+            None => err.to_string(),
+        },
         _ => err.to_string(),
     }
 }
@@ -972,6 +976,21 @@ mod tests {
         assert!(err.is_timeout(), "{err:?}");
         assert!(started.elapsed() < Duration::from_secs(10));
         assert!(failure_words(&Error::Reqwest(err)).contains("네트워크"));
+    }
+
+    /// GitHub sends a download on to an address signed in its query.
+    #[test]
+    fn the_log_keeps_no_query_of_an_address() {
+        let signed = serve(vec![(Duration::ZERO, HEAD), (Duration::ZERO, b"abc")]);
+        let signed = format!("{signed}/tote.tar.gz?sig=secret&jwt=token");
+        let moved =
+            format!("HTTP/1.1 302 Found\r\nLocation: {signed}\r\nContent-Length: 0\r\n\r\n");
+        let url = serve(vec![(Duration::ZERO, moved.leak().as_bytes())]);
+        let err = download(&url, Duration::from_millis(300)).unwrap_err();
+        assert!(err.to_string().contains("sig=secret"), "{err}");
+        let log = failure_log(&Error::Reqwest(err));
+        assert!(!log.contains("secret") && !log.contains("token"), "{log}");
+        assert!(log.contains("/tote.tar.gz"), "{log}");
     }
 
     #[test]
