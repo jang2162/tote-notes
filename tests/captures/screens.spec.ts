@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { saveWebCapture } from "capturebound/web";
 
 import { fakeFile, fakeMemo, type FakeData, type FakeTrashed } from "../../src/backend/fake";
 import { menu, paneSession, settingsScreen, start } from "../e2e/helpers";
@@ -298,10 +299,8 @@ for (const [key, shot] of Object.entries(SHOTS)) {
         { intervals: [250], timeout: 15_000 },
       )
       .toBeGreaterThanOrEqual(2);
-    await page.screenshot({
-      path: `${OUT}/${key}~${PROFILE}.png`,
-      animations: "disabled",
-      caret: "hide",
-    });
+    const path = `${OUT}/${key}~${PROFILE}.png`;
+    await page.screenshot({ path, animations: "disabled", caret: "hide" });
+    await saveWebCapture(page, path);
   });
 }
