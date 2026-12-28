@@ -84,11 +84,11 @@ importers:
         specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.4)
       capturebound:
-        specifier: 0.3.1
-        version: 0.3.1
+        specifier: 0.5.0
+        version: 0.5.0
       capturebound-mcp:
-        specifier: 0.3.1
-        version: 0.3.1
+        specifier: 0.5.0
+        version: 0.5.0
       guideline-manage:
         specifier: ^0.30.0
         version: 0.30.0
@@ -112,10 +112,10 @@ importers:
         version: 6.0.3
       vite:
         specifier: ^8.3.3
-        version: 8.3.3(@types/node@24.19.1)
+        version: 8.3.3(@types/node@24.19.1)(yaml@2.9.1)
       vitest:
         specifier: ^5.0.3
-        version: 5.0.3(@types/node@24.19.1)(vite@8.3.3(@types/node@24.19.1))
+        version: 5.0.3(@types/node@24.19.1)(vite@8.3.3(@types/node@24.19.1)(yaml@2.9.1))
 
 packages:
 
@@ -799,13 +799,13 @@ packages:
     resolution: {integrity: sha512-+ys997U96po4Kx/ABpBCqhA9EuxJaQWDQg7295H4hBphv3IZg0boBKuwYpt4YXp6MZ5AmZQnU/tyMTlRpaSejg==}
     engines: {node: '>= 0.4'}
 
-  capturebound-mcp@0.3.1:
-    resolution: {integrity: sha512-xEZD36puB5Zg/2O5DbdQee6NcB7c01WR6SDbHGL0l3L056e4QThJcbxCqd8ImO1IYwltuEST0vYDVebIvw+jEw==}
+  capturebound-mcp@0.5.0:
+    resolution: {integrity: sha512-LeJmqFP0JHUhKwMFvPqqhj77r7YBov2OnbtY0DvqVhNAJHb31tAUe4g3E6fBXMo1lJaQ0pEaJt3oOB4lLBdRSA==}
     engines: {node: '>=22.16.0'}
     hasBin: true
 
-  capturebound@0.3.1:
-    resolution: {integrity: sha512-iwME8+OxhSa1Cca80DSLutTq82Btnoajlynp2CwFHZc0QPIQnCGA5sn+2Q1iMm/9r0XkALw2vbmHjJhJ1iBhbg==}
+  capturebound@0.5.0:
+    resolution: {integrity: sha512-guIQVRpQQSKzOYMIvgdnnbUiz9HO0fP8PGFFAZIyagncF/ZhIRS6qE6lHamNPVMu5XAebEUYzJ0u9gv4+vDWWA==}
     engines: {node: '>=22.16.0'}
     hasBin: true
 
@@ -1610,6 +1610,11 @@ packages:
     resolution: {integrity: sha512-0pfFzegeDWJHJIAmTLRP2DwHjdF5s7jo9tuztdQxAhINCdvS+3nGINqPd00AphqJR/0LhANUS6/+7SCb98YOfA==}
     engines: {node: '>=10'}
 
+  yaml@2.9.1:
+    resolution: {integrity: sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw==}
+    engines: {node: '>= 14.6'}
+    hasBin: true
+
   yargs-parser@22.0.0:
     resolution: {integrity: sha512-rwu/ClNdSMpkSrUb+d6BRsSkLUq1fmfsY6TOpYzTwvwkg1/NRG85KBy3kq++A8LKQwX6lsu+aWad+2khvuXrqw==}
     engines: {node: ^20.19.0 || ^22.12.0 || >=23}
@@ -2087,14 +2092,14 @@ snapshots:
 
   '@types/unist@3.0.3': {}
 
-  '@vitest/mocker@5.0.3(vite@8.3.3(@types/node@24.19.1))':
+  '@vitest/mocker@5.0.3(vite@8.3.3(@types/node@24.19.1)(yaml@2.9.1))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.0.3
       estree-walker: 3.0.3
       magic-string: 1.4.3
     optionalDependencies:
-      vite: 8.3.3(@types/node@24.19.1)
+      vite: 8.3.3(@types/node@24.19.1)(yaml@2.9.1)
 
   '@vitest/spy@5.0.3': {}
 
@@ -2152,7 +2157,7 @@ snapshots:
       call-bind-apply-helpers: 1.0.2
       get-intrinsic: 1.3.0
 
-  capturebound-mcp@0.3.1:
+  capturebound-mcp@0.5.0:
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.3(zod@4.6.7)
       zod: 4.6.7
@@ -2160,9 +2165,10 @@ snapshots:
       - '@cfworker/json-schema'
       - supports-color
 
-  capturebound@0.3.1:
+  capturebound@0.5.0:
     dependencies:
       commander: 15.1.0
+      yaml: 2.9.1
       zod: 4.6.7
 
   chai@6.3.0: {}
@@ -2824,7 +2830,7 @@ snapshots:
 
   vary@1.1.2: {}
 
-  vite@8.3.3(@types/node@24.19.1):
+  vite@8.3.3(@types/node@24.19.1)(yaml@2.9.1):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -2834,11 +2840,12 @@ snapshots:
     optionalDependencies:
       '@types/node': 24.19.1
       fsevents: 2.3.3
+      yaml: 2.9.1
 
-  vitest@5.0.3(@types/node@24.19.1)(vite@8.3.3(@types/node@24.19.1)):
+  vitest@5.0.3(@types/node@24.19.1)(vite@8.3.3(@types/node@24.19.1)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
-      '@vitest/mocker': 5.0.3(vite@8.3.3(@types/node@24.19.1))
+      '@vitest/mocker': 5.0.3(vite@8.3.3(@types/node@24.19.1)(yaml@2.9.1))
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
@@ -2849,7 +2856,7 @@ snapshots:
       tinybench: 6.2.1
       tinyexec: 1.3.1
       tinyglobby: 0.2.17
-      vite: 8.3.3(@types/node@24.19.1)
+      vite: 8.3.3(@types/node@24.19.1)(yaml@2.9.1)
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@types/node': 24.19.1
@@ -2873,6 +2880,8 @@ snapshots:
   wrappy@1.0.2: {}
 
   y18n@5.0.8: {}
+
+  yaml@2.9.1: {}
 
   yargs-parser@22.0.0: {}
 
