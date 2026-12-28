@@ -84,11 +84,11 @@ importers:
         specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.4)
       capturebound:
-        specifier: 0.5.0
-        version: 0.5.0
+        specifier: 0.5.1
+        version: 0.5.1
       capturebound-mcp:
-        specifier: 0.5.0
-        version: 0.5.0
+        specifier: 0.5.1
+        version: 0.5.1
       guideline-manage:
         specifier: ^0.30.0
         version: 0.30.0
@@ -799,13 +799,13 @@ packages:
     resolution: {integrity: sha512-+ys997U96po4Kx/ABpBCqhA9EuxJaQWDQg7295H4hBphv3IZg0boBKuwYpt4YXp6MZ5AmZQnU/tyMTlRpaSejg==}
     engines: {node: '>= 0.4'}
 
-  capturebound-mcp@0.5.0:
-    resolution: {integrity: sha512-LeJmqFP0JHUhKwMFvPqqhj77r7YBov2OnbtY0DvqVhNAJHb31tAUe4g3E6fBXMo1lJaQ0pEaJt3oOB4lLBdRSA==}
+  capturebound-mcp@0.5.1:
+    resolution: {integrity: sha512-UxzV38N9imIeUZOEiJVYNEWH+FxdKceTogqtM2kEoAlaUnEf1VBGTNUUnVWjtSQb8g1JSBf9K1JvSmVeg3RhKA==}
     engines: {node: '>=22.16.0'}
     hasBin: true
 
-  capturebound@0.5.0:
-    resolution: {integrity: sha512-guIQVRpQQSKzOYMIvgdnnbUiz9HO0fP8PGFFAZIyagncF/ZhIRS6qE6lHamNPVMu5XAebEUYzJ0u9gv4+vDWWA==}
+  capturebound@0.5.1:
+    resolution: {integrity: sha512-nNZXQIn+S2qVKgyivnomTrwHSYCcordDY5qdOfrGnmNgdDfxpfHkvQPvWtvuzCoh9Vizs+6A6gdx65nA7ePM3g==}
     engines: {node: '>=22.16.0'}
     hasBin: true
 
@@ -2157,7 +2157,7 @@ snapshots:
       call-bind-apply-helpers: 1.0.2
       get-intrinsic: 1.3.0
 
-  capturebound-mcp@0.5.0:
+  capturebound-mcp@0.5.1:
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.3(zod@4.6.7)
       zod: 4.6.7
@@ -2165,7 +2165,7 @@ snapshots:
       - '@cfworker/json-schema'
       - supports-color
 
-  capturebound@0.5.0:
+  capturebound@0.5.1:
     dependencies:
       commander: 15.1.0
       yaml: 2.9.1
