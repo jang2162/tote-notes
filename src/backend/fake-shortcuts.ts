@@ -25,6 +25,8 @@ export const FAKE_SHORTCUT_COMMANDS: Omit<ShortcutCommand, "current">[] = [
   { id: "close-window", label: "창 닫기", menu: "파일", default: "CmdOrCtrl+Shift+W" },
   { id: "open-workspace", label: "워크스페이스 열기…", menu: "파일", default: "CmdOrCtrl+Shift+O" },
   { id: "new-workspace", label: "새 워크스페이스…", menu: "파일", default: "CmdOrCtrl+Shift+N" },
+  { id: "find", label: "찾기…", menu: "편집", default: "CmdOrCtrl+F", yields: true },
+  { id: "replace", label: "바꾸기…", menu: "편집", default: "Alt+CmdOrCtrl+F", yields: true },
   {
     id: "toggle-sidebar",
     label: "사이드바 접기/펼치기",

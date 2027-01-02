@@ -5,6 +5,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use serde::Serialize;
+
 #[derive(Debug, PartialEq)]
 pub enum Installed {
     /// In the preferred folder, which shells have on PATH.
@@ -30,6 +32,41 @@ pub fn install(script: &Path, preferred: &Path, fallback: &Path) -> io::Result<I
     let target = fallback.join("tote");
     link(script, &target)?;
     Ok(Installed::Fallback(target))
+}
+
+/// Whether a terminal finds this app's `tote`, for the settings to say.
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(tag = "state", rename_all = "camelCase")]
+pub enum CliStatus {
+    /// `at` is a link to this app's script. `onPath`: in the preferred folder, which shells have on
+    /// PATH; the fallback folder the person may have to put there.
+    #[serde(rename_all = "camelCase")]
+    Installed { at: PathBuf, on_path: bool },
+    /// Nothing that runs this app. A link to where the app was before is that too: what it names is
+    /// gone, or another copy of the app. Installing puts it right.
+    Missing,
+    /// Another program's `tote` has the place, and keeps it.
+    Taken { at: PathBuf },
+}
+
+/// What `install` would find, without changing anything.
+pub fn status(script: &Path, preferred: &Path, fallback: &Path) -> CliStatus {
+    for (folder, on_path) in [(preferred, true), (fallback, false)] {
+        let at = folder.join("tote");
+        let Ok(meta) = fs::symlink_metadata(&at) else {
+            continue;
+        };
+        let linked = meta.file_type().is_symlink();
+        // `exists` follows the link: the script may be gone from where it says.
+        if linked && fs::read_link(&at).is_ok_and(|to| to == script) && at.exists() {
+            return CliStatus::Installed { at, on_path };
+        }
+        // Only in the preferred folder: `install` stops there, and a shell looks there first.
+        if on_path && !(linked && is_tote_link(script, &at)) {
+            return CliStatus::Taken { at };
+        }
+    }
+    CliStatus::Missing
 }
 
 /// Replaces an earlier `tote` link (the app moved) but never anything else someone put there —
@@ -148,6 +185,93 @@ mod tests {
         assert_eq!(
             install(&script, &dir.path().join("missing"), &fallback).unwrap(),
             Installed::Fallback(fallback.join("tote"))
+        );
+    }
+
+    #[test]
+    fn says_it_is_installed_only_for_a_link_to_this_very_script() {
+        let dir = tempfile::tempdir().unwrap();
+        let script = script(dir.path());
+        let (bin, home) = (dir.path().join("bin"), dir.path().join("home-bin"));
+        for folder in [&bin, &home] {
+            fs::create_dir(folder).unwrap();
+        }
+        let now = || status(&script, &bin, &home);
+        let link = |to: &Path, folder: &Path| {
+            let _ = fs::remove_file(folder.join("tote"));
+            std::os::unix::fs::symlink(to, folder.join("tote")).unwrap();
+        };
+        assert_eq!(now(), CliStatus::Missing);
+        install(&script, &bin, &home).unwrap();
+        assert_eq!(
+            now(),
+            CliStatus::Installed {
+                at: bin.join("tote"),
+                on_path: true
+            }
+        );
+        // The app was moved: the link runs what was left behind, or nothing.
+        link(
+            Path::new("/Old/Tote Notes.app/Contents/Resources/bin/tote"),
+            &bin,
+        );
+        assert_eq!(now(), CliStatus::Missing);
+        // In the home folder, with the first one another program's: that one is found first.
+        link(&script, &home);
+        assert_eq!(
+            now(),
+            CliStatus::Installed {
+                at: home.join("tote"),
+                on_path: false
+            }
+        );
+        let brew = Path::new("/opt/homebrew/Cellar/tote/1.0/bin/tote");
+        link(brew, &bin);
+        let taken = CliStatus::Taken {
+            at: bin.join("tote"),
+        };
+        assert_eq!(now(), taken);
+        fs::remove_file(bin.join("tote")).unwrap();
+        fs::write(bin.join("tote"), "someone else's").unwrap();
+        assert_eq!(now(), taken);
+        // Nothing was touched by looking.
+        assert_eq!(fs::read(bin.join("tote")).unwrap(), b"someone else's");
+        assert_eq!(fs::read_link(home.join("tote")).unwrap(), script);
+    }
+
+    #[test]
+    fn a_link_to_a_script_that_is_gone_is_not_installed() {
+        let dir = tempfile::tempdir().unwrap();
+        let script = script(dir.path());
+        let bin = dir.path().join("bin");
+        fs::create_dir(&bin).unwrap();
+        install(&script, &bin, &dir.path().join("fb")).unwrap();
+        fs::remove_file(&script).unwrap();
+        assert_eq!(
+            status(&script, &bin, &dir.path().join("fb")),
+            CliStatus::Missing
+        );
+    }
+
+    #[test]
+    fn the_settings_read_the_status_by_its_name() {
+        let json = |status: CliStatus| serde_json::to_value(status).unwrap();
+        assert_eq!(
+            json(CliStatus::Installed {
+                at: "/usr/local/bin/tote".into(),
+                on_path: true
+            }),
+            serde_json::json!({"state": "installed", "at": "/usr/local/bin/tote", "onPath": true})
+        );
+        assert_eq!(
+            json(CliStatus::Missing),
+            serde_json::json!({"state": "missing"})
+        );
+        assert_eq!(
+            json(CliStatus::Taken {
+                at: "/b/tote".into()
+            }),
+            serde_json::json!({"state": "taken", "at": "/b/tote"})
         );
     }
 

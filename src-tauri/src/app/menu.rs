@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{mpsc, Mutex, MutexGuard};
 use std::thread::ThreadId;
 
@@ -24,7 +24,7 @@ use super::{lifecycle, lock, update, windows, AppCore};
 
 use crate::appdata::Settings;
 use crate::cli::front::app_bundle;
-use crate::cli::install::{install, Installed};
+use crate::cli::install::{install, status, CliStatus, Installed};
 use crate::shortcuts::{
     self, Command, COMMANDS, QUIT_ACCELERATOR, REDO_ACCELERATOR, SETTINGS_ACCELERATOR,
     UNDO_ACCELERATOR,
@@ -192,6 +192,9 @@ const MENUS: &[(&str, &[Slot])] = &[
             Slot::Copy,
             Slot::Paste,
             Slot::SelectAll,
+            Slot::Separator,
+            Slot::Command("find"),
+            Slot::Command("replace"),
         ],
     ),
     (
@@ -733,14 +736,17 @@ fn new_window(app: &AppHandle, window: Option<WebviewWindow>) {
 }
 
 /// An item of a pop-up menu (`show_popup_menu`). With `checked` it is a check item, ticked or
-/// not; without, a plain one. With `separator` it is a dividing line, and `id` and `text` are not
-/// looked at. With `items` it is a submenu named `text`, whose items answer with their own ids.
+/// not; without, a plain one, with `accelerator` beside its name when there is one. With
+/// `separator` it is a dividing line, and `id` and `text` are not looked at. With `items` it is a
+/// submenu named `text`, whose items answer with their own ids.
 #[derive(Debug, Deserialize)]
 pub struct PopupMenuItem {
     #[serde(default)]
     pub id: String,
     #[serde(default)]
     pub text: String,
+    #[serde(default)]
+    pub accelerator: Option<String>,
     #[serde(default)]
     pub checked: Option<bool>,
     #[serde(default)]
@@ -848,7 +854,10 @@ fn popup_items(
                     .checked(checked)
                     .build(app)?,
             )),
-            None => built.push(Box::new(item(app, &id, &menu_text(&each.text), None)?)),
+            None => {
+                let keys = each.accelerator.as_deref();
+                built.push(Box::new(item(app, &id, &menu_text(&each.text), keys)?))
+            }
         }
     }
     Ok(built)
@@ -884,7 +893,25 @@ fn install_cli(app: &AppHandle) {
         .show(|_| {});
 }
 
-fn link_cli(app: &AppHandle) -> io::Result<Installed> {
+/// 「셸 명령 설치」 without its message box, for the settings to say how it went.
+pub fn link_cli(app: &AppHandle) -> io::Result<Installed> {
+    let (script, home) = cli_script(app)?;
+    install(&script, Path::new(PREFERRED_BIN), &home.join(FALLBACK_BIN))
+}
+
+/// Whether `tote` is installed, looking only. Outside an app bundle there is nothing it could be.
+pub fn cli_status(app: &AppHandle) -> CliStatus {
+    cli_script(app).map_or(CliStatus::Missing, |(script, home)| {
+        status(&script, Path::new(PREFERRED_BIN), &home.join(FALLBACK_BIN))
+    })
+}
+
+/// Where 「셸 명령 설치」 puts the link, and where under the home folder when it cannot.
+const PREFERRED_BIN: &str = "/usr/local/bin";
+const FALLBACK_BIN: &str = ".local/bin";
+
+/// The script the link goes to, and the home folder.
+fn cli_script(app: &AppHandle) -> io::Result<(PathBuf, PathBuf)> {
     let exe = std::env::current_exe()?;
     if app_bundle(&exe).is_none() {
         return Err(io::Error::other(
@@ -897,16 +924,23 @@ fn link_cli(app: &AppHandle) -> io::Result<Installed> {
         .map_err(io::Error::other)?
         .join("bin/tote");
     let home = dirs::home_dir().ok_or_else(|| io::Error::other("홈 폴더를 찾지 못했습니다"))?;
-    install(
-        &script,
-        Path::new("/usr/local/bin"),
-        &home.join(".local/bin"),
-    )
+    Ok((script, home))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_popup_menu_item_is_read_with_or_without_its_shortcut() {
+        let read = |json: &str| serde_json::from_str::<PopupMenuItem>(json).unwrap();
+        let find = read(r#"{"id":"find","text":"찾기…","accelerator":"CmdOrCtrl+F"}"#);
+        assert_eq!(find.accelerator.as_deref(), Some("CmdOrCtrl+F"));
+        assert_eq!(
+            read(r#"{"id":"rename","text":"이름 바꾸기…"}"#).accelerator,
+            None
+        );
+    }
 
     #[test]
     fn a_popup_menu_item_does_not_reach_the_menu_bar_actions() {
@@ -1306,7 +1340,8 @@ mod tests {
     fn undo_and_redo_are_the_apps_items_with_the_fixed_keys() {
         let edit: Vec<(&str, &str)> = shortcut_items()
             .iter()
-            .filter(|item| item.menu == "편집")
+            // 찾기…, 바꾸기… are commands, whose keys a setting changes.
+            .filter(|item| item.menu == "편집" && app_command(item.id).is_none())
             .map(|item| (item.id, item.label))
             .collect();
         assert_eq!(edit, [("undo", "실행 취소"), ("redo", "다시 실행")]);

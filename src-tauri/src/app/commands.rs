@@ -19,6 +19,7 @@ use super::{appearance, lifecycle, links, lock, menu, update, windows, AppCore, 
 use crate::appdata::{shown_from_home, Settings, SettingsPatch};
 use crate::backup::versions::{self, Version};
 use crate::backup::BackupDir;
+use crate::cli::install::CliStatus;
 use crate::extensions::file_inside;
 use crate::extensions::install::{self, InstallError};
 use crate::extensions::registry::{ExtensionSummary, Registry};
@@ -1243,7 +1244,14 @@ pub fn suspend_shortcuts(app: AppHandle, window: WebviewWindow, on: bool) {
 /// would (spec 「무엇을 바꿀 수 있나」, its 편집기 단축키 item). `bad-request` for an id that is
 /// no app command.
 #[tauri::command]
-pub fn run_menu_command(app: AppHandle, window: WebviewWindow, id: String) -> CmdResult<()> {
+pub fn run_menu_command(
+    app: AppHandle,
+    core: State<'_, AppCore>,
+    window: WebviewWindow,
+    id: String,
+) -> CmdResult<()> {
+    // Only for a window with the settings and the editor in it.
+    workspace_of(&core, &window)?;
     if menu::run_command(&app, &id, window) {
         Ok(())
     } else {
@@ -1252,6 +1260,30 @@ pub fn run_menu_command(app: AppHandle, window: WebviewWindow, id: String) -> Cm
             format!("no app command {id}"),
         ))
     }
+}
+
+/// Whether `tote` is installed in the terminal (「메뉴 막대와 터미널」 in the settings). Only looks.
+#[tauri::command]
+pub async fn cli_status(
+    app: AppHandle,
+    core: State<'_, AppCore>,
+    window: WebviewWindow,
+) -> CmdResult<CliStatus> {
+    workspace_of(&core, &window)?;
+    Ok(menu::cli_status(&app))
+}
+
+/// 「설치」 in the settings: what 「셸 명령 설치…」 does, and how it stands then. The settings say it,
+/// where the menu has a message box.
+#[tauri::command]
+pub async fn install_cli(
+    app: AppHandle,
+    core: State<'_, AppCore>,
+    window: WebviewWindow,
+) -> CmdResult<CliStatus> {
+    workspace_of(&core, &window)?;
+    menu::link_cli(&app)?;
+    Ok(menu::cli_status(&app))
 }
 
 /// The path a source names, for this window's workspace.

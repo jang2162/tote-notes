@@ -127,6 +127,8 @@ pub struct Updates<U = Update> {
 
 struct State<U> {
     found: Option<U>,
+    /// A person asked for a check whose answer is not in yet.
+    asked: bool,
     /// Being downloaded or written over the app.
     installing: bool,
     installed: bool,
@@ -143,6 +145,7 @@ impl<U> Default for Updates<U> {
         Updates {
             state: Mutex::new(State {
                 found: None,
+                asked: false,
                 installing: false,
                 installed: false,
                 relaunch: false,
@@ -166,6 +169,16 @@ impl<U> State<U> {
 }
 
 impl<U: Clone> Updates<U> {
+    /// A person asks for a check, from the menu or the settings: `false` while another one they
+    /// asked for is out, whose answer is the answer to both. `answered` once it is in.
+    pub fn ask(&self) -> bool {
+        !std::mem::replace(&mut lock(&self.state).asked, true)
+    }
+
+    pub fn answered(&self) {
+        lock(&self.state).asked = false;
+    }
+
     /// Taken before the channel is read for a check, and handed back with what it found.
     pub fn round(&self) -> u64 {
         lock(&self.state).round
@@ -616,15 +629,20 @@ pub fn withdraw_and_check(app: &AppHandle) {
 
 /// 「업데이트 확인…」: checks whatever the setting says — the person asked. A found update is
 /// offered in `window`, or in a window opened for it when none is (tote in the Dock only); anything
-/// else is said in a message box.
+/// else is said in a message box. Asked again before the answer is in, one check answers both.
 pub fn check_now(app: &AppHandle, window: Option<String>) {
     if !allowed() {
         tell(app, "개발 빌드는 업데이트를 확인하지 않습니다.".into());
         return;
     }
+    if !app.state::<Updates>().ask() {
+        return;
+    }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        match check_channel(&app).await {
+        let found = check_channel(&app).await;
+        app.state::<Updates>().answered();
+        match found {
             Ok(Some(update)) => {
                 // The window opened takes the waiting offer as it registers.
                 let window = window.as_deref();
@@ -672,6 +690,16 @@ mod tests {
         assert!(checks_allowed(false, false));
         assert!(!checks_allowed(true, false));
         assert!(checks_allowed(true, true));
+    }
+
+    #[test]
+    fn a_check_asked_for_twice_is_sent_once() {
+        let updates = Updates::<u32>::default();
+        assert!(updates.ask());
+        assert!(!updates.ask());
+        // The answer is in, whatever it was: the next one asked for is a check of its own.
+        updates.answered();
+        assert!(updates.ask());
     }
 
     #[test]

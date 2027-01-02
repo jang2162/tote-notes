@@ -271,12 +271,18 @@ describe("conflict", () => {
       name: "selectLine",
     });
     expect(conflict(table(), "rename", "Ctrl+Alt+CmdOrCtrl+J")).toBeNull();
-    // ⌘F is in the keymap twice, the find bar's ahead of CodeMirror's: one warning, the first.
+    expect(conflict(table(), "rename", "CmdOrCtrl+F")).toEqual({
+      kind: "command",
+      id: "find",
+      label: "찾기…",
+    });
+    // With 찾기… on another key, ⌘F is the editor's still. It is in the keymap twice, the find
+    // bar's ahead of CodeMirror's: one warning, the first.
     expect(editorBindings().filter((b) => sameAccelerator(b.accelerator, "CmdOrCtrl+F"))).toEqual([
       { accelerator: "CmdOrCtrl+F", name: "openSearchBar" },
       { accelerator: "CmdOrCtrl+F", name: "openSearchPanel" },
     ]);
-    expect(conflict(table(), "rename", "CmdOrCtrl+F")).toEqual({
+    expect(conflict(table({ find: null }), "rename", "CmdOrCtrl+F")).toEqual({
       kind: "editor",
       name: "openSearchBar",
     });
@@ -348,6 +354,8 @@ describe("menuKeymap", () => {
     // The defaults that are editor keys, and ⌘L; ⌘S and ⌃⌥⌘J are no editor's.
     expect(bindings.map((b) => b.key)).toEqual([
       "Mod-l",
+      "Mod-f",
+      "Mod-Alt-f",
       "Shift-Mod-\\",
       "Mod-Alt-ArrowUp",
       "Mod-Alt-ArrowDown",
@@ -397,7 +405,7 @@ describe("menuKeymap", () => {
   });
 
   it("binds a key two editor bindings share once", () => {
-    const bindings = menuKeymap(table({ rename: "CmdOrCtrl+F" }), () => {});
+    const bindings = menuKeymap(table({ rename: "CmdOrCtrl+F", find: null }), () => {});
     expect(bindings.filter((b) => b.key === "Mod-f")).toHaveLength(1);
   });
 });

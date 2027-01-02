@@ -107,6 +107,22 @@
       "current": "CmdOrCtrl+Shift+N"
     },
     {
+      "id": "find",
+      "label": "찾기…",
+      "menu": "편집",
+      "default": "CmdOrCtrl+F",
+      "current": "CmdOrCtrl+F",
+      "yields": true
+    },
+    {
+      "id": "replace",
+      "label": "바꾸기…",
+      "menu": "편집",
+      "default": "Alt+CmdOrCtrl+F",
+      "current": "Alt+CmdOrCtrl+F",
+      "yields": true
+    },
+    {
       "id": "toggle-sidebar",
       "label": "사이드바 접기/펼치기",
       "menu": "보기",

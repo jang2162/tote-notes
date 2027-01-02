@@ -164,6 +164,8 @@ pub fn run() {
             commands::global_shortcut_table,
             commands::suspend_shortcuts,
             commands::run_menu_command,
+            commands::cli_status,
+            commands::install_cli,
             commands::issue_file_token,
             commands::revoke_file_tokens,
             commands::resolve_relative,

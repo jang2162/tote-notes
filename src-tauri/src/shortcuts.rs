@@ -79,6 +79,9 @@ pub const COMMANDS: &[Command] = &[
         "파일",
         Some("CmdOrCtrl+Shift+N"),
     ),
+    // The editor's own keys from the start; menu items only since 찾기 had no way in but them.
+    yielding("find", "찾기…", "편집", Some("CmdOrCtrl+F")),
+    yielding("replace", "바꾸기…", "편집", Some("Alt+CmdOrCtrl+F")),
     yielding(
         "toggle-sidebar",
         "사이드바 접기/펼치기",
@@ -734,6 +737,8 @@ mod tests {
             ("close-window", Some("CmdOrCtrl+Shift+W")),
             ("open-workspace", Some("CmdOrCtrl+Shift+O")),
             ("new-workspace", Some("CmdOrCtrl+Shift+N")),
+            ("find", Some("CmdOrCtrl+F")),
+            ("replace", Some("Alt+CmdOrCtrl+F")),
             ("toggle-sidebar", Some("CmdOrCtrl+B")),
             ("search-workspace", Some("CmdOrCtrl+Shift+F")),
             ("split-pane", Some("CmdOrCtrl+\\")),
@@ -919,12 +924,27 @@ mod tests {
     }
 
     #[test]
+    fn find_and_replace_keep_the_editors_keys_and_give_way_to_a_saved_one() {
+        let named = |id: &str| COMMANDS.iter().find(|c| c.id == id).unwrap();
+        let find = named("find");
+        assert_eq!((find.label, find.menu), ("찾기…", "편집"));
+        let replace = named("replace");
+        assert_eq!((replace.label, replace.menu), ("바꾸기…", "편집"));
+        // Someone who gave ⌘F to another command before 찾기 was one keeps it.
+        let saved = overrides(&[("rename", Some("CmdOrCtrl+F"))]);
+        assert_eq!(shortcut_of(&saved, "rename"), Some("CmdOrCtrl+F".into()));
+        assert_eq!(shortcut_of(&saved, "find"), None);
+    }
+
+    #[test]
     fn only_the_commands_that_came_after_saved_keys_give_their_defaults_way() {
         let yielding: Vec<&str> = COMMANDS.iter().filter(|c| c.yields).map(|c| c.id).collect();
         assert_eq!(
             yielding,
             [
                 "quick-open",
+                "find",
+                "replace",
                 "toggle-sidebar",
                 "toggle-preview",
                 "toggle-wrap"
@@ -946,6 +966,8 @@ mod tests {
             marked,
             [
                 ("quick-open", &yes),
+                ("find", &yes),
+                ("replace", &yes),
                 ("toggle-sidebar", &yes),
                 ("toggle-preview", &yes),
                 ("toggle-wrap", &yes)
