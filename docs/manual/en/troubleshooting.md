@@ -28,7 +28,13 @@ If the update still fails, download the new version from the [latest release](ht
 ## A memo is gone or has the wrong text
 
 - **Deleted memo:** open the trash at the bottom of the sidebar, right-click the memo and choose **복원** (Restore).
-- **Wrong text:** open the memo, choose **파일 › 이전 버전…** (Previous versions) in the menu bar and pick a snapshot.
+- **Wrong text:** right-click the memo and choose **이전 버전…** (Previous versions). Each snapshot shows the lines that restoring it would add and remove. ⌘Z takes a restore back.
+
+## Another app changed the file you are editing
+
+- **What you see:** `다른 앱에서 이 파일을 변경했습니다. 사용할 버전을 선택하세요.` (another app changed this file, choose the version to use).
+- **Cause:** the file changed while you had text in it that was not saved. Tote Notes writes over neither text until you choose.
+- **Fix:** choose **비교…** (Compare) to see the lines that differ. **파일 버전 사용** takes the file's text, **내 변경 사항 사용** writes yours over it. ⌘Z brings back the one you did not choose, until the tab closes.
 
 ## ⌃⌥N does nothing in other apps
 

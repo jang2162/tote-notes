@@ -12,6 +12,8 @@ import {
   PICKER_INPUT,
   TAB,
   VERSION_TEXT,
+  versionName,
+  wholeVersion,
   drawnWithReact,
   expectAsked,
   menu,
@@ -531,12 +533,18 @@ test("the versions dialog picks with ↑↓ and restores with Enter", async ({ p
   const list = page.getByRole("listbox", { name: "버전" });
   // The list has the keys itself, or its row does (React's).
   await expect(drawnWithReact("dialogs") ? list.locator(":focus") : list).toBeFocused();
+  await wholeVersion(page);
+  if (drawnWithReact("dialogs")) await list.getByRole("option").first().click();
   const preview = page.locator(VERSION_TEXT);
   await expect(preview).toHaveText("v2");
-  await expect(list.getByRole("option", { selected: true })).toHaveText("2026-10-12 10:10:00");
+  await expect(list.getByRole("option", { selected: true })).toHaveText(
+    versionName(/10월 12일 10:10$/, "2026-10-12 10:10:00"),
+  );
   await page.keyboard.press("ArrowDown");
   await expect(preview).toHaveText("v1");
-  await expect(list.getByRole("option", { selected: true })).toHaveText("2026-10-12 10:00:00");
+  await expect(list.getByRole("option", { selected: true })).toHaveText(
+    versionName(/10월 12일 10:00$/, "2026-10-12 10:00:00"),
+  );
   await page.keyboard.press("ArrowUp");
   await expect(preview).toHaveText("v2");
   await page.keyboard.press("End");

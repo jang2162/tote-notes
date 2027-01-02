@@ -4,7 +4,14 @@ What changed for people who use Tote Notes. Dates are those of the GitHub releas
 
 ## Unreleased
 
+### Added
+
+- **A comparison of the two texts when another app has changed the file you are editing**, 비교… beside the two answers. It follows the file while it is open, and an answer given there never goes over a text it did not show.
+- 이전 버전… in the menus of a tab and of a memo in the list.
+
 ### Changed
+
+- 이전 버전 shows the lines that restoring a version would add and remove, and how many. 전체 내용 has the version whole. The versions are named 오늘 09:00 or 어제 18:10, and a pointer on one shows the exact time.
 
 - The words under 업데이트 채널 in the settings call the version you have 현재 버전, as the update dialog does.
 - The tabs take less room each, and the language stays at the right of the status bar over a preview too.
@@ -12,6 +19,7 @@ What changed for people who use Tote Notes. Dates are those of the GitHub releas
 
 ### Fixed
 
+- Escape closes 이전 버전 while its list has the keys.
 - When another app has changed the file you are editing, ⌘Z brings back the version you did not pick. 파일 버전 사용 used to drop your unsaved text for good, and 내 변경 사항 사용 what the other app wrote.
 - Changing the update channel while an update is being downloaded no longer installs that update. The new channel is checked instead, if checking at launch is on.
 - The update button goes away when an update of the channel you left could not be downloaded or installed.

@@ -128,6 +128,7 @@ test("pinning a memo moves it to the zone above the list", async ({ page }) => {
     ["rename", "이름 바꾸기…"],
     ["pin", "맨 위에 고정"],
     // The conveniences spec's 「메뉴」: with one workspace there is nowhere to move a memo to.
+    ["versions", "이전 버전…"],
     ["duplicate", "복제"],
     ["", ""],
     ["reveal-in-finder", "Finder에서 보기"],

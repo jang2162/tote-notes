@@ -921,6 +921,80 @@ describe("MemoDoc outside changes", () => {
     expect(undone(doc)).toEqual(["원래"]);
   });
 
+  /** `askedOver`, with what 「비교…」 shows of it. */
+  async function comparing(disk: string | Uint8Array = "다른 앱") {
+    const ctx = await askedOver(disk);
+    return { ...ctx, shown: (await ctx.doc.compared())! };
+  }
+
+  it("「비교…」 has both texts and writes nothing", async () => {
+    const { backend, doc, writes, shown } = await comparing("\uFEFF다른\r\n앱");
+    expect(shown.mine).toBe("원래 내 글");
+    expect(shown.theirs).toEqual({ text: "다른\n앱", eol: "\r\n", bom: true });
+    expect(shown.sameFormat).toBe(false);
+    await vi.runAllTimersAsync();
+    expect(writes).not.toHaveBeenCalled();
+    expect(doc.banner?.kind).toBe("conflict");
+    expect(backend.data.memoWrites).toEqual({});
+  });
+
+  it("「비교…」 has nothing for a file that is no text, gone, or no longer asked about", async () => {
+    for (const disk of [VIDEO, "x".repeat(LONG_LINE_LIMIT + 1)])
+      expect(await (await askedOver(disk)).doc.compared()).toBeNull();
+    const gone = await askedOver();
+    delete gone.backend.data.memos.a;
+    expect(await gone.doc.compared()).toBeNull();
+    const answered = await askedOver();
+    await answered.keepMine();
+    expect(await answered.doc.compared()).toBeNull();
+  });
+
+  it.each(["disk", "mine"] as const)(
+    "the answer %s from 「비교…」 is not given over a text that was not shown",
+    async (pick) => {
+      const { backend, doc, writes, shown } = await comparing();
+      // Written again behind the window, and not reported yet.
+      backend.data.memos.a.data = fakeFile("또 다른 앱");
+      expect(await doc.answer(pick, shown.theirs)).toBe(false);
+      await vi.runAllTimersAsync();
+      expect(backend.memoText("a")).toBe("또 다른 앱");
+      expect(textOf(doc)).toBe("원래 내 글");
+      expect(doc.banner?.kind).toBe("conflict");
+      expect(writes).not.toHaveBeenCalled();
+      expect(undone(doc)).toEqual(["원래"]);
+      // Shown as it is now, it is.
+      const again = await comparing();
+      expect(await again.doc.answer(pick, again.shown.theirs)).toBe(true);
+      expect(again.doc.banner).toBeNull();
+      expect(textOf(again.doc)).toBe(pick === "disk" ? "다른 앱" : "원래 내 글");
+    },
+  );
+
+  it.each(["disk", "mine"] as const)(
+    "the answer %s from 「비교…」 is not given when the file has become a video, or gone",
+    async (pick) => {
+      for (const change of ["video", "gone"]) {
+        const { backend, doc, shown } = await comparing();
+        if (change === "video") backend.data.memos.a.data = fakeFile(VIDEO);
+        else delete backend.data.memos.a;
+        expect(await doc.answer(pick, shown.theirs)).toBe(false);
+        expect(textOf(doc)).toBe("원래 내 글");
+        expect(doc.problem).toBeNull();
+        expect(doc.banner?.kind).toBe("conflict");
+        expect(doc.unwritten).toBe(true);
+      }
+    },
+  );
+
+  it("says when the file changes again while the conflict is open", async () => {
+    const { backend, doc, changes } = await askedOver();
+    changes.length = 0;
+    backend.data.memos.a.data = fakeFile("또 다른 앱");
+    await doc.onOutside({ kind: "modified", id: "a" });
+    expect(changes).toContain("theirs");
+    expect(doc.banner?.kind).toBe("conflict");
+  });
+
   it("a save that meets another app's text the watcher has not reported asks instead of writing", async () => {
     const { backend, doc, changes } = await opened("원래");
     type(doc, " 내 글");
@@ -1609,6 +1683,93 @@ describe("ExternalDoc", () => {
       expect(undone(doc)).toEqual(["v1"]);
     },
   );
+
+  it("「비교…」 of an external file leaves its draft and what it is measured against alone", async () => {
+    const { backend, host } = setup({ files: { "/x/a.sh": fakeFile("v1") } });
+    const doc = new ExternalDoc(host, "/x/a.sh");
+    await doc.ensureLoaded();
+    type(doc, "!");
+    // The draft is still a second away.
+    backend.data.files["/x/a.sh"] = fakeFile("v2");
+    await doc.onOutside("modified");
+    const shown = (await doc.compared())!;
+    expect([shown.mine, shown.theirs.text]).toEqual(["v1!", "v2"]);
+    expect(doc.dirty).toBe(true);
+    // Started again without an answer, the app asks again: seeing a text is not picking it.
+    const again = await afterRestart(backend);
+    expect(textOf(again)).toBe("v1!");
+    expect(again.banner?.kind).toBe("conflict");
+  });
+
+  it.each(["disk", "mine"] as const)(
+    "the answer %s from 「비교…」 of an external file is not given over a text that was not shown",
+    async (pick) => {
+      const { backend, doc } = await asked();
+      const shown = (await doc.compared())!;
+      backend.data.files["/x/a.sh"] = fakeFile("v3");
+      expect(await doc.answer(pick, shown.theirs)).toBe(false);
+      await vi.runAllTimersAsync();
+      expect(backend.fileText("/x/a.sh")).toBe("v3");
+      expect(textOf(doc)).toBe("v1!");
+      expect(doc.dirty).toBe(true);
+      expect(doc.banner?.kind).toBe("conflict");
+      // The edits are still in their draft, and a restart asks.
+      const again = await afterRestart(backend);
+      expect(textOf(again)).toBe("v1!");
+      expect(again.banner?.kind).toBe("conflict");
+
+      const now = (await doc.compared())!;
+      expect(now.theirs.text).toBe("v3");
+      expect(await doc.answer(pick, now.theirs)).toBe(true);
+      expect(doc.banner).toBeNull();
+      expect(doc.dirty).toBe(false);
+      expect(backend.fileText("/x/a.sh")).toBe(pick === "disk" ? "v3" : "v1!");
+      press(doc, undo);
+      expect(textOf(doc)).toBe(pick === "disk" ? "v1!" : "v3");
+    },
+  );
+
+  it("파일 버전 사용 from 「비교…」 keeps the edits when the file changes as it is taken", async () => {
+    const { backend, doc } = await asked();
+    const shown = (await doc.compared())!;
+    // After the look that finds it unchanged, and before the read that is taken.
+    const discard = backend.discardExternalDraft.bind(backend);
+    vi.spyOn(backend, "discardExternalDraft").mockImplementationOnce(async (path) => {
+      await discard(path);
+      backend.data.files["/x/a.sh"] = fakeFile("v3");
+    });
+    expect(await doc.answer("disk", shown.theirs)).toBe(false);
+    expect(textOf(doc)).toBe("v1!");
+    expect(doc.dirty).toBe(true);
+    expect(doc.banner?.kind).toBe("conflict");
+    await vi.runAllTimersAsync();
+    expect(textOf(await afterRestart(backend))).toBe("v1!");
+  });
+
+  it("a write 「비교…」 asked for that fails is reported, not taken for a changed file", async () => {
+    const { backend, doc, changes } = await asked();
+    const shown = (await doc.compared())!;
+    vi.spyOn(backend, "saveExternal").mockRejectedValueOnce(new Error("locked"));
+    expect(await doc.answer("mine", shown.theirs)).toBe(true);
+    expect(changes).toContain("error");
+    expect(doc.banner?.kind).toBe("conflict");
+    expect(doc.dirty).toBe(true);
+  });
+
+  it("내 변경 사항 사용 from 「비교…」 of a restored draft writes nothing, as its button does", async () => {
+    const { backend, host } = setup({
+      files: { "/x/a.sh": fakeFile("v1") },
+      drafts: { "/x/a.sh": { base: fakeFile("v0"), data: fakeFile("mine") } },
+    });
+    const doc = new ExternalDoc(host, "/x/a.sh");
+    await doc.ensureLoaded();
+    const shown = (await doc.compared())!;
+    expect(await doc.answer("mine", shown.theirs)).toBe(true);
+    expect(backend.fileText("/x/a.sh")).toBe("v1");
+    expect(doc.dirty).toBe(true);
+    expect(doc.banner).toBeNull();
+    expect((await afterRestart(backend)).banner).toBeNull();
+  });
 
   it("내 변경 사항 사용 picked for a restored draft is about the file as it was then, not a later change", async () => {
     const seed = {

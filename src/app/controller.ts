@@ -16,10 +16,12 @@ import type {
   TrashedInfo,
   WindowStart,
   WorkspaceListItem,
+  Version,
 } from "../backend/types";
 import { DEFAULT_EDITOR_SETTINGS, errorCode, type EditorSettings } from "../backend/types";
 import { decodeText } from "../core/codec";
 import { pageLeaving } from "../core/leaving";
+import { MAX_COMPARED } from "../core/line-diff";
 import { WriteScheduler } from "../core/scheduler";
 import {
   isSessionPane,
@@ -66,6 +68,7 @@ import {
 } from "../shortcuts/keys";
 import { ThemeManager } from "../theme/manager";
 import { tokenTheme } from "../theme/vscode-theme";
+import type { ComparedView } from "../ui/compare";
 import { askUnsaved, confirm, giveKeysHomeWith, modalOpen, promptText } from "../ui/dialogs";
 import { h, type Public } from "../ui/dom";
 import { MemoList } from "../ui/memo-list";
@@ -80,9 +83,11 @@ import { Sidebar } from "../ui/sidebar";
 import { SidebarToggle, tabLead } from "../ui/sidebar-toggle";
 import { dragsWindow } from "../ui/window-drag";
 import type { StatusBar } from "../ui/status-bar";
+import { Store } from "../ui/store";
 import type { TabDrag } from "../ui/tab-bar";
 import { TrashButton } from "../ui/trash-button";
 import { TrashList } from "../ui/trash-list";
+import type { Current } from "../ui/versions";
 import {
   switcherItems,
   switcherShortcut,
@@ -99,9 +104,11 @@ import {
   MemoDoc,
   TrashDoc,
   type Change,
+  type Compared,
   type Doc,
   type DocHost,
   type PlacedDoc,
+  type Kept,
 } from "./docs";
 import {
   copyPath,
@@ -124,6 +131,7 @@ import {
   REVEAL_IN_FINDER,
   tabFileItems,
   TRASH,
+  VERSIONS,
   trashRowMenu,
 } from "./context-menus";
 import {
@@ -188,6 +196,8 @@ const MEMOS_GATHER_MS = 300;
 
 export const VERSIONS_ONLY_IN_MEMOS = "메모 탭에서만 사용할 수 있습니다";
 export const NO_VERSIONS = "이전 버전이 없습니다";
+export const TOO_LONG_TO_COMPARE = "파일이 커서 비교할 수 없습니다";
+export const NOT_COMPARABLE = "파일을 텍스트로 열 수 없어 비교할 수 없습니다";
 export const TOO_NARROW_TO_SPLIT = "창이 좁아 분할할 수 없습니다";
 export const NOT_MOVED_WITH_BANNER =
   "새 창으로 이동하지 못했습니다. 메모 위의 알림을 먼저 처리하세요.";
@@ -330,6 +340,11 @@ export class AppController implements DocHost, PaneHost {
   /** The section the settings screen showed last; the window forgets it as it closes. */
   private settingsSection: SettingsSection = "general";
   private versionsOpen = false;
+  /** 「비교…」 is opening or open. */
+  private comparing = false;
+  /** Dialogs that show a document follow its changes (`followDoc`). */
+  private readonly docListeners = new Set<(doc: Doc, change: Change) => void>();
+  readonly compare: DocHost["compare"];
   /** `extensionSignature` of the registry the caches were filled from. */
   private extensionSet = "";
   /** The settings as of the last config change; the editor reads its options from here. */
@@ -432,6 +447,8 @@ export class AppController implements DocHost, PaneHost {
     readonly screens: Screens = PLAIN_SCREENS,
   ) {
     // Not field initializers: those run before the parameter properties are assigned.
+    const { openCompare } = screens;
+    if (openCompare) this.compare = (doc) => this.showCompared(doc, openCompare);
     this.theme = new ThemeManager(backend, () => this.registry);
     this.memoList = new MemoList(
       {
@@ -1186,6 +1203,7 @@ export class AppController implements DocHost, PaneHost {
   }
 
   changed(doc: Doc, change: Change): void {
+    for (const listener of this.docListeners) listener(doc, change);
     const pane = this.paneOf(doc);
     const active = doc === pane.tabs.active;
     const status = this.statusOf(pane);
@@ -1670,6 +1688,7 @@ export class AppController implements DocHost, PaneHost {
       ...tabFileItems(doc.kind),
     ]);
     if (picked === MOVE_TAB_TO_NEW_WINDOW) await this.tearOff(doc);
+    if (picked === VERSIONS && doc instanceof MemoDoc) await this.showVersionsOf(doc);
     if (picked === DUPLICATE && doc instanceof MemoDoc)
       await duplicateMemo(this.conveniences, doc.info.id);
     if (picked === REVEAL_IN_FINDER) await revealFile(this.conveniences, fileTarget(doc));
@@ -2528,6 +2547,12 @@ export class AppController implements DocHost, PaneHost {
     if (picked === PIN) await this.pinMemos(infos);
     if (infos.length > 1) return this.actOnMany(infos, picked, targets);
     if (picked === RENAME) await this.renameMemo(id);
+    if (picked === VERSIONS) {
+      await this.openMemo(id);
+      // None when another window has the memo: it came to the front with it instead.
+      const doc = this.memoTab(id);
+      if (doc) await this.showVersionsOf(doc);
+    }
     if (picked === DUPLICATE) await duplicateMemo(this.conveniences, id);
     if (picked === REVEAL_IN_FINDER) await revealFile(this.conveniences, { kind: "memo", id });
     if (picked === COPY_PATH) await copyPath(this.conveniences, { kind: "memo", id });
@@ -2699,6 +2724,87 @@ export class AppController implements DocHost, PaneHost {
     if (this.focused.tabs.active) this.focused.view.focus();
   }
 
+  /** Calls `changed` at every change of `doc` until the returned function is called: a dialog that
+   * shows it is open. */
+  private followDoc(doc: Doc, changed: (change: Change) => void): () => void {
+    const listener = (each: Doc, change: Change) => {
+      if (each === doc) changed(change);
+    };
+    this.docListeners.add(listener);
+    return () => this.docListeners.delete(listener);
+  }
+
+  /** 「비교…」 on the conflict banner (`compare`). The window follows the file: written again while it is open,
+   * it shows the new text and says so; gone, or no text any more, it goes and leaves the banner to
+   * ask. An answer counts only for the text on show (`Doc.answer`). */
+  private async showCompared(doc: Doc, open: NonNullable<Screens["openCompare"]>): Promise<void> {
+    // Pressed again before the window was up.
+    if (this.comparing) return;
+    this.comparing = true;
+    try {
+      await this.settle(doc);
+      const first = await doc.compared();
+      const long = (both: Compared) =>
+        Math.max(both.mine.length, both.theirs.text.length) > MAX_COMPARED;
+      if (!first || long(first)) {
+        this.statusBar.setMessage(first ? TOO_LONG_TO_COMPARE : NOT_COMPARABLE);
+        return;
+      }
+      const view = new Store<ComparedView>({
+        ...first,
+        name: doc.title,
+        again: false,
+        over: false,
+      });
+      let answering = false;
+      let request = 0;
+      const look = async () => {
+        const mine = ++request;
+        const both = await doc.compared();
+        // Overtaken by a later look, whose answer may already be on show.
+        if (mine !== request) return;
+        if (!both || long(both)) return view.set({ over: true });
+        const same = both.theirs.text === view.get().theirs.text && both.mine === view.get().mine;
+        view.set({ ...both, again: view.get().again || !same });
+      };
+      const unfollow = this.followDoc(doc, (change) => {
+        if (change === "info") view.set({ name: doc.title });
+        // An answer takes the banner away itself, and looks again when it was not taken.
+        else if (
+          !answering &&
+          (change === "theirs" || change === "banner" || change === "reloaded")
+        )
+          void look();
+      });
+      const pick = async (side: Kept) => {
+        answering = true;
+        try {
+          if (await doc.answer(side, view.get().theirs)) return true;
+        } catch (error) {
+          // The banner is still there to answer.
+          this.report(error);
+          return true;
+        } finally {
+          answering = false;
+        }
+        await look();
+        return false;
+      };
+      await open(view, pick).finally(unfollow);
+    } finally {
+      this.comparing = false;
+    }
+    if (this.focused.tabs.active) this.focused.view.focus();
+  }
+
+  /** 「이전 버전…」 of a tab's or a memo row's menu: the memo comes on show first, as its restored text
+   * will be what the person looks for. */
+  private async showVersionsOf(doc: MemoDoc): Promise<void> {
+    if (!this.docs.includes(doc)) return;
+    await this.showTab(doc);
+    if (this.focused.tabs.active === doc) await this.showVersions();
+  }
+
   private async pickVersion(): Promise<void> {
     const pane = this.focused;
     const doc = pane.tabs.active;
@@ -2712,12 +2818,19 @@ export class AppController implements DocHost, PaneHost {
       this.statusBar.setMessage(NO_VERSIONS);
       return;
     }
-    const picked = await this.screens.openVersions(versions, async (version) => {
+    const read = async (version: Version) => {
       const bytes = await this.backend.readVersion(version.snapshot, version.file);
       const decoded = decodeText(bytes);
       if (!decoded) throw new Error("텍스트로 열 수 없는 버전입니다");
       return decoded.text;
+    };
+    const now = (): Current => ({
+      name: doc.title,
+      text: this.docs.includes(doc) ? (doc.state?.doc.toString() ?? null) : null,
     });
+    const current = new Store(now());
+    const unfollow = this.followDoc(doc, () => current.set(now()));
+    const picked = await this.screens.openVersions(versions, read, current).finally(unfollow);
     // The tab may have closed while the dialog was open: its text goes nowhere then.
     if (!picked || !this.docs.includes(doc)) return;
     doc.restoreText(picked.text);

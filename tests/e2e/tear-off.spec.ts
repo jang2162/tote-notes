@@ -308,6 +308,7 @@ test("the tab's context menu offers 탭을 새 창으로 이동", async ({ page 
         { id: MOVE, text: "탭을 새 창으로 이동" },
         // The file's (conveniences spec 「메뉴」).
         { id: "", text: "", separator: true },
+        { id: "versions", text: "이전 버전…" },
         { id: "duplicate", text: "복제" },
         { id: "reveal-in-finder", text: "Finder에서 보기" },
         { id: "copy-path", text: "경로 복사" },

@@ -19,7 +19,14 @@ import {
   type TrashedInfo,
   type WorkspaceChange,
 } from "../backend/types";
-import { decodeText, encodeText, longestLine, type Eol } from "../core/codec";
+import {
+  decodeText,
+  editorText,
+  encodeText,
+  longestLine,
+  type DecodedText,
+  type Eol,
+} from "../core/codec";
 import { detectLanguage } from "../core/language";
 import { basename, splitName } from "../core/names";
 import type { WriteScheduler } from "../core/scheduler";
@@ -57,6 +64,7 @@ export const RECOVERED_NOTICE = "원래 파일이 없어 새 메모로 저장했
 // Spec 「외부 변경」.
 export const CONFLICT_TEXT = "다른 앱에서 이 파일을 변경했습니다. 사용할 버전을 선택하세요.";
 export const DELETED_TEXT = "파일이 삭제되었습니다. 계속 작성하려면 다시 저장하세요.";
+export const COMPARE = "비교…";
 export const DISK_VERSION = "파일 버전 사용";
 export const MY_VERSION = "내 변경 사항 사용";
 export const RESAVE = "다시 저장";
@@ -75,7 +83,8 @@ export function conflictKeptText(original: string | null): string {
  * were read as text and are not UTF-8 (or hold a NUL). */
 export type Problem = "binary" | "not-utf8" | "too-large" | "long-line" | "missing" | "unreadable";
 /** `reloaded`: the text was read again after another app changed the file, as a new state.
- * `recovered`: a failed write went through on a retry, so the error it reported is stale. */
+ * `recovered`: a failed write went through on a retry, so the error it reported is stale.
+ * `theirs`: the file changed again while the conflict about it is open. */
 export type Change =
   | "info"
   | "language"
@@ -86,8 +95,20 @@ export type Change =
   | "error"
   | "banner"
   | "reloaded"
-  | "recovered";
+  | "recovered"
+  | "theirs";
 export type CloseAsk = () => Promise<"save" | "discard" | "cancel">;
+
+/** A side of a conflict: the file as it is, or the tab's text. */
+export type Kept = "disk" | "mine";
+
+/** What 「비교…」 shows: the two texts a conflict is about, lines apart as the editor has them. */
+export interface Compared {
+  mine: string;
+  theirs: DecodedText;
+  /** The file's line endings and BOM are what the tab writes. */
+  sameFormat: boolean;
+}
 
 /** What a document needs from the window around it. */
 export interface DocHost {
@@ -98,6 +119,9 @@ export interface DocHost {
   viewOf(doc: Doc): Pick<EditorView, "state" | "dispatch">;
   /** Lands a syllable still being composed in `doc`, when the editor shows it. */
   settle(doc: Doc): Promise<void>;
+  /** 「비교…」: shows the two texts of `doc`'s conflict and takes the answer. Absent where nothing
+   * draws it. */
+  compare?(doc: Doc): Promise<void>;
   /** Editor extensions for a state of `doc` holding `text`, including the listener that calls
    * `doc.update`. */
   extensions(doc: Doc, options: { wrapFits: boolean; text: string }): Extension[];
@@ -329,15 +353,45 @@ export abstract class Doc {
     this.host.changed(this, "banner");
   }
 
-  /** The conflict banner: 「디스크 버전」 runs `takeDisk`, 「내 버전」 runs `keepMine`. */
-  protected conflictBanner(takeDisk: () => Promise<void>, keepMine: () => Promise<void>): void {
-    if (this.banner?.kind === "conflict") return;
+  /** The conflict banner: two answers, and a look at both texts before one is given. */
+  protected conflictBanner(): void {
+    if (this.conflicted) return this.host.changed(this, "theirs");
     this.kept = null;
+    const { compare } = this.host;
     this.setBanner({
       kind: "conflict",
       text: CONFLICT_TEXT,
-      actions: [this.action(DISK_VERSION, takeDisk), this.action(MY_VERSION, keepMine)],
+      actions: [
+        ...(compare ? [this.action(COMPARE, () => compare.call(this.host, this))] : []),
+        this.action(DISK_VERSION, () => this.answer("disk")),
+        this.action(MY_VERSION, () => this.answer("mine")),
+      ],
     });
+  }
+
+  /** Answers the conflict with one of its sides. `shown` is the file's text as the person saw it in
+   * 「비교…」: when the file holds something else by now, or nothing the editor can show, nothing is
+   * done and the answer is `false`. What goes or stays is then never a text they did not see. A
+   * write that fails is reported as any is, and is no such `false`. */
+  abstract answer(side: Kept, shown?: DecodedText): Promise<boolean>;
+
+  /** The file's text; null when the editor could not show it, or it cannot be read. */
+  protected abstract readTheirs(): Promise<DecodedText | null>;
+
+  /** The banner asks which side to keep. */
+  protected get conflicted(): boolean {
+    return this.banner?.kind === "conflict";
+  }
+
+  /** What 「비교…」 shows now; null when the file has no text to show, or the tab no longer asks. */
+  async compared(): Promise<Compared | null> {
+    const theirs = await this.readTheirs();
+    if (!theirs || !this.state || !this.conflicted) return null;
+    return {
+      mine: this.state.doc.toString(),
+      theirs,
+      sameFormat: theirs.eol === this.eol && theirs.bom === this.bom,
+    };
   }
 
   protected deletedBanner(resave: () => Promise<unknown>): void {
@@ -608,7 +662,7 @@ export class MemoDoc extends Doc {
     if (!text || text === this.savedText) return this.clearSaveFailed();
     // Writing now would answer the conflict banner for the person: the save waits for the choice
     // (or for the window to close, `flush`).
-    if (this.banner?.kind === "conflict") return;
+    if (this.conflicted) return;
     const retry = () => this.save();
     const overwrite = this.overwrite;
     this.overwrite = false;
@@ -647,7 +701,7 @@ export class MemoDoc extends Doc {
       this.clearSaveFailed();
       this.host.changed(this, "recovered");
     }
-    this.raiseConflict();
+    this.conflictBanner();
   }
 
   /** One call per name, under the old name first: a create-then-write pair would leave an empty
@@ -716,7 +770,7 @@ export class MemoDoc extends Doc {
   private async outsideModified(): Promise<void> {
     // Not read yet, or not shown as text: it reads the file as it is when it is shown.
     if (!this.state) return this.retryProblem();
-    if (this.unsaved) return this.raiseConflict();
+    if (this.unsaved) return this.conflictBanner();
     const shown = this.state.doc;
     return this.rereadThen(async () => {
       let bytes: Uint8Array | null = null;
@@ -729,7 +783,7 @@ export class MemoDoc extends Doc {
       // Typed while it was read: that text must not be replaced, whatever the answer. Measured
       // against the text the read set out from, not `unsaved` — a save may have gone through
       // meanwhile and made the typed text the saved one.
-      if (!this.state?.doc.eq(shown)) return this.raiseConflict();
+      if (!this.state?.doc.eq(shown)) return this.conflictBanner();
       if (!bytes) return this.reloadRefused(refused) ? undefined : this.fail(refused);
       this.reload(bytes);
       // The kept-conflict banner is about another memo; only a question about this file is
@@ -738,34 +792,31 @@ export class MemoDoc extends Doc {
     });
   }
 
-  private raiseConflict(): void {
-    this.conflictBanner(
-      () => this.takeDisk(),
-      () => this.keepMine(),
-    );
+  answer(side: Kept, shown?: DecodedText): Promise<boolean> {
+    return side === "disk" ? this.takeDisk(shown) : this.keepMine(shown);
   }
 
   /** 「내 버전」: the unsaved text goes over the file's, which ⌘Z has from then on (`keep`). Having
    * been read, the file is held by the native side as it was then, so the save is an ordinary one:
    * refused, and asked about again, when the file has changed since. Text that cannot be shown is
    * written over whatever it is, and nothing keeps it. */
-  private async keepMine(): Promise<void> {
+  private async keepMine(shown?: DecodedText): Promise<boolean> {
     // Pressed twice: the first press is the answer.
-    if (this.banner?.kind !== "conflict") return;
+    if (!this.conflicted) return true;
     this.setBanner(null);
     await this.rereadThen(async () => {
       const theirs = await this.readTheirs();
       await this.host.settle(this);
+      if (shown && !sameText(theirs, shown)) return this.conflictBanner();
       if (theirs === null) this.overwrite = true;
-      else this.keep(theirs);
+      else this.keep(theirs.text);
       this.savedText = null;
     });
     await this.saveNow();
+    return !this.conflicted;
   }
 
-  /** The file's text, as 「내 버전」 finds it; null when the editor could not show it, or it cannot be
-   * read. */
-  private async readTheirs(): Promise<string | null> {
+  protected async readTheirs(): Promise<DecodedText | null> {
     const { size } = this.host.memoInfo(this.info.id) ?? this.info;
     if (size > MAX_EDITOR_BYTES) return null;
     try {
@@ -776,22 +827,28 @@ export class MemoDoc extends Doc {
   }
 
   /** 「디스크 버전」: the unsaved text goes for the file's; ⌘Z brings it back (`take`). */
-  private async takeDisk(): Promise<void> {
+  private async takeDisk(shown?: DecodedText): Promise<boolean> {
     this.host.writes.cancel(this.writeKey);
     this.cancelRetry();
     let bytes: Uint8Array | null;
     try {
       bytes = await this.host.backend.readMemo(this.info.id);
     } catch (error) {
-      if (!this.reloadRefused(error)) return this.fail(error);
+      if (shown) return false;
+      if (!this.reloadRefused(error)) {
+        this.fail(error);
+        return true;
+      }
       bytes = null;
     }
     if (bytes) {
       await this.host.settle(this);
+      if (shown && !sameText(shownText(bytes), shown)) return false;
       this.take(bytes);
     }
     this.setBanner(null);
     this.clearSaveFailed();
+    return true;
   }
 
   /** Where a search match is (`line` 0-based, `column` in characters): clamped to the end of the
@@ -905,7 +962,7 @@ export class MemoDoc extends Doc {
    * save this starts with (`saveRefused`). */
   async flush(): Promise<void> {
     await this.saveNow();
-    if (this.banner?.kind === "conflict" && this.state) {
+    if (this.conflicted && this.state) {
       const text = this.state.doc;
       const original = this.info;
       try {
@@ -968,7 +1025,7 @@ export class MemoDoc extends Doc {
       await this.saveNow();
       // Still unsaved: keep the tab, and the text in it, rather than lose what the error was about.
       // A conflict waits for its answer even when the text is the saved one: the file is not.
-      if (this.unsaved || this.banner?.kind === "conflict") return false;
+      if (this.unsaved || this.conflicted) return false;
       // An empty new memo leaves no file behind (spec 「세션」); "new" means tote still names it.
       if (this.info.autoTitle && this.state && isBlank(this.state.doc)) {
         try {
@@ -1031,6 +1088,8 @@ export class ExternalDoc extends Doc {
   /** 「파일 버전 사용」 dropped the draft: the next edit, which may be the ⌘Z that brings the edits
    * back, has its draft written at once. They are in no file until then. */
   private draftAtOnce = false;
+  /** The conflict open is about a restored draft: 「내 버전」 leaves it unsaved, for ⌘S. */
+  private overDraft = false;
   /** `watchExternal` was asked for this tab and not yet undone. */
   private watching = false;
 
@@ -1105,13 +1164,31 @@ export class ExternalDoc extends Doc {
    * no disk version to take: the deleted banner offers to write it back. */
   private draftOverChangedFile(exists: boolean): void {
     if (!exists) return this.deletedBanner(() => this.save());
-    this.conflictBanner(
-      () => this.takeDisk(),
-      async () => {
-        if (!(await this.keepTheirs())) await this.host.backend.rebaseExternal(this.path);
-        this.setBanner(null);
-      },
-    );
+    this.overDraft = true;
+    this.conflictBanner();
+  }
+
+  async answer(side: Kept, shown?: DecodedText): Promise<boolean> {
+    if (side === "disk") return this.takeDisk(shown);
+    if (!this.overDraft) return (await this.write(shown)) !== "changed";
+    const kept = await this.keepTheirs(shown);
+    if (kept === "changed") return false;
+    if (kept === "none") await this.host.backend.rebaseExternal(this.path);
+    this.setBanner(null);
+    return true;
+  }
+
+  /** The end of a question is the end of what it was about. */
+  protected setBanner(banner: BannerState | null): void {
+    if (banner?.kind !== "conflict") this.overDraft = false;
+    super.setBanner(banner);
+  }
+
+  /** The draft first: while there is one, a read does not move what it is measured against, and a
+   * look at the file's text is no answer to the question about it. */
+  async compared(): Promise<Compared | null> {
+    await this.leave();
+    return super.compared();
   }
 
   /** Another app changed or removed the file (`watchExternal`). A clean tab reads it again; one
@@ -1123,7 +1200,7 @@ export class ExternalDoc extends Doc {
       this.exists = false;
       return this.deletedBanner(() => this.save());
     }
-    if (this.modified) return this.raiseConflict();
+    if (this.modified) return this.conflictBanner();
     return this.rereadThen(async () => {
       let bytes: Uint8Array | null = null;
       let refused: unknown = null;
@@ -1134,7 +1211,7 @@ export class ExternalDoc extends Doc {
       }
       // Typed while it was read: that text must not be replaced, whatever the answer. `modified`
       // tells: a ⌘S, which would clear it, waits for this answer (`save`).
-      if (this.modified) return this.raiseConflict();
+      if (this.modified) return this.conflictBanner();
       if (!bytes) return this.reloadRefused(refused) ? undefined : this.fail(refused);
       this.exists = true;
       this.size = bytes.length;
@@ -1143,39 +1220,41 @@ export class ExternalDoc extends Doc {
     });
   }
 
-  private raiseConflict(): void {
-    this.conflictBanner(
-      () => this.takeDisk(),
-      async () => {
-        await this.save();
-      },
-    );
+  protected async readTheirs(): Promise<DecodedText | null> {
+    const { backend } = this.host;
+    try {
+      const { exists, size } = await backend.openExternal(this.path);
+      if (!exists || size > MAX_EDITOR_BYTES) return null;
+      return shownText(await backend.readExternal(this.path));
+    } catch {
+      return null;
+    }
   }
 
   /** 「내 버전」: the file's text goes into the undo history (`keep`), and the file as it is now is
    * what the next ⌘S is measured against: an ordinary save, refused when the file has changed again
-   * by then. Measured first and read after, so a change between the two is refused as well. `false`
-   * when there is no text to keep: the file is gone, or not one the editor can show or read. */
-  private async keepTheirs(): Promise<boolean> {
-    const { backend } = this.host;
-    let theirs: string | null;
+   * by then. Measured first and read after, so a change between the two is refused as well.
+   * `none`: there is no text to keep. `changed`: it is not the text `shown` — looked at once before
+   * it is measured, since measuring is what makes the edits good for the file as it is. */
+  private async keepTheirs(shown?: DecodedText): Promise<"kept" | "none" | "changed"> {
+    if (shown && !sameText(await this.readTheirs(), shown)) return "changed";
     try {
-      const info = await backend.openExternal(this.path);
-      if (!info.exists || info.size > MAX_EDITOR_BYTES) return false;
-      await backend.rebaseExternal(this.path);
-      theirs = shownText(await backend.readExternal(this.path));
+      await this.host.backend.rebaseExternal(this.path);
     } catch {
-      return false;
+      return "none";
     }
-    if (theirs === null) return false;
+    const theirs = await this.readTheirs();
+    if (shown && !sameText(theirs, shown)) return "changed";
+    if (theirs === null) return "none";
     await this.host.settle(this);
-    this.keep(theirs);
-    return true;
+    this.keep(theirs.text);
+    return "kept";
   }
 
   /** 「디스크 버전」: the edits and their draft go for the file's text; ⌘Z brings the edits back
    * (`take`). */
-  private async takeDisk(): Promise<void> {
+  private async takeDisk(shown?: DecodedText): Promise<boolean> {
+    if (shown && !sameText(await this.readTheirs(), shown)) return false;
     let bytes: Uint8Array | null;
     try {
       // Again for what was typed meanwhile: its draft must not outlive the choice, nor be there
@@ -1186,8 +1265,16 @@ export class ExternalDoc extends Doc {
         await this.host.settle(this);
       } while (this.modified);
     } catch (error) {
-      if (!this.reloadRefused(error)) return this.fail(error);
+      if (!this.reloadRefused(error)) {
+        this.fail(error);
+        return true;
+      }
       bytes = null;
+    }
+    if (shown && !sameText(bytes && shownText(bytes), shown)) {
+      // Changed as it was taken: the edits stay, with the draft they had.
+      this.edited();
+      return false;
     }
     this.exists = true;
     if (bytes) {
@@ -1196,6 +1283,7 @@ export class ExternalDoc extends Doc {
       this.draftAtOnce = true;
     }
     this.setBanner(null);
+    return true;
   }
 
   /** Changes other apps make to the file come to `onOutside` from here on. */
@@ -1261,26 +1349,36 @@ export class ExternalDoc extends Doc {
    * sight: its 「내 버전」 is this save, and so is a ⌘S over it. That text is read first, for ⌘Z
    * (`keepTheirs`). */
   async save(): Promise<boolean> {
-    if (!this.state) return true;
-    const asked = this.banner?.kind === "conflict";
+    return (await this.write()) === "written";
+  }
+
+  /** `changed`: the file holds a text the person has not answered for — or, with `shown`, not the
+   * one they answered for. */
+  private async write(shown?: DecodedText): Promise<"written" | "failed" | "changed"> {
+    if (!this.state) return "written";
+    const asked = this.conflicted;
     await this.rereadSettled();
     // The reread this save waited for found typed text and asked: the ⌘S came before the question.
-    if (!asked && this.banner?.kind === "conflict") return false;
-    const over = asked && !(await this.keepTheirs());
-    if (!this.state) return true;
+    if (!asked && this.conflicted) return "changed";
+    const kept = asked ? await this.keepTheirs(shown) : null;
+    if (kept === "changed") return "changed";
+    if (!this.state) return "written";
     await this.settleDraft();
     const text = this.state.doc;
     try {
-      await this.host.backend.saveExternal(this.path, this.encode(text), over);
+      await this.host.backend.saveExternal(this.path, this.encode(text), kept === "none");
     } catch (error) {
       // Settling dropped the draft's write, or its retry; the edits still need their draft — a
       // quit right after would otherwise go with them in no file at all.
       if (this.saveFailed) this.retryLater(this.writeKey, () => this.keepDraft());
       else this.host.writes.schedule(this.writeKey, DRAFT_DELAY_MS, () => this.keepDraft());
       // Not a failed save: the banner asks.
-      if (errorCode(error) === "conflict") this.raiseConflict();
-      else this.fail(error);
-      return false;
+      if (errorCode(error) === "conflict") {
+        this.conflictBanner();
+        return "changed";
+      }
+      this.fail(error);
+      return "failed";
     }
     this.exists = true;
     this.notice = null;
@@ -1292,7 +1390,7 @@ export class ExternalDoc extends Doc {
     // Typed while saving: those edits are still unsaved and need their draft.
     else this.host.writes.schedule(this.writeKey, DRAFT_DELAY_MS, () => this.keepDraft());
     this.host.changed(this, "saved");
-    return true;
+    return "written";
   }
 
   /** 「저장하지 않음」: the file stays as it is on disk and the draft goes. */
@@ -1431,6 +1529,14 @@ export class TrashDoc extends Doc {
     }
   }
 
+  /** Nothing else writes a memo in the trash: no conflict asks. */
+  async answer(): Promise<boolean> {
+    return true;
+  }
+  protected async readTheirs(): Promise<null> {
+    return null;
+  }
+
   /** Read-only (`EditorOptions.readOnly`): no edit reaches it. */
   protected edited(): void {}
   protected get writeKey() {
@@ -1460,10 +1566,16 @@ export function asksAboutFile(banner: BannerState | null): boolean {
 }
 
 /** The text of a file's `bytes`; null when a tab would not show it as text (`Problem`). */
-function shownText(bytes: Uint8Array): string | null {
+function shownText(bytes: Uint8Array): DecodedText | null {
   if (bytes.length > MAX_EDITOR_BYTES) return null;
-  const text = decodeText(bytes)?.text;
-  return text === undefined || longestLine(text) > LONG_LINE_LIMIT ? null : text;
+  const decoded = decodeText(bytes);
+  if (!decoded || longestLine(decoded.text) > LONG_LINE_LIMIT) return null;
+  return { ...decoded, text: editorText(decoded.text) };
+}
+
+/** The same file as far as anyone could see: its text and how it is written. */
+function sameText(a: DecodedText | null, b: DecodedText): boolean {
+  return a !== null && a.text === b.text && a.eol === b.eol && a.bom === b.bom;
 }
 
 function sameBytes(a: Uint8Array, b: Uint8Array): boolean {

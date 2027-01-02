@@ -40,6 +40,11 @@ function lineEnding(text: string): Eol {
   return crlf > lf ? "\r\n" : "\n";
 }
 
+/** `text` with its lines apart as the editor has them, whichever way the file ended each. */
+export function editorText(text: string): string {
+  return text.includes("\r") ? text.replace(/\r\n?/g, "\n") : text;
+}
+
 /** `text` must already use the file's line ending (`Text.sliceString(0, length, eol)`). */
 export function encodeText(text: string, bom: boolean): Uint8Array {
   const body = encoder.encode(text);

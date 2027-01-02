@@ -11,6 +11,7 @@ import {
   REVEAL_IN_FINDER,
   tabFileItems,
   trashRowMenu,
+  VERSIONS,
   withRo,
 } from "./context-menus";
 
@@ -60,6 +61,7 @@ describe("memoRowMenu", () => {
     expect(items.map((item) => item.text)).toEqual([
       "이름 바꾸기…",
       "맨 위에 고정",
+      "이전 버전…",
       "복제",
       "다른 워크스페이스로 이동",
       "",
@@ -68,7 +70,7 @@ describe("memoRowMenu", () => {
       "",
       "휴지통으로 이동",
     ]);
-    const move = items[3].items!;
+    const move = items[4].items!;
     expect(move.map((item) => item.text)).toEqual(["가", "나"]);
     expect(move.map((item) => movePick(item.id))).toEqual(["/w/가", "/w/" + "나".normalize("NFD")]);
   });
@@ -110,9 +112,10 @@ describe("memoRowMenu", () => {
 });
 
 describe("tabFileItems", () => {
-  it("copies only a memo, and shows every kind of tab's file", () => {
+  it("has the versions and the copy of a memo alone, and shows every kind of tab's file", () => {
     expect(tabFileItems("memo").map((item) => item.id)).toEqual([
       "",
+      VERSIONS,
       DUPLICATE,
       REVEAL_IN_FINDER,
       COPY_PATH,

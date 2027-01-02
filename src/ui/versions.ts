@@ -1,6 +1,13 @@
 import type { Version } from "../backend/types";
 import { isCompositionKey, modal } from "./dialogs";
 import { h } from "./dom";
+import type { Store } from "./store";
+
+/** The memo whose versions are listed: its name, and its text or null when it has none any more. */
+export interface Current {
+  name: string;
+  text: string | null;
+}
 
 /** Numbers the dialogs: the rows' element IDs are the page's alone. */
 let opened = 0;
@@ -24,10 +31,12 @@ export function versionLabel(version: Pick<Version, "snapshot" | "until">): stri
  * on the right, read-only. The list has the keys: ↑↓ Home End pick, Enter restores the one shown
  * (list keyboard spec 「이전 버전 목록」). Resolves with the version to restore, or `null` on
  * Escape or 「취소」.
- * `read` turns a version into its text; what it throws is shown in place of the text. */
+ * `read` turns a version into its text; what it throws is shown in place of the text. The plain
+ * dialog compares nothing (src/ui-react/versions.tsx does). */
 export function openVersions(
   versions: Version[],
   read: (version: Version) => Promise<string>,
+  _current: Store<Current>,
 ): Promise<{ snapshot: string; text: string } | null> {
   return modal<{ snapshot: string; text: string }>((close) => {
     const preview = h("pre", { class: "version-preview" });

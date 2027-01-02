@@ -107,7 +107,7 @@ const COLORS = {
 } as const satisfies Record<BannerKind, string>;
 
 export class ReactBanner implements Public<PlainBanner> {
-  private readonly part = island(null);
+  private readonly part = island(null, "tn-banner");
   readonly el = this.part.el;
 
   constructor(private readonly acted: () => void = () => {}) {}
@@ -121,19 +121,23 @@ export class ReactBanner implements Public<PlainBanner> {
           className={`banner banner-${state.kind}`}
           live="assertive"
           color={COLORS[state.kind]}
-          action={state.actions.map(({ label, run }) => (
-            <Button
-              key={label}
-              size="sm"
-              color="neutral"
-              label={label}
-              preventFocusOnPress
-              onClick={() => {
-                run();
-                this.acted();
-              }}
-            />
-          ))}
+          action={
+            <div className="tn-answers">
+              {state.actions.map(({ label, run }) => (
+                <Button
+                  key={label}
+                  size="sm"
+                  color="neutral"
+                  label={label}
+                  preventFocusOnPress
+                  onClick={() => {
+                    run();
+                    this.acted();
+                  }}
+                />
+              ))}
+            </div>
+          }
         >
           <span className="banner-text">{state.text}</span>
         </Banner>

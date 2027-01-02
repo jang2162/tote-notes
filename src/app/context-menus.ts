@@ -13,12 +13,15 @@ export const PIN = "pin";
 export const DUPLICATE = "duplicate";
 export const REVEAL_IN_FINDER = "reveal-in-finder";
 export const COPY_PATH = "copy-path";
+export const VERSIONS = "versions";
 export const TRASH = "trash";
 export const RESTORE = "restore";
 export const PURGE = "purge";
 /** The submenu's own id is never picked; its items are `move-to:<workspace path>`. */
 export const MOVE_TO = "move-to";
 const MOVE_TO_PREFIX = `${MOVE_TO}:`;
+
+const VERSIONS_ITEM: PopupMenuItem = { id: VERSIONS, text: "이전 버전…" };
 
 /** Where a memo of the workspace at `current` can move: the workspaces the switcher shows, in its
  * order, but this one. */
@@ -61,6 +64,7 @@ export function memoRowMenu(
   return [
     ...(one ? [{ id: RENAME, text: "이름 바꾸기…" }] : []),
     { id: PIN, text: pinsAll(infos) ? "맨 위에 고정" : "고정 해제" },
+    ...(one ? [VERSIONS_ITEM] : []),
     { id: DUPLICATE, text: "복제" },
     ...move,
     ...(one
@@ -75,12 +79,12 @@ export function memoRowMenu(
   ];
 }
 
-/** What a tab's menu has after its splits and its move to a new window: a memo's copy, then the
- * file's place, for every kind of tab. */
+/** What a tab's menu has after its splits and its move to a new window: a memo's versions and its
+ * copy, then the file's place, for every kind of tab. */
 export function tabFileItems(kind: "memo" | "external" | "trashed"): PopupMenuItem[] {
   return [
     MENU_SEPARATOR,
-    ...(kind === "memo" ? [{ id: DUPLICATE, text: "복제" }] : []),
+    ...(kind === "memo" ? [VERSIONS_ITEM, { id: DUPLICATE, text: "복제" }] : []),
     { id: REVEAL_IN_FINDER, text: "Finder에서 보기" },
     { id: COPY_PATH, text: "경로 복사" },
   ];

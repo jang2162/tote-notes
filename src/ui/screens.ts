@@ -1,5 +1,7 @@
+import type { Kept } from "../app/docs";
 import type { ActiveTheme } from "../theme/manager";
 import { Banner } from "./banner";
+import type { ComparedView } from "./compare";
 import { type Controls, PLAIN_CONTROLS } from "./controls";
 import { pickLanguage } from "./dialogs";
 import type { Public } from "./dom";
@@ -7,6 +9,7 @@ import { Placeholder } from "./placeholder";
 import { quickOpen } from "./quick-open";
 import { openSettings } from "./settings";
 import { StatusBar } from "./status-bar";
+import type { Store } from "./store";
 import { SettingsButton } from "./settings-button";
 import { SidebarToggle } from "./sidebar-toggle";
 import { TrashButton } from "./trash-button";
@@ -21,6 +24,11 @@ export interface Screens {
   openSettings: typeof openSettings;
   pickLanguage: typeof pickLanguage;
   openVersions: typeof openVersions;
+  /** Absent on the plain screens, whose conflict banner has the two answers alone. */
+  openCompare?(
+    compared: Store<ComparedView>,
+    pick: (side: Kept) => Promise<boolean>,
+  ): Promise<void>;
   openUpdateDialog: typeof openUpdateDialog;
   quickOpen: typeof quickOpen;
   tabBar(actions: TabBarActions): TabStrip;

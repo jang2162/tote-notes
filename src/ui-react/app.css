@@ -78,6 +78,19 @@
     margin-right: auto;
   }
 
+  .tn-banner {
+    container-type: inline-size;
+  }
+
+  /* The part keeps its actions on one line and as wide as they are, past the end of a narrow pane.
+   * 64px: its padding, its icon and the gap after it. */
+  .tn-answers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    max-width: calc(100cqi - 64px);
+  }
+
   .tn-notes pre {
     max-height: 200px;
     margin: 4px 0 0;
@@ -94,8 +107,75 @@
 
   .tn-version-list {
     flex: none;
-    width: 200px;
+    width: 148px;
     height: 100%;
+  }
+
+  .tn-version-side {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .tn-version-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+  }
+
+  .tn-diff {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  @media (max-width: 560px) {
+    .tn-versions {
+      flex-direction: column;
+    }
+
+    .tn-version-list {
+      width: auto;
+      height: 104px;
+    }
+  }
+
+  .tn-compare-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: min(420px, 55vh);
+  }
+
+  .tn-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin: 0;
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sub);
+  }
+
+  .tn-mark {
+    display: inline-block;
+    width: 16px;
+    margin-right: 6px;
+    border-radius: 3px;
+    color: var(--ui-fg);
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .tn-minus {
+    background: var(--ui-danger-soft);
+  }
+
+  .tn-plus {
+    background: var(--ui-success-soft);
   }
 
   .tn-version-text {
@@ -108,6 +188,10 @@
     border: 1px solid var(--ui-border);
     border-radius: var(--ui-radius-sm);
     background: var(--ui-sunken);
+  }
+
+  .tn-version-text pre {
+    margin: 0;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }

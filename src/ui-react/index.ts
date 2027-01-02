@@ -5,6 +5,7 @@ import { askWith } from "../ui/dialogs";
 import type { ReactPart } from "../ui/react-parts";
 import { PLAIN_SCREENS, type Screens } from "../ui/screens";
 import { ReactBanner, ReactPlaceholder, ReactStatusBar } from "./bars";
+import { openCompare } from "./compare";
 import { REACT_CONTROLS } from "./controls";
 import { pickLanguage } from "./language";
 import { REACT_QUESTIONS } from "./questions";
@@ -27,7 +28,7 @@ export function reactScreens(parts: ReadonlySet<ReactPart>): Screens {
   if (parts.has("dialogs")) askWith(REACT_QUESTIONS);
   return {
     ...PLAIN_SCREENS,
-    ...(parts.has("dialogs") && { pickLanguage, openVersions, openUpdateDialog }),
+    ...(parts.has("dialogs") && { pickLanguage, openVersions, openCompare, openUpdateDialog }),
     ...(parts.has("quick") && { quickOpen }),
     openSettings: parts.has("settings") ? openSettings : PLAIN_SCREENS.openSettings,
     tabBar: parts.has("tabs") ? (actions) => new ReactTabBar(actions) : PLAIN_SCREENS.tabBar,

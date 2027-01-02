@@ -118,6 +118,7 @@ test("a memo row's menu offers a copy, a move to each other shown workspace, Fin
   expect(items.map((item) => (item.separator ? "─" : item.text))).toEqual([
     "이름 바꾸기…",
     "고정 해제",
+    "이전 버전…",
     "복제",
     "다른 워크스페이스로 이동",
     "─",
@@ -127,7 +128,7 @@ test("a memo row's menu offers a copy, a move to each other shown workspace, Fin
     "휴지통으로 이동",
   ]);
   // The switcher's order, this workspace and the hidden one left out.
-  expect(items[3].items!.map((item) => [item.text, item.id])).toEqual([
+  expect(items[4].items!.map((item) => [item.text, item.id])).toEqual([
     ["가계부", "move-to:/fake/가계부"],
     ["개인", "move-to:/fake/개인"],
   ]);
@@ -164,9 +165,10 @@ test("a tab's menu shows its file; an external file that is not there says so", 
   await page.locator(TAB, { hasText: "회의" }).click({ button: "right" });
   await expect(status(page)).toHaveText("경로를 복사했습니다");
   expect((await data(page)).copiedPaths).toEqual(["/fake/업무/회의.md"]);
-  // The memo tab's menu: its splits, its move to a new window, then its copy and its file.
-  expect((await lastMenu(page))!.slice(-4).map((item) => item.id)).toEqual([
+  // The memo tab's menu: its splits, its move to a new window, then its versions, its copy and its file.
+  expect((await lastMenu(page))!.slice(-5).map((item) => item.id)).toEqual([
     "",
+    "versions",
     "duplicate",
     "reveal-in-finder",
     "copy-path",

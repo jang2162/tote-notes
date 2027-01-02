@@ -1,7 +1,16 @@
 import { expect, test } from "@playwright/test";
 
 import { fakeMemo } from "../../src/backend/fake";
-import { MODAL, VERSION, VERSION_TEXT, menu, start } from "./helpers";
+import {
+  MODAL,
+  TAB,
+  VERSION,
+  VERSION_TEXT,
+  menu,
+  start,
+  versionName,
+  wholeVersion,
+} from "./helpers";
 
 // Snapshots themselves — what goes in, the hard links, retention, following a renamed memo — are
 // pinned in Rust (src-tauri/src/backup). These check the window's side: the menu items, the
@@ -23,7 +32,11 @@ test("previous versions list, preview and restore undoably", async ({ page }) =>
 
   await menu(page, "versions");
   const rows = page.locator(VERSION);
-  await expect(rows).toHaveText(["2026-10-12 10:10:00 – 10:20:00", "2026-10-12 10:00:00"]);
+  await expect(rows).toHaveText([
+    versionName(/^(2026년 )?10월 12일 10:10$/, "2026-10-12 10:10:00 – 10:20:00"),
+    versionName(/^(2026년 )?10월 12일 10:00$/, "2026-10-12 10:00:00"),
+  ]);
+  await wholeVersion(page);
   const preview = page.locator(VERSION_TEXT);
   await expect(preview).toHaveText("v2");
   await rows.nth(1).click();
@@ -109,4 +122,29 @@ test("reveal backups asks the backend", async ({ page }) => {
   await start(page);
   await menu(page, "reveal-backups");
   await expect.poll(() => page.evaluate(() => window.__tote.backend.data.revealed)).toBe(1);
+});
+
+test("a memo's row and its tab open its versions, whatever is on show", async ({ page }) => {
+  await start(page, {
+    memos: { a: fakeMemo("회의.md", "v3"), b: fakeMemo("다른.md", "다른 글") },
+    backups: { a: [{ snapshot: "20261012-100000", file: "회의.md", text: "v1" }] },
+    popupMenuPick: "versions",
+  });
+  await page.locator(".memo-row", { hasText: "다른" }).click();
+  await expect(page.locator(".cm-content")).toHaveText("다른 글");
+  await page.locator(".memo-row", { hasText: "회의" }).click({ button: "right" });
+  await expect(page.locator(VERSION)).toHaveCount(1);
+  await expect(page.locator(".cm-content")).toHaveText("v3");
+  // The list has the keys, or its row does (React's).
+  await expect(page.locator("[role=listbox]:focus, [role=listbox] :focus")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(MODAL)).toHaveCount(0);
+
+  await page.locator(".memo-row", { hasText: "다른" }).click();
+  await expect(page.locator(".cm-content")).toHaveText("다른 글");
+  await page.locator(TAB, { hasText: "회의" }).click({ button: "right" });
+  await page.getByRole("button", { name: "이 버전 복원" }).click();
+  await expect(page.locator(".cm-content")).toHaveText("v1");
+  await expect.poll(() => page.evaluate(() => window.__tote.backend.memoText("a"))).toBe("v1");
+  expect(await page.evaluate(() => window.__tote.backend.memoText("b"))).toBe("다른 글");
 });

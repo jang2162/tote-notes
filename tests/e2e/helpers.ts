@@ -437,7 +437,16 @@ export const PICKED_LANGUAGE = dialogsOn
 export const VERSION = dialogsOn
   ? `${DIALOG} [role=option], ${DIALOG} [role=row]`
   : ".version-list li";
-export const VERSION_TEXT = dialogsOn ? ".tn-version-text" : ".version-preview";
+export const VERSION_TEXT = dialogsOn ? ".tn-version-text pre" : ".version-preview";
+
+/** Has the versions dialog show the picked version's text itself, where it opens on what restoring
+ * it would change. */
+export async function wholeVersion(page: Page): Promise<void> {
+  if (dialogsOn) await page.locator(DIALOG).getByText("전체 내용", { exact: true }).click();
+}
+
+/** How a version is named: to the minute, where the plain dialog has the seconds and the end too. */
+export const versionName = (react: RegExp, plain: string) => (dialogsOn ? react : plain);
 
 /** The contrast of `target`'s text with what it is painted on, whatever gives the colours: read as
  * pixels, for WebKit gives `color-mix()` as `color(srgb …)`. */
