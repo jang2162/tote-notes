@@ -1,4 +1,4 @@
-<!-- source: docs/manual/en/reference.md @ v0.11.0 -->
+<!-- source: docs/manual/en/reference.md @ v0.12.0 -->
 
 # 참조
 

@@ -4,6 +4,8 @@ What changed for people who use Tote Notes. Dates are those of the GitHub releas
 
 ## Unreleased
 
+## 0.12.0 - 2027-01-02
+
 ### Added
 
 - **A comparison of the two texts when another app has changed the file you are editing**, 비교… beside the two answers. It follows the file while it is open, and an answer given there never goes over a text it did not show.
