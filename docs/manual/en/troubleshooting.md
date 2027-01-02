@@ -21,7 +21,7 @@ If the update still fails, download the new version from the [latest release](ht
 
 ## The shell command is not installed because `tote` exists
 
-- **What you see:** `…/tote에 Tote Notes가 만들지 않은 파일이 이미 있습니다` (a file Tote Notes did not make is already there).
+- **What you see:** `…/tote에 Tote Notes가 만들지 않은 파일이 이미 있습니다` (a file Tote Notes did not make is already there), or in the settings `… 파일이 있어 설치할 수 없습니다`.
 - **Cause:** another program has a command of the same name. Tote Notes does not replace it.
 - **Fix:** rename or remove the other command if you do not need it, then install the shell command again.
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ExtensionRegistry, ThemeInfo } from "../backend/types";
-import { choiceOf, themeOptions } from "./theme-options";
+import { addedTheme, choiceOf, themeOptions } from "./theme-options";
 
 const summary = (id: string, displayName: string, source: "bundled" | "user") => ({
   id,
@@ -85,5 +85,35 @@ describe("themeOptions", () => {
 
   it("reads a missing choice, as an old fake seed has, as auto", () => {
     expect(themeOptions(undefined, registry(bundled)).selected).toBe("auto");
+  });
+});
+
+describe("addedTheme", () => {
+  const all = registry([
+    theme("someone.night", "Night"),
+    theme("someone.night", "Contrast", "hc-black"),
+    theme("someone.night", "Day", "vs"),
+    theme("other.night", "Only Dark"),
+    ...bundled,
+  ]);
+  const of = (extension: string, choice: Parameters<typeof addedTheme>[2], dark: boolean) =>
+    addedTheme(extension, all, choice, dark)?.label ?? null;
+
+  it("is the first one like the screen now, or the first when none is", () => {
+    expect(of("someone.night", "auto", true)).toBe("Night");
+    expect(of("someone.night", "auto", false)).toBe("Day");
+    expect(of("other.night", "light", false)).toBe("Only Dark");
+  });
+
+  it("is the one picked already, when the extension still has it", () => {
+    const picked = (label: string, extension = "someone.night") => ({ extension, label });
+    expect(of("someone.night", picked("Contrast"), false)).toBe("Contrast");
+    expect(of("someone.night", picked("Gone"), false)).toBe("Day");
+    // Another extension's of the same name is not it.
+    expect(of("someone.night", picked("Night", "other.night"), false)).toBe("Day");
+  });
+
+  it("is none for an extension without a theme", () => {
+    expect(of("someone.words", "auto", true)).toBeNull();
   });
 });

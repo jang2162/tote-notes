@@ -93,7 +93,7 @@ function Sections({
   const contents: Record<SettingsSection, ReactNode> = {
     general: loaded && <General backend={backend} root={root} />,
     workspaces: <Workspaces backend={backend} store={stores.workspaces} />,
-    appearance: loaded && <Appearance />,
+    appearance: loaded && <Appearance backend={backend} />,
     shortcuts: <Shortcuts store={stores.shortcuts} />,
     extensions: loaded && <Extensions backend={backend} />,
   };

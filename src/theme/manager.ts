@@ -78,12 +78,7 @@ export class ThemeManager {
       // first is not drawn, nor is a theme per appearance an older build saved.
       info = picked ?? this.registry().defaultTheme(appearance) ?? null;
       if (info) {
-        const found = info;
-        theme = await loadTheme(
-          async (path) =>
-            new TextDecoder().decode(await this.backend.readExtensionFile(found.extension, path)),
-          found.path,
-        );
+        theme = await readTheme(this.backend, info);
       }
     } catch (error) {
       console.error("theme could not be read", error);
@@ -97,6 +92,13 @@ export class ThemeManager {
     for (const listener of this.listeners) listener(this.active);
   }
 }
+
+/** The theme of `info`'s file; throws when it cannot be had. */
+export const readTheme = (backend: Backend, { extension, path }: ThemeInfo): Promise<VsCodeTheme> =>
+  loadTheme(
+    async (file) => new TextDecoder().decode(await backend.readExtensionFile(extension, file)),
+    path,
+  );
 
 /** The appearance `mode` picks: the OS appearance (`dark`, from `prefers-color-scheme`) in auto and
  * with a theme picked, whose own kind draws the page. Rust forces the app's appearance in light and

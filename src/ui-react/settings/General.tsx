@@ -5,13 +5,14 @@ import type { Backend, UpdateChannel } from "../../backend/types";
 import { isSubmitEnter } from "../../ui/dialogs";
 import { CHANNEL_NOTE, CHANNEL_OPTIONS } from "../../ui/settings";
 import { NumberField, SelectRow, SwitchRow, useSettings, useTyped } from "./fields";
+import { ToteCommand } from "./ToteCommand";
 
 type Root = ReturnType<typeof useTyped>;
 
 /** Typed in the dialog, not here: a path not saved yet outlives a look at another section. */
 export function General({ backend, root }: { backend: Backend; root: Root }) {
   const { store, state } = useSettings();
-  const { settings, roots } = state.loaded!;
+  const { settings, roots, version } = state.loaded!;
   const saveRoot = () =>
     void store.save("workspaceRoot", { workspaceRoot: root.value.trim() || null });
   const pick = () =>
@@ -46,7 +47,18 @@ export function General({ backend, root }: { backend: Backend; root: Root }) {
           </Button>
         </SettingsRow>
       </SettingsGroup>
-      <SettingsGroup title={<h2 className="tn-heading">앱</h2>}>
+      <SettingsGroup title={<h2 className="tn-heading">업데이트</h2>}>
+        <SettingsRow label={`Tote Notes ${version}`.trim()} error={state.errors.checkUpdates}>
+          {/* The menu's own 「업데이트 확인…」: it says what it found, in this window or a message box. */}
+          <Button
+            color="neutral"
+            onClick={() =>
+              void store.attempt("checkUpdates", () => backend.runMenuCommand("check-updates"))
+            }
+          >
+            업데이트 확인
+          </Button>
+        </SettingsRow>
         <SwitchRow
           name="updatesAutoCheck"
           label="실행할 때 업데이트 확인"
@@ -66,12 +78,15 @@ export function General({ backend, root }: { backend: Backend; root: Root }) {
             </option>
           ))}
         </SelectRow>
+      </SettingsGroup>
+      <SettingsGroup title={<h2 className="tn-heading">메뉴 막대와 터미널</h2>}>
         <SwitchRow
           name="trayVisible"
           label="메뉴 막대에 아이콘 표시"
           saved={settings.tray?.visible ?? false}
           patch={(on) => ({ trayVisible: on })}
         />
+        <ToteCommand backend={backend} />
       </SettingsGroup>
       <SettingsGroup title={<h2 className="tn-heading">휴지통</h2>}>
         <SwitchRow

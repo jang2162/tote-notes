@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { defaultFakeData, fakeMemo } from "../../../src/backend/fake";
 import { menu, nextWindow, openShopping, quietErrors, start, startWindows } from "../helpers";
@@ -479,6 +479,12 @@ test("the bundled extensions have nothing to press, a broken one is listed, and 
     problems: [{ path: "/ext/broken@1.0.0", message: "package.json을 불러오지 못했습니다" }],
   });
   const dialog = await openSection(page, "확장");
+  // Folded, with how many there are: nothing in there can be changed.
+  const bundled = dialog.getByRole("button", { name: /^기본 확장/ });
+  await expect(bundled).toHaveAttribute("aria-expanded", "false");
+  await expect(bundled).toContainText(/\d/);
+  await expect(dialog.getByText("Tote Notes 기본 테마")).toBeHidden();
+  await bundled.click();
   await expect(dialog.getByText("Tote Notes 기본 테마")).toBeVisible();
   await expect(dialog.getByRole("switch")).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: /제거/ })).toHaveCount(0);
@@ -490,4 +496,208 @@ test("the bundled extensions have nothing to press, a broken one is listed, and 
   await page.keyboard.press("ArrowRight");
   await expect(dialog.getByRole("radio", { name: "기본 확장 우선" })).toBeChecked();
   await expect.poll(async () => (await settings(page)).extensions.precedence).toBe("bundled");
+});
+
+test("the version is there, and 업데이트 확인 is the menu's own check, whose find is asked about over the settings", async ({
+  page,
+}) => {
+  await start(page, { version: "1.4.0" });
+  const dialog = await openSection(page, "일반");
+  await expect(dialog.getByText("Tote Notes 1.4.0", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "업데이트 확인" }).click();
+  expect(await page.evaluate(() => window.__tote.backend.data.menuCommandRuns)).toEqual([
+    "check-updates",
+  ]);
+  await page.evaluate(() =>
+    window.__tote.backend.offerUpdate({ version: "1.5.0", current: "1.4.0", notes: null }),
+  );
+  const offer = page.getByRole("dialog", { name: /1\.5\.0/ });
+  await expect(offer.getByRole("button", { name: "나중에" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(offer).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+
+  // A command refused is said where it was asked for.
+  await page.evaluate(() => {
+    window.__tote.backend.runMenuCommand = () => Promise.reject(new Error("창을 찾을 수 없습니다"));
+  });
+  await dialog.getByRole("button", { name: "업데이트 확인" }).click();
+  await expect(dialog.getByText("오류: 창을 찾을 수 없습니다")).toBeVisible();
+});
+
+test("the tote command is installed from the settings, which say where", async ({ page }) => {
+  await start(page);
+  const dialog = await openSection(page, "일반");
+  await expect(dialog.getByText("터미널에서 글이나 파일을 바로 메모로 엽니다.")).toBeVisible();
+  // Only looked at so far.
+  expect(await page.evaluate(() => window.__tote.backend.data.cliInstalls ?? 0)).toBe(0);
+  await dialog.getByRole("button", { name: "설치", exact: true }).click();
+  await expect(dialog.getByText("/usr/local/bin/tote에 설치했습니다.")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "다시 설치" })).toBeVisible();
+  // Opened again it is a fact, not news.
+  await section(dialog, "모양");
+  await section(dialog, "일반");
+  await expect(dialog.getByText("/usr/local/bin/tote에 설치되어 있습니다.")).toBeVisible();
+  expect(await page.evaluate(() => window.__tote.backend.data.cliInstalls)).toBe(1);
+});
+
+test("in the home folder, the tote command comes with the line a shell may need", async ({
+  page,
+}) => {
+  await start(page, {
+    cli: { state: "installed", at: "/Users/me/.local/bin/tote", onPath: false },
+  });
+  const dialog = await openSection(page, "일반");
+  await expect(
+    dialog.getByText("/Users/me/.local/bin/tote에 설치되어 있습니다.", { exact: false }),
+  ).toBeVisible();
+  await expect(dialog.getByText('export PATH="$HOME/.local/bin:$PATH"')).toBeVisible();
+});
+
+test("another program's tote is named, and looked at again when the window comes back", async ({
+  page,
+}) => {
+  await start(page, { cli: { state: "taken", at: "/usr/local/bin/tote" } });
+  const dialog = await openSection(page, "일반");
+  await expect(
+    dialog.getByText(
+      "/usr/local/bin/tote에 Tote Notes가 만들지 않은 파일이 있어 설치할 수 없습니다.",
+    ),
+  ).toBeVisible();
+  const install = dialog.getByRole("button", { name: "설치", exact: true });
+  await expect(install).toBeDisabled();
+  await page.evaluate(() => {
+    window.__tote.backend.data.cli = { state: "missing" };
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(install).toBeEnabled();
+  // Put there again since: found out by installing.
+  await page.evaluate(() => {
+    const { backend } = window.__tote;
+    backend.data.cli = { state: "taken", at: "/usr/local/bin/tote" };
+  });
+  await install.click();
+  await expect(dialog.getByText(/만들지 않은 파일이 있어 설치할 수 없습니다/)).toBeVisible();
+  await expect(install).toBeDisabled();
+});
+
+test("a tote command that could not be installed says why", async ({ page }) => {
+  await start(page, { cliFails: "Tote Notes.app에서 실행할 때만 설치할 수 있습니다" });
+  const dialog = await openSection(page, "일반");
+  await dialog.getByRole("button", { name: "설치", exact: true }).click();
+  await expect(
+    dialog.getByText("설치하지 못했습니다: Tote Notes.app에서 실행할 때만 설치할 수 있습니다"),
+  ).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "설치", exact: true })).toBeEnabled();
+});
+
+const addTheme = (dialog: Locator) => dialog.getByRole("button", { name: "파일에서 설치…" });
+const themeNow = async (page: Page) => (await settings(page)).theme.mode;
+
+test("테마 추가 installs a theme and draws with it, naming the one before", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await start(page, {
+    ...NIGHT_AND_DAY,
+    packages: {
+      "/pkg/night.vsix": { ...PKG, themes: [NIGHT_AND_DAY.packages["/pkg/night.vsix"].themes[0]] },
+    },
+  });
+  const dialog = await openSection(page, "모양");
+  await expect(
+    dialog.getByText("VS Code 테마 파일(.vsix, .zip)을 설치하고 바로 적용합니다."),
+  ).toBeVisible();
+  await addTheme(dialog).click();
+  await expect(
+    dialog.getByText("‘Night’ 테마를 설치하고 적용했습니다. 이전 테마는 ‘자동’입니다."),
+  ).toBeVisible();
+  await expect.poll(() => cssVariable(page, "--ui-bg")).toBe("#101820");
+  const picker = dialog.getByRole("combobox", { name: "테마" });
+  await expect(picker.locator("option:checked")).toHaveText("Night");
+  // Back to it, one pick away; what was said of the install is over then.
+  await picker.selectOption({ label: "자동" });
+  await expect.poll(() => themeNow(page)).toBe("auto");
+  await expect(dialog.getByText(/설치하고 적용했습니다/)).toHaveCount(0);
+});
+
+test("of several themes the one like the screen now is drawn, and the rest are to be picked", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await start(page, NIGHT_AND_DAY);
+  const dialog = await openSection(page, "모양");
+  await addTheme(dialog).click();
+  await expect(
+    dialog.getByText(
+      "테마 2개를 설치하고 ‘Day’ 테마를 적용했습니다. 다른 테마는 위에서 선택하세요. 이전 테마는 ‘자동’입니다.",
+    ),
+  ).toBeVisible();
+  expect(await themeNow(page)).toEqual({ extension: "someone.night", label: "Day" });
+});
+
+test("an extension without a theme, and a file that is none, leave the theme as it is", async ({
+  page,
+}) => {
+  await start(page, {
+    packages: { "/pkg/lang.vsix": { ...PKG, name: "lang", displayName: "Some Language" } },
+    picks: ["/pkg/lang.vsix", "/pkg/none.vsix"],
+  });
+  const dialog = await openSection(page, "모양");
+  await addTheme(dialog).click();
+  await expect(
+    dialog.getByText("‘Some Language’ 확장을 설치했습니다. 이 확장에는 테마가 없습니다."),
+  ).toBeVisible();
+  await addTheme(dialog).click();
+  await expect(dialog.getByText("확장 패키지를 불러오지 못했습니다")).toBeVisible();
+  // Nothing picked in the file dialog: as it was.
+  await addTheme(dialog).click();
+  await expect(addTheme(dialog)).toBeEnabled();
+  expect(await themeNow(page)).toBe("auto");
+});
+
+test("a theme whose file cannot be read is not drawn with", async ({ page }) => {
+  await start(page, { ...NIGHT_AND_DAY, extensionFiles: {} });
+  const dialog = await openSection(page, "모양");
+  await addTheme(dialog).click();
+  await expect(
+    dialog.getByText(
+      /‘(Night|Day)’ 테마를 불러오지 못했습니다\. 사용하던 테마를 그대로 사용합니다\./,
+    ),
+  ).toBeVisible();
+  expect(await themeNow(page)).toBe("auto");
+});
+
+test("a theme installed again is asked about, switched on, and stays the one in use", async ({
+  page,
+}) => {
+  const night = NIGHT_AND_DAY.packages["/pkg/night.vsix"];
+  const installed = { id: "someone.night", version: "1.0.0", displayName: "Night Theme" };
+  const base = defaultFakeData().settings;
+  await page.emulateMedia({ colorScheme: "light" });
+  await start(page, {
+    ...NIGHT_AND_DAY,
+    packages: { "/pkg/night.vsix": { ...night, version: "2.0.0" } },
+    picks: ["/pkg/night.vsix", "/pkg/night.vsix"],
+    userExtensions: [
+      { ...installed, source: "user", enabled: false, path: "/fake/night", modified: 1 },
+    ],
+    settings: {
+      ...base,
+      theme: { mode: { extension: "someone.night", label: "Night" } },
+      extensions: { ...base.extensions, disabled: ["someone.night"] },
+    },
+  });
+  const dialog = await openSection(page, "모양");
+  await addTheme(dialog).click();
+  const replace = page.getByRole("dialog", { name: /설치된 someone.night 1.0.0 확장을 교체/ });
+  await replace.getByRole("button", { name: "취소" }).click();
+  await expect(addTheme(dialog)).toBeEnabled();
+  expect((await settings(page)).extensions.disabled).toEqual(["someone.night"]);
+  await page.waitForTimeout(600);
+  await addTheme(dialog).click();
+  await replace.getByRole("button", { name: "교체" }).click();
+  // Not Day, though the screen is light: Night is what was picked.
+  await expect(dialog.getByText(/‘Night’ 테마를 적용했습니다/)).toBeVisible();
+  expect((await settings(page)).extensions.disabled).toEqual([]);
+  expect(await themeNow(page)).toEqual({ extension: "someone.night", label: "Night" });
+  await expect.poll(() => cssVariable(page, "--ui-bg")).toBe("#101820");
 });

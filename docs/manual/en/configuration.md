@@ -14,6 +14,8 @@ Press ⌘, to open the settings. A change is saved at once. The names in **bold*
 | **메뉴 막대에 아이콘 표시** (Show the icon in the menu bar) | on, off                       | off       | Adds a menu bar icon that can start a quick note                  |
 | **휴지통 자동 비우기** (Empty the trash automatically)      | off, 1–3650 days              | 60 days   | Deletes memos for good once they have been in the trash this long |
 
+Under **업데이트** (Updates) is the version you have, and **업데이트 확인** (Check for updates) asks for a new one now. **터미널에서 tote 명령 사용** (Use the tote command in the terminal) says where the [command](reference.md#the-tote-command) is installed, or installs it.
+
 ### Update channel
 
 With **시험** (preview) picked, Tote Notes also gets versions before their release. They open the memos and settings you use every day. A preview moves on to the stable version once that is out.
@@ -31,6 +33,7 @@ Set the order of the workspaces, and hide the ones you do not use. ⌃1 to ⌃9 
 | Setting                                                   | Values                                        | Default         | What it does                                     |
 | --------------------------------------------------------- | --------------------------------------------- | --------------- | ------------------------------------------------ |
 | **테마** (Theme)                                          | automatic, light, dark, or an installed theme | automatic       | Automatic follows the macOS appearance           |
+| **테마 추가** (Add a theme)                               | a `.vsix` or `.zip` file                      | -               | Installs a theme and uses it at once             |
 | **줄 번호 표시** (Show line numbers)                      | on, off                                       | on              | Shows line numbers beside the text               |
 | **접기 버튼 표시** (Show fold buttons)                    | on, off                                       | on              | Shows the buttons that fold a section or a block |
 | **줄 바꿈** (Wrap lines)                                  | on, off                                       | on              | Wraps long lines at the edge of the pane         |
@@ -46,7 +49,9 @@ Click a shortcut and press new keys to change it. The defaults are in the [refer
 
 ## 확장 (Extensions)
 
-Install a `.vsix` or `.zip` package, or a folder, that contributes languages, grammars or themes. An installed extension can add only themes and languages.
+Install a `.vsix` or `.zip` package, or a folder, that contributes languages, grammars or themes. An installed extension can add only themes and languages. A theme installed here waits to be picked under **모양** (Appearance). The built-in extensions are folded into one line.
+
+When **테마 추가** (Add a theme) installs several themes, the one like the screen now, light or dark, is used. It also names the theme you had, to go back to under **테마** (Theme).
 
 ## Next
 

@@ -12,9 +12,18 @@ import { Store } from "../store";
 /** The rows of the settings screen a failure can be said under. */
 export type RowId = string;
 
+/** A failure whose message is the whole of what the row says of it. */
+export class RowError extends Error {}
+
 export interface SettingsState {
   /** Null until the first read. */
-  loaded: { settings: Settings; registry: ExtensionRegistry; roots: WorkspaceRoots } | null;
+  loaded: {
+    settings: Settings;
+    registry: ExtensionRegistry;
+    roots: WorkspaceRoots;
+    /** The version running; empty when it could not be had. */
+    version: string;
+  } | null;
   /** The trash's days as last saved or sent: what 「휴지통 자동 비우기」 goes back to when it is on
    * again. Kept here, not in the section: a look at another one must not make it the default, which
    * would purge memos the person meant to keep. */
@@ -40,21 +49,23 @@ export class SettingsStore extends Store<SettingsState> {
     if (this.changing > 0) return;
     const mine = ++this.reads;
     try {
-      const [settings, registry, roots] = await Promise.all([
+      const [settings, registry, roots, version] = await Promise.all([
         this.backend.settings(),
         this.backend.extensionRegistry(),
         this.backend.workspaceRoots(),
+        this.backend.appVersion().catch(() => ""),
       ]);
       if (mine !== this.reads) return;
       const trashDays = settings.trash.retentionDays ?? this.get().trashDays;
-      this.set({ loaded: { settings, registry, roots }, trashDays, problem: null });
+      this.set({ loaded: { settings, registry, roots, version }, trashDays, problem: null });
     } catch (error) {
       if (mine === this.reads) this.set({ problem: describeError(error) });
     }
   }
 
   fail(row: RowId, error: unknown): void {
-    this.set({ errors: { ...this.get().errors, [row]: describeError(error) } });
+    const text = error instanceof RowError ? error.message : describeError(error);
+    this.set({ errors: { ...this.get().errors, [row]: text } });
   }
 
   clear(row: RowId): void {

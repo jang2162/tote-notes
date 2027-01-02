@@ -60,6 +60,14 @@
     font-size: var(--ui-text-sub);
   }
 
+  /* A line to copy into a file of one's own. */
+  .tn-code {
+    display: block;
+    margin-top: 2px;
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+
   .tn-detail {
     margin-left: 8px;
     color: var(--ui-muted);

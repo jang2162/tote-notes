@@ -594,6 +594,14 @@ export interface WindowStart {
   sidebarWidth: number;
 }
 
+/** Whether a terminal finds this app's `tote` (`CliStatus` in src-tauri/src/cli/install.rs). `onPath`:
+ * in the folder shells have on PATH; the other one the person may have to put there. `taken`: another
+ * program's file has the place. */
+export type CliStatus =
+  | { state: "installed"; at: string; onPath: boolean }
+  | { state: "missing" }
+  | { state: "taken"; at: string };
+
 export interface Backend {
   /** The same value every call; read once as the window starts. */
   windowStart(): WindowStart;
@@ -771,6 +779,12 @@ export interface Backend {
   /** Runs app command `id` as its menu item would in this window: the editor had a key the menu
    * has too, and the menu wins. */
   runMenuCommand(id: string): Promise<void>;
+  /** The version running. */
+  appVersion(): Promise<string>;
+  /** Looks at where `tote` is installed, and changes nothing. */
+  cliStatus(): Promise<CliStatus>;
+  /** 「셸 명령 설치…」 without its message box, and how it stands then. */
+  installCli(): Promise<CliStatus>;
   /** Where a bundled viewer page loads from. */
   viewerUrl(extensionId: string, entry: string): string;
   /** A URL only this view may use for the file; revoked with `revokeFileTokens(owner)`. */

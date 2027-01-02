@@ -4,7 +4,7 @@ The `tote` command, the default shortcuts and the file locations of Tote Notes. 
 
 ## The `tote` command
 
-Install it from the menu bar: **Tote Notes › 셸 명령 설치…** (Install shell command). It is linked in `/usr/local/bin`, or in `~/.local/bin` when that folder cannot be written.
+Install it in the settings, under **일반 › 터미널에서 tote 명령 사용** (General, Use the tote command in the terminal), or from the menu bar: **Tote Notes › 셸 명령 설치…** (Install shell command). It is linked in `/usr/local/bin`, or in `~/.local/bin` when that folder cannot be written.
 
 | Command                    | What it does                                                    |
 | -------------------------- | --------------------------------------------------------------- |

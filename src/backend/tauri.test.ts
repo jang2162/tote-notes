@@ -180,6 +180,8 @@ describe("TauriBackend", () => {
       [() => backend.globalShortcutTable(), "global_shortcut_table", undefined],
       [() => backend.suspendShortcuts(true), "suspend_shortcuts", { on: true }],
       [() => backend.runMenuCommand("close-tab"), "run_menu_command", { id: "close-tab" }],
+      [() => backend.cliStatus(), "cli_status", undefined],
+      [() => backend.installCli(), "install_cli", undefined],
       [
         () => backend.issueFileToken({ kind: "memo", id: "m" }, "o"),
         "issue_file_token",

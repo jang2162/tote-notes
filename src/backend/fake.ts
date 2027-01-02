@@ -23,6 +23,7 @@ import {
   withoutDefaults,
 } from "./fake-shortcuts";
 import {
+  type CliStatus,
   BackendError,
   DEFAULT_EDITOR_SETTINGS,
   EDITOR_FONT_SIZE_MAX,
@@ -290,6 +291,14 @@ export interface FakeData {
   suspendShortcutCalls?: boolean[];
   /** The app commands `runMenuCommand` ran, in order. Absent until it is first called. */
   menuCommandRuns?: string[];
+  /** The version running; 1.0.0 when absent. */
+  version?: string;
+  /** What `cliStatus` finds; nothing installed when absent. */
+  cli?: CliStatus;
+  /** Why `installCli` does not go through, in the system's words. */
+  cliFails?: string;
+  /** How often `installCli` ran. Absent until it is first called. */
+  cliInstalls?: number;
   /** Keys macOS will not register as a global shortcut, as when another app holds them. */
   refusedGlobalKeys?: string[];
   /** The window's title bar is overlaid, as on macOS. Absent in old seeds. */
@@ -1828,7 +1837,8 @@ export class FakeBackend implements Backend {
       version: pkg.version,
       displayName: pkg.displayName ?? pkg.name,
       source: "user",
-      enabled: true,
+      // One switched off stays so when it is installed again.
+      enabled: !this.data.settings.extensions.disabled.includes(id),
       path: `/fake/extensions/${id}@${pkg.version}`,
       modified: (this.data.installs = (this.data.installs ?? 0) + 1),
     };
@@ -1998,6 +2008,29 @@ export class FakeBackend implements Backend {
     (this.data.menuCommandRuns ??= []).push(id);
     this.commit();
     this.menu(id);
+  }
+
+  async appVersion() {
+    return this.data.version ?? "1.0.0";
+  }
+
+  async cliStatus(): Promise<CliStatus> {
+    return structuredClone(this.data.cli ?? { state: "missing" });
+  }
+
+  async installCli(): Promise<CliStatus> {
+    this.data.cliInstalls = (this.data.cliInstalls ?? 0) + 1;
+    const { cli, cliFails } = this.data;
+    if (cliFails) throw new BackendError("io", cliFails);
+    if (cli?.state === "taken")
+      throw new BackendError(
+        "already-exists",
+        `${cli.at}에 Tote Notes가 만들지 않은 파일이 이미 있습니다`,
+      );
+    if (cli?.state !== "installed")
+      this.data.cli = { state: "installed", at: "/usr/local/bin/tote", onPath: true };
+    this.commit();
+    return this.cliStatus();
   }
 
   viewerUrl(extensionId: string, entry: string) {

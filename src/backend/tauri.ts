@@ -1,3 +1,4 @@
+import { getVersion } from "@tauri-apps/api/app";
 import { Channel, invoke, type InvokeArgs } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
@@ -10,6 +11,7 @@ import {
   BackendError,
   type Backend,
   type BackendErrorCode,
+  type CliStatus,
   type ExtensionRegistry,
   type ExtensionSummary,
   type ExternalInfo,
@@ -333,6 +335,15 @@ export class TauriBackend implements Backend {
   }
   runMenuCommand(id: string) {
     return call<void>("run_menu_command", { id });
+  }
+  appVersion() {
+    return getVersion();
+  }
+  cliStatus() {
+    return call<CliStatus>("cli_status");
+  }
+  installCli() {
+    return call<CliStatus>("install_cli");
   }
   viewerUrl(extensionId: string, entry: string) {
     return `tote-ext://localhost/${encodeURIComponent(extensionId)}/${entry.split("/").map(encodeURIComponent).join("/")}`;

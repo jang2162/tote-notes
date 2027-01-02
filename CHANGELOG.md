@@ -9,12 +9,15 @@ What changed for people who use Tote Notes. Dates are those of the GitHub releas
 - **A comparison of the two texts when another app has changed the file you are editing**, 비교… beside the two answers. It follows the file while it is open, and an answer given there never goes over a text it did not show.
 - **Buttons for what only the menu bar had:** 새 메모 beside the memo search, and 미리보기 and a ⋯ menu at the right end of each pane's tab bar. The ⋯ menu has 찾기, 바꾸기, the versions, renaming, splitting and the file's place, with their shortcuts.
 - 찾기… and 바꾸기… in the 편집 menu and in ⌘P. Their shortcuts can be changed in the settings, and work with the keys in the sidebar too.
+- The settings have the version you use with 업데이트 확인, and whether the `tote` command is installed with a button that installs it, both under 일반. The menu bar still has both.
+- 테마 추가 in the settings under 모양 installs a theme file and uses it at once, and names the theme you had.
 - 이전 버전… in the menus of a tab and of a memo in the list.
 
 ### Changed
 
 - 이전 버전 shows the lines that restoring a version would add and remove, and how many. 전체 내용 has the version whole. The versions are named 오늘 09:00 or 어제 18:10, and a pointer on one shows the exact time.
 - In a window under 640px wide the sidebar is out of the way. ⌘B or its button brings it over the editor, and Escape, a press outside or picking a memo puts it away. Made wide again, the window has the sidebar as you left it.
+- The built-in extensions are folded into one line in the settings. 메뉴 막대에 아이콘 표시 is now under 메뉴 막대와 터미널.
 - The words under 업데이트 채널 in the settings call the version you have 현재 버전, as the update dialog does.
 - The tabs take less room each, and the language stays at the right of the status bar over a preview too.
 - A workspace search that finds nothing says 검색 결과가 없습니다, as the other searches do.

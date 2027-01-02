@@ -1,4 +1,6 @@
 import {
+  Accordion,
+  AccordionItem,
   Alert,
   Button,
   Radio,
@@ -10,8 +12,9 @@ import {
 } from "@develma/ui";
 import { useState } from "react";
 
-import { errorCode, type Backend, type ExtensionSummary } from "../../backend/types";
+import type { Backend, ExtensionSummary } from "../../backend/types";
 import { usePicked, useSettings } from "./fields";
+import { useInstall } from "./install";
 
 function ExtensionRow({ ext, backend }: { ext: ExtensionSummary; backend: Backend }) {
   const { store, state } = useSettings();
@@ -54,7 +57,7 @@ function ExtensionRow({ ext, backend }: { ext: ExtensionSummary; backend: Backen
 export function Extensions({ backend }: { backend: Backend }) {
   const { store, state } = useSettings();
   const { registry, settings } = state.loaded!;
-  const confirm = useConfirm();
+  const add = useInstall(backend);
   const [busy, setBusy] = useState(false);
   const [precedence, setPrecedence] = usePicked(settings.extensions.precedence, (value) =>
     store.save("precedence", { precedence: value }),
@@ -62,24 +65,13 @@ export function Extensions({ backend }: { backend: Backend }) {
 
   const install = async (pick: () => Promise<string | null>) => {
     setBusy(true);
-    await store.attempt("install", async () => {
-      const path = await pick();
-      if (!path) return;
-      try {
-        await backend.installExtension(path, false);
-      } catch (error) {
-        if (errorCode(error) !== "already-installed") throw error;
-        const [id, version] = (error instanceof Error ? error.message : String(error)).split(" ");
-        const sure = await confirm({
-          title: `설치된 ${id} ${version} 확장을 교체할까요?`,
-          confirmLabel: "교체",
-        });
-        if (sure) await backend.installExtension(path, true);
-      }
-    });
+    await store.attempt("install", () => add(pick));
     setBusy(false);
   };
 
+  const of = (source: ExtensionSummary["source"]) =>
+    registry.extensions.filter((ext) => ext.source === source);
+  const [user, bundled] = [of("user"), of("bundled")];
   return (
     <>
       <div className="tn-actions">
@@ -115,21 +107,22 @@ export function Extensions({ backend }: { backend: Backend }) {
           </ul>
         </Alert>
       ) : null}
-      {(["user", "bundled"] as const).map((source) => {
-        const extensions = registry.extensions.filter((ext) => ext.source === source);
-        return extensions.length > 0 ? (
-          <SettingsGroup
-            key={source}
-            title={
-              <h2 className="tn-heading">{source === "user" ? "직접 설치한 확장" : "기본 확장"}</h2>
-            }
-          >
-            {extensions.map((ext) => (
+      {user.length > 0 ? (
+        <SettingsGroup title={<h2 className="tn-heading">직접 설치한 확장</h2>}>
+          {user.map((ext) => (
+            <ExtensionRow key={ext.id} ext={ext} backend={backend} />
+          ))}
+        </SettingsGroup>
+      ) : null}
+      <Accordion variant="plain">
+        <AccordionItem title="기본 확장" count={bundled.length} headingLevel={2}>
+          <SettingsGroup>
+            {bundled.map((ext) => (
               <ExtensionRow key={ext.id} ext={ext} backend={backend} />
             ))}
           </SettingsGroup>
-        ) : null;
-      })}
+        </AccordionItem>
+      </Accordion>
       <SettingsGroup title={<h2 className="tn-heading">우선순위</h2>}>
         <SettingsRow label="같은 파일 형식을 여러 확장이 지원하면" error={state.errors.precedence}>
           <RadioGroup

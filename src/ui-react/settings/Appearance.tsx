@@ -1,9 +1,15 @@
 import { SettingsGroup, SettingsRow, TextInput } from "@develma/ui";
 
-import { EDITOR_FONT_SIZE_MAX, EDITOR_FONT_SIZE_MIN, type EditorIndent } from "../../backend/types";
+import {
+  EDITOR_FONT_SIZE_MAX,
+  EDITOR_FONT_SIZE_MIN,
+  type Backend,
+  type EditorIndent,
+} from "../../backend/types";
 import { isSubmitEnter } from "../../ui/dialogs";
 import { INDENT_OPTIONS } from "../../ui/settings";
 import { choiceOf, themeOptions, type ThemeOption } from "../../ui/theme-options";
+import { AddTheme } from "./AddTheme";
 import { NumberField, SelectRow, SwitchRow, useSettings, useTyped } from "./fields";
 
 const option = ({ value, label, disabled }: ThemeOption) => (
@@ -38,7 +44,7 @@ function FontFamily({ saved }: { saved: string }) {
   );
 }
 
-export function Appearance() {
+export function Appearance({ backend }: { backend: Backend }) {
   const { errors, loaded } = useSettings().state;
   const { settings, registry } = loaded!;
   const { editor } = settings;
@@ -56,6 +62,7 @@ export function Appearance() {
           {themes.modes.map(option)}
           <optgroup label="테마">{themes.themes.map(option)}</optgroup>
         </SelectRow>
+        <AddTheme backend={backend} />
         <SwitchRow
           name="sidebarPreview"
           label="메모 목록에 내용 표시"
