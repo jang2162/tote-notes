@@ -194,3 +194,30 @@ test("a double click on the bar's free end makes a memo, and a tab dropped on th
   await expect(right.locator(TAB)).toHaveCount(3);
   await expect(right.locator(TAB).last()).toContainText("가");
 });
+
+test("the line over the focused pane runs over its buttons too", async ({ page }) => {
+  await open(page, { session: paneSession([[tab("a")], [tab("b")]]) });
+  const lines = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll(".pane")].map((pane) => {
+        const { left, right, top } = pane.getBoundingClientRect();
+        // What is drawn at the top edge, at the tabs and at the buttons.
+        return [left + 3, right - 3].map((x) => {
+          for (const el of document.elementsFromPoint(x, top + 1)) {
+            const shadow = getComputedStyle(el).boxShadow;
+            if (/inset/.test(shadow) && / 2px 0px/.test(shadow)) return true;
+          }
+          return false;
+        });
+      }),
+    );
+  await expect.poll(lines).toEqual([
+    [true, true],
+    [false, false],
+  ]);
+  await editor(pane(page, 1)).click();
+  await expect.poll(lines).toEqual([
+    [false, false],
+    [true, true],
+  ]);
+});
