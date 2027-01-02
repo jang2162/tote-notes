@@ -1492,6 +1492,7 @@ button.danger {
 
 .large-text-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 4px 12px;
@@ -1500,14 +1501,21 @@ button.danger {
   font-size: 12px;
 }
 
+/* The field keeps room for a few words, and the rest goes on under it in a narrow pane. */
 .large-text-search {
   display: flex;
   flex: 1;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  min-width: 0;
 }
 
-.large-text-search input[type="search"] {
+.large-text-search > :first-child {
+  flex-basis: 160px;
+}
+
+.large-text-search input[type="search"]:where(:not([data-ui-density] *)) {
   flex: 1;
   padding: 2px 8px;
   border: 1px solid var(--control-border);

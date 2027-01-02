@@ -1,5 +1,6 @@
-import { fakeMemo } from "../../../src/backend/fake";
-import { start } from "../helpers";
+import { LONG_LINE_LIMIT } from "../../../src/app/docs";
+import { fakeFile, fakeMemo } from "../../../src/backend/fake";
+import { boxOf, menu, start } from "../helpers";
 import { expect, test } from "./parts";
 
 // The sidebar's buttons, the workspace switcher and the searches drawn with React. What they do is
@@ -33,4 +34,22 @@ test("the switcher marks this window's workspace and opens on it", async ({ page
   await expect(current).toHaveCount(1);
   await expect(current).toBeFocused();
   await expect(page.getByRole("menuitem")).toHaveText(["새 워크스페이스…", "워크스페이스 관리…"]);
+});
+
+test("the large text viewer's find field has one edge, and its row stays in a narrow window", async ({
+  page,
+}) => {
+  await start(page, {
+    files: { "/x/huge.log": fakeFile("x".repeat(LONG_LINE_LIMIT + 1)) },
+    picks: ["/x/huge.log"],
+  });
+  await menu(page, "open-file");
+  const find = page.getByRole("searchbox", { name: "파일에서 찾기" });
+  await expect(find).toBeVisible();
+  // The part draws the edge round the field and its icon.
+  await expect(find).toHaveCSS("border-top-width", "0px");
+  await page.setViewportSize({ width: 480, height: 320 });
+  expect((await boxOf(find)).width).toBeGreaterThan(80);
+  const next = await boxOf(page.getByRole("button", { name: "다음", exact: true }));
+  expect(next.x + next.width).toBeLessThanOrEqual(480);
 });
