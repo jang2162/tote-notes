@@ -9,7 +9,11 @@ import { menu, paneSession, settingsScreen, start } from "../e2e/helpers";
 // cannot be deleted.
 
 const OUT = "temp/captures";
-const PROFILE = "window-1100";
+/** By profile (capturebound.yaml): a new window's size, and the least a window is narrowed to. */
+const PROFILES = {
+  "window-1100": { width: 1100, height: 760 },
+  "window-480": { width: 480, height: 640 },
+};
 const NOW = Date.parse("2026-03-10T01:00:00Z");
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -96,6 +100,7 @@ const workspace = (name: string, open = false) => ({
 const tab = (memoId: string) => ({ kind: "memo", memoId });
 
 const SEED: Partial<FakeData> = {
+  version: "9.0.0",
   memos: MEMOS,
   trash: TRASH,
   macTitlebar: true,
@@ -146,9 +151,23 @@ async function openTrash(page: Page): Promise<void> {
   await expect(page.locator(".trash-row").first()).toBeVisible();
 }
 
+/** Another app writes the memo on show while it has text not saved yet. */
+async function conflict(page: Page): Promise<void> {
+  await page.evaluate((data) => {
+    const { app, backend } = window.__tote;
+    app.view.dispatch({ changes: { from: 0, insert: "내가 쓴 줄\n" }, userEvent: "input.type" });
+    Object.assign(backend.data.memos.picnic, { data });
+    backend.outside({ kind: "workspace", changes: [{ kind: "modified", id: "picnic" }] });
+  }, fakeFile("# 봄 소풍\n\n다른 앱에서 쓴 줄\n"));
+  await expect(page.locator(".banner")).toBeVisible();
+}
+
+const openSidebar = (page: Page) => page.getByRole("button", { name: "사이드바 펼치기" }).click();
+
 interface Shot {
   seed?: Partial<FakeData>;
   dark?: boolean;
+  profile?: keyof typeof PROFILES;
   open?(page: Page): Promise<unknown>;
 }
 
@@ -198,6 +217,13 @@ const SHOTS: Record<string, Shot> = {
       await expect(page.locator(".cm-content")).toContainText("호수 쪽으로");
     },
   },
+  "trash@undo": {
+    seed: { popupMenuPick: "trash" },
+    open: async (page) => {
+      await page.locator(".memo-row", { hasText: "장보기" }).click({ button: "right" });
+      await expect(page.getByRole("button", { name: "되돌리기" })).toBeVisible();
+    },
+  },
   "trash@empty": {
     seed: { trash: {} },
     open: (page) =>
@@ -228,20 +254,17 @@ const SHOTS: Record<string, Shot> = {
       await shown(page);
     },
   },
-  conflict: {
+  conflict: { open: conflict },
+  compare: {
     open: async (page) => {
-      await page.evaluate((data) => {
-        const { app, backend } = window.__tote;
-        app.view.dispatch({
-          changes: { from: 0, insert: "내가 쓴 줄\n" },
-          userEvent: "input.type",
-        });
-        Object.assign(backend.data.memos.picnic, { data });
-        backend.outside({ kind: "workspace", changes: [{ kind: "modified", id: "picnic" }] });
-      }, fakeFile("# 봄 소풍\n\n다른 앱에서 쓴 줄\n"));
-      await expect(page.locator(".banner")).toBeVisible();
+      await conflict(page);
+      await page.getByRole("button", { name: "비교…" }).click();
+      await expect(dialog(page)).toContainText("다른 앱에서 쓴 줄");
+      await shown(page);
     },
   },
+  narrow: { profile: "window-480" },
+  "narrow@sidebar": { profile: "window-480", open: openSidebar },
   update: {
     open: async (page) => {
       await page.evaluate(() =>
@@ -277,13 +300,16 @@ for (const [key, shot] of Object.entries(SHOTS)) {
         static override now = () => now;
       } as DateConstructor;
     }, NOW);
+    const profile = shot.profile ?? "window-1100";
+    const size = PROFILES[profile];
+    await page.setViewportSize(size);
     await page.emulateMedia({ colorScheme: shot.dark ? "dark" : "light", reducedMotion: "reduce" });
     await start(page, { ...SEED, ...shot.seed });
     await coloured(page);
     await shot.open?.(page);
     await coloured(page);
     // Off every button and row, so nothing is drawn as pointed at.
-    await page.mouse.move(1099, 759);
+    await page.mouse.move(size.width - 1, size.height - 1);
     await page.evaluate(() => document.fonts.ready);
     // Alike three times over is at rest.
     let last: Buffer | null = null;
@@ -299,7 +325,7 @@ for (const [key, shot] of Object.entries(SHOTS)) {
         { intervals: [250], timeout: 15_000 },
       )
       .toBeGreaterThanOrEqual(2);
-    const path = `${OUT}/${key}~${PROFILE}.png`;
+    const path = `${OUT}/${key}~${profile}.png`;
     await page.screenshot({ path, animations: "disabled", caret: "hide" });
     await saveWebCapture(page, path);
   });
