@@ -564,8 +564,9 @@ button.trash-empty {
 }
 
 .memo-hit mark {
-  background: color-mix(in srgb, var(--accent) 30%, transparent);
-  color: inherit;
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
+  /* Not the line's own muted colour, which falls under 4.5:1 there. */
+  color: var(--fg);
   border-radius: 2px;
 }
 

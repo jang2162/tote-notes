@@ -278,6 +278,8 @@
 .tn-lists .trash-row.active {
   background: var(--ui-accent-soft);
   color: var(--ui-accent-text);
+  /* The muted text on it: `--muted` as it is falls under 4.5:1 there on a dark theme. */
+  --muted: color-mix(in srgb, var(--fg) 75%, var(--ui-accent-soft));
 }
 
 .tn-lists .active .memo-name {

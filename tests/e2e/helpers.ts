@@ -439,6 +439,34 @@ export const VERSION = dialogsOn
   : ".version-list li";
 export const VERSION_TEXT = dialogsOn ? ".tn-version-text" : ".version-preview";
 
+/** The contrast of `target`'s text with what it is painted on, whatever gives the colours: read as
+ * pixels, for WebKit gives `color-mix()` as `color(srgb …)`. */
+export function textContrast(target: Locator): Promise<number> {
+  return target.evaluate((el) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+    const painted = [getComputedStyle(el).color];
+    for (let at: Element | null = el; at; at = at.parentElement)
+      painted.push(getComputedStyle(at).backgroundColor);
+    const luminance = (colours: string[]) => {
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, 1, 1);
+      for (const colour of colours.toReversed()) {
+        ctx.fillStyle = colour;
+        ctx.fillRect(0, 0, 1, 1);
+      }
+      const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].map((value) => {
+        const part = value / 255;
+        return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+    };
+    const [text, ground] = [luminance(painted), luminance(painted.slice(1))];
+    return Math.max(text, ground) / Math.min(text, ground);
+  });
+}
+
 export type TabState = "active" | "dirty" | "failed" | "external" | "trashed" | "dragging-out";
 
 /** Whether `tab` says it is `state`: by its class, or on React's bar by what it shows. */

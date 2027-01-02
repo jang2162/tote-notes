@@ -1,5 +1,5 @@
 import { fakeMemo } from "../../../src/backend/fake";
-import { start } from "../helpers";
+import { start, textContrast } from "../helpers";
 import { expect, test } from "./parts";
 
 // The memo list's and the trash's controls drawn with React. The rows are the app's own either
@@ -39,3 +39,29 @@ test("the trash is left by its back button, and emptied while it holds a memo", 
   await page.getByRole("button", { name: "메모 목록" }).click();
   await expect(page.locator(".memo-row .memo-name")).toHaveText(["사과"]);
 });
+
+for (const scheme of ["dark", "light"] as const) {
+  test(`the rows' small text can be read on the open memo's row and where it was found (${scheme})`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await start(page, {
+      memos: { a: fakeMemo("사과.md", "# 사과\n빨갛고 달다") },
+      trash: { b: { ...fakeMemo("배.md", "노랗다"), deletedMs: 1 } },
+    });
+    await page.locator(".memo-row").click();
+    const open = page.locator(".memo-row.active");
+    await expect(open).toBeVisible();
+    for (const text of [".memo-ext", ".memo-preview"])
+      expect(await textContrast(open.locator(text)), text).toBeGreaterThanOrEqual(4.5);
+    await page.getByRole("searchbox", { name: "메모 검색" }).fill("달다");
+    const found = page.locator(".memo-hit mark");
+    await expect(found).toHaveText("달다");
+    expect(await textContrast(found), "mark").toBeGreaterThanOrEqual(4.5);
+    await page.getByRole("button", { name: "휴지통", exact: true }).click();
+    await page.locator(".trash-row").click();
+    const when = page.locator(".trash-row.active .trash-when");
+    await expect(when).toBeVisible();
+    expect(await textContrast(when), ".trash-when").toBeGreaterThanOrEqual(4.5);
+  });
+}
