@@ -4,6 +4,7 @@ import { fakeFile, fakeMemo } from "../../src/backend/fake";
 import {
   ACTIVE_TAB,
   TITLE,
+  boxOf,
   drawnWithReact,
   expectTab,
   menu,
@@ -43,6 +44,18 @@ test("a failing save marks the tab and keeps the text", async ({ page }) => {
   await expect(message).toHaveClass(/error/);
   await expect(page.locator(".cm-content")).toHaveText("우유 계란");
   expect(await page.evaluate(() => window.__tote.backend.memoText("a"))).toBe("우유");
+});
+
+test("in a narrow window a long message is cut short, not the editor pushed out", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 480, height: 320 });
+  await typeWhileWritesFail(page);
+  await expect(page.locator(".status-message")).toContainText(WRITE_FAILED);
+  for (const part of [".pane", ".statusbar", ".status-language"]) {
+    const box = await boxOf(page.locator(part));
+    expect(box.x + box.width, part).toBeLessThanOrEqual(480);
+  }
 });
 
 // Asking before the quit, and 「취소」 keeping tote running, happen in Rust's dialog, which the fake

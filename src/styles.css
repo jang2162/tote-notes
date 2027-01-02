@@ -741,9 +741,11 @@ p.memo-none {
   text-overflow: ellipsis;
 }
 
+/* Its column is no wider than it has: a long message in the status bar would push the panes out. */
 .main {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
 }
