@@ -16,7 +16,8 @@ import { ACTIVE_TITLE, expect, TAB, test } from "./parts";
 // When a memo was written and when a trashed one goes for good, in the lists, and the way back from
 // the trash beside the status bar's message.
 
-test.use({ parts: [...REACT_PARTS] });
+// The days are those of `NOW` in Korea, wherever this runs.
+test.use({ parts: [...REACT_PARTS], timezoneId: "Asia/Seoul" });
 
 const NOW = Date.parse("2027-03-10T01:00:00Z");
 const MIN = 60_000;
