@@ -9,6 +9,7 @@ export const SEARCH_DEBOUNCE_MS = 150;
 export const SEARCHING = "검색 중";
 export const BAD_REGEX = "잘못된 정규식";
 export const TOO_MANY = "결과가 많아 일부만 표시합니다";
+export const NOTHING = "검색 결과가 없습니다";
 
 type FileEvent = Extract<SearchEvent, { kind: "file" }>;
 
@@ -42,7 +43,8 @@ export function statusOf(events: readonly SearchEvent[], previous: string): stri
   const done = events.find((event) => event.kind === "done");
   if (!done || done.cancelled) return previous;
   const count = countOf(events);
-  return count.truncated ? TOO_MANY : `${count.files}개 파일에서 ${count.matches}개`;
+  if (count.truncated) return TOO_MANY;
+  return count.files === 0 ? NOTHING : `${count.files}개 파일에서 ${count.matches}개`;
 }
 
 export interface SearchPanelOptions {

@@ -45,4 +45,11 @@ describe("statusOf", () => {
     ];
     expect(statusOf(finished, SEARCHING)).toBe("1개 파일에서 1개");
   });
+
+  it("a search that found nothing says so, as the memo list's filter does", () => {
+    const nothing: SearchEvent[] = [
+      { kind: "done", filesSearched: 5, truncated: false, cancelled: false },
+    ];
+    expect(statusOf(nothing, SEARCHING)).toBe("검색 결과가 없습니다");
+  });
 });
