@@ -1018,6 +1018,21 @@ p.memo-none {
   padding: 6px 10px;
 }
 
+/* In a narrow pane the buttons go under their field: beside it they leave no room for the words. */
+.cm-panels-top {
+  container-type: inline-size;
+}
+
+@container (max-width: 379px) {
+  .find-bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .find-bar .find-bar-actions {
+    justify-content: flex-end;
+  }
+}
+
 .find-bar-find,
 .find-bar-replace {
   display: contents;

@@ -285,3 +285,37 @@ test("the menu's undo in a field of the bar takes back the field, never the memo
   expect(await memoText(page)).toBe("one two");
   await expect(findInput(only)).toBeFocused();
 });
+
+test("in the narrowest window the words searched for stay in sight, clear of the buttons", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 480, height: 320 });
+  await start(page, { memos, session: paneSession([[memoTab("a")]]) });
+  const only = pane(page, 0);
+  await expect(editor(only)).toHaveText("alpha one");
+  await search(only, "alpha", "Meta+Alt+f");
+  await expect(replaceRow(only)).toBeVisible();
+  const right = (box: { x: number; width: number }) => box.x + box.width;
+  const edge = right(await boxOf(only));
+  for (const name of ["search", "replace"])
+    expect((await boxOf(only.locator(`.find-bar-input[name=${name}]`))).width).toBeGreaterThan(80);
+  const parts = await only
+    .locator(".find-bar :is(input, button, .find-bar-count)")
+    .evaluateAll((els) =>
+      els.map((el) => {
+        const { left, right, top, bottom } = el.getBoundingClientRect();
+        return { what: el.getAttribute("name") ?? el.className, left, right, top, bottom };
+      }),
+    );
+  for (const [at, a] of parts.entries()) {
+    expect(a.right, a.what).toBeLessThanOrEqual(edge);
+    for (const b of parts.slice(at + 1)) {
+      const apart =
+        a.right <= b.left + 1 ||
+        b.right <= a.left + 1 ||
+        a.bottom <= b.top + 1 ||
+        b.bottom <= a.top + 1;
+      expect(apart, `${a.what} over ${b.what}`).toBe(true);
+    }
+  }
+});
