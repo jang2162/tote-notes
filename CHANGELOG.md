@@ -7,6 +7,8 @@ What changed for people who use Tote Notes. Dates are those of the GitHub releas
 ### Changed
 
 - The words under 업데이트 채널 in the settings call the version you have 현재 버전, as the update dialog does.
+- The tabs take less room each, and the language stays at the right of the status bar over a preview too.
+- A workspace search that finds nothing says 검색 결과가 없습니다, as the other searches do.
 
 ### Fixed
 
@@ -15,6 +17,12 @@ What changed for people who use Tote Notes. Dates are those of the GitHub releas
 - The update dialog installs only the version it names. If another one was found since, it asks about that one.
 - A setting changed again right after another change is saved as you left it. A number, a font or the days of the trash could go back to the value before, and a switch turned off and on at once could leave the editor as if it were off.
 - What the app prints to the terminal no longer holds the whole of a web address it was asked to open, or the signature in the address of a download that failed.
+- In a narrow pane the find bar hid what you typed behind its buttons. They go under the field there.
+- In a narrow window a long message in the status bar, as when a memo could not be saved, no longer pushes the editor out of sight.
+- The find field of a large text file has one edge instead of two, and its buttons stay in a narrow window.
+- The search fields grow with the sidebar.
+- On a dark theme the small text of the open memo's row is easier to read, and so is a word found in the memo list on any theme.
+- The dot beside a workspace that another window shows says so, under the pointer and to a screen reader.
 
 ## 0.11.0 - 2026-12-26
 
