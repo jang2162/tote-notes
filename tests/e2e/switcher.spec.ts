@@ -382,7 +382,7 @@ test("워크스페이스 관리… opens the settings at the 워크스페이스 
     "aria-selected",
     "true",
   );
-  await expect(panel.getByText("이름 바꾸기…").first()).toBeVisible();
+  await expect(panel.getByText("숨김").last()).toBeVisible();
   await expect(page.locator(".ws-switcher-list")).toBeHidden();
   // The section seen last is the one the next opening shows, as for any section.
   await panel.getByRole("button", { name: "닫기" }).click();

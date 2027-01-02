@@ -49,8 +49,8 @@ test("a failing save marks the tab and keeps the text", async ({ page }) => {
 test("in a narrow window a long message is cut short, not the editor pushed out", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 480, height: 320 });
   await typeWhileWritesFail(page);
+  await page.setViewportSize({ width: 480, height: 320 });
   await expect(page.locator(".status-message")).toContainText(WRITE_FAILED);
   for (const part of [".pane", ".statusbar", ".status-language"]) {
     const box = await boxOf(page.locator(part));
