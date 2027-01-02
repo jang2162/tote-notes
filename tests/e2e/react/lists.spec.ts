@@ -52,7 +52,7 @@ for (const scheme of ["dark", "light"] as const) {
     await page.locator(".memo-row").click();
     const open = page.locator(".memo-row.active");
     await expect(open).toBeVisible();
-    for (const text of [".memo-ext", ".memo-preview"])
+    for (const text of [".memo-ext", ".memo-when", ".memo-preview"])
       expect(await textContrast(open.locator(text)), text).toBeGreaterThanOrEqual(4.5);
     await page.getByRole("searchbox", { name: "메모 검색" }).fill("달다");
     const found = page.locator(".memo-hit mark");

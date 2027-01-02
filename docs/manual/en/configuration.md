@@ -26,7 +26,7 @@ With **실행할 때 업데이트 확인** on, a change of channel checks for an
 
 ## 워크스페이스 (Workspaces)
 
-Set the order of the workspaces, and hide the ones you do not use. ⌃1 to ⌃9 open the first nine shown. You can also rename a workspace or move it to the macOS Trash here.
+Set the order of the workspaces, and hide the ones you do not use. ⌃1 to ⌃9 open the first nine shown. The ⋯ menu of a workspace renames it or moves it to the macOS Trash.
 
 ## 모양 (Appearance)
 

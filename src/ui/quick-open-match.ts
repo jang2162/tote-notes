@@ -1,6 +1,6 @@
 import type { MemoInfo, ShortcutTable } from "../backend/types";
 import { formatAccelerator } from "../shortcuts/keys";
-import { byName } from "./memo-order";
+import { byName, viewedAt } from "./memo-order";
 
 // 빠른 열기's finding and ranking (spec 2026-11-14 「메모 찾기」·「명령 팔레트」), kept free of the
 // DOM for the unit tests.
@@ -255,9 +255,6 @@ function externalEntry(path: string): Entry {
     prepared,
   };
 }
-
-/** When the memo was last on show, as the memo list's 최근 조회순 counts it (`sortMemos`). */
-const viewedAt = (memo: MemoInfo) => memo.viewedMs ?? memo.modifiedMs;
 
 /** The order of a tie of scores: memos most recently viewed first, as 최근 조회순 (`sortMemos`:
  * the time viewed, else modified, then by name), then the open files — never viewed — by path. */

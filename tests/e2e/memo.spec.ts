@@ -39,7 +39,7 @@ test("closing an empty new memo leaves no file behind", async ({ page }) => {
   await menu(page, "close-tab");
   await expect(page.locator(TAB)).toHaveCount(0);
   expect(await page.evaluate(() => Object.keys(window.__tote.backend.data.memos))).toEqual([]);
-  await expect(page.locator(".editor-placeholder")).toContainText("열린 메모가 없습니다");
+  await expect(page.locator(".editor-placeholder")).toContainText("메모가 없습니다");
 });
 
 test("a key pressed while a closing memo is named is not saved over the memo opened again", async ({

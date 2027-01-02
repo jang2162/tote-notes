@@ -911,7 +911,8 @@ test("panes stay visible when the window is made smaller than their minimum", as
   await page.setViewportSize({ width: 500, height: 300 });
   await expectAllShown();
   await page.setViewportSize({ width: 1280, height: 800 });
-  expectBoxes(await boxes(page), before);
+  // Once the page has heard of the size: under 640px React's sidebar is no column.
+  await expect(async () => expectBoxes(await boxes(page), before)).toPass();
   // And a restart in the small window keeps the shares too.
   await page.setViewportSize({ width: 500, height: 300 });
   await page.reload();
@@ -919,7 +920,7 @@ test("panes stay visible when the window is made smaller than their minimum", as
   await expect(panes(page)).toHaveCount(4);
   await expectAllShown();
   await page.setViewportSize({ width: 1280, height: 800 });
-  expectBoxes(await boxes(page), before);
+  await expect(async () => expectBoxes(await boxes(page), before)).toPass();
 });
 
 test("the old right-edge drop target is gone", async ({ page }) => {
@@ -970,7 +971,7 @@ test("an empty pane says how to start and its button makes a memo there", async 
 });
 
 test("a window's only pane shows the same help", async ({ page }) => {
-  await start(page);
+  await start(page, { memos });
   const help = page.locator(".editor-placeholder");
   await expect(help.locator("p")).toHaveText([EMPTY_TITLE]);
   await expect(help.locator("button")).toHaveText(EMPTY_NEW_MEMO);

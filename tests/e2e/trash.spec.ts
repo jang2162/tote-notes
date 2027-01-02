@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { FAKE_STORAGE_KEY, fakeMemo, type FakeTrashed } from "../../src/backend/fake";
 import {
@@ -45,6 +45,13 @@ async function typeInto(page: Page, seed: Parameters<typeof start>[1] = {}): Pro
   await openShopping(page, seed);
   await page.evaluate(() => window.__tote.app.view.dispatch({ selection: { anchor: 2 } }));
   await page.keyboard.insertText(" 계란");
+}
+
+/** When `row`'s memo was trashed, to the minute: React's list says how long ago, and has the time
+ * under the pointer. */
+async function trashedAt(row: Locator): Promise<string | null> {
+  const when = row.locator(".trash-when");
+  return drawnWithReact("lists") ? when.getAttribute("title") : when.textContent();
 }
 
 /** 「휴지통 비우기」 with an empty trash: greyed, or not there on React's screen. */
@@ -196,7 +203,7 @@ test("the trash button swaps the memo list for the trash and back", async ({ pag
   await expect(page.locator(".trash-row .memo-ext")).toHaveText(["txt", "md"]);
   // A text memo's row has no kind mark, as in the memo list.
   await expect(page.locator(".trash-row .memo-icon")).toHaveCount(0);
-  await expect(page.locator(".trash-row .trash-when").first()).toHaveText(
+  expect(await trashedAt(page.locator(".trash-row").first())).toMatch(
     /^\d{4}-\d\d-\d\d \d\d:\d\d$/,
   );
   await expect(page.getByRole("button", { name: "휴지통 비우기" })).toBeEnabled();
@@ -409,7 +416,7 @@ test("a trashed row opens read-only with the trash banner", async ({ page }) => 
   await expect(banner(page)).toHaveClass(/\bbanner-trash\b/);
   await expect(banner(page).locator(".banner-text")).toHaveText(TRASHED_AT);
   // The same time the trash row shows.
-  const when = await trashRow(page, "회의록").locator(".trash-when").textContent();
+  const when = await trashedAt(trashRow(page, "회의록"));
   await expect(banner(page).locator(".banner-text")).toHaveText(`휴지통에 있는 메모 · ${when}`);
   await expect(banner(page).locator("button")).toHaveText(["복원", "영구 삭제"]);
 
@@ -766,7 +773,7 @@ test("a memo trashed again within one gather shows its new text and time", async
   );
   await page.clock.runFor(300);
   await expect(editor(page)).toHaveText("옛것 새것");
-  const when = await trashRow(page, "회의록").locator(".trash-when").textContent();
+  const when = await trashedAt(trashRow(page, "회의록"));
   await expect(banner(page).locator(".banner-text")).toHaveText(`휴지통에 있는 메모 · ${when}`);
   expect(`휴지통에 있는 메모 · ${when}`).not.toBe(before);
   // Still the trashed tab, in front, read-only.

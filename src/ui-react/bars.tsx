@@ -16,10 +16,11 @@ interface Status {
   count: string;
   language: string;
   pickLanguage?: () => void;
+  undo?: () => void;
 }
 
 function Bar({ store }: { store: Store<Status> }) {
-  const { message, isError, position, count, language, pickLanguage } = useStore(store);
+  const { message, isError, position, count, language, pickLanguage, undo } = useStore(store);
   return (
     <StatusBar
       className="statusbar"
@@ -54,6 +55,11 @@ function Bar({ store }: { store: Store<Status> }) {
       >
         {message}
       </StatusBarItem>
+      {undo ? (
+        <StatusBarButton className="tn-undo" preventFocusOnPress onClick={undo}>
+          되돌리기
+        </StatusBarButton>
+      ) : null}
     </StatusBar>
   );
 }
@@ -77,7 +83,11 @@ export class ReactStatusBar implements Public<PlainStatusBar> {
   }
 
   setMessage(message: string, tone: "normal" | "error" = "normal"): void {
-    this.store.set({ message, isError: tone === "error" });
+    this.store.set({ message, isError: tone === "error", undo: undefined });
+  }
+
+  offerUndo(undo: () => void): void {
+    this.store.set({ undo });
   }
 
   setPosition(state: EditorState | null, { edited = false }: { edited?: boolean } = {}): void {
@@ -174,7 +184,9 @@ export class ReactPlaceholder implements Public<Placeholder> {
               />
             )
           }
-        />
+        >
+          {action?.primary?.note}
+        </EmptyState>
       ),
     );
   }

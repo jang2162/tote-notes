@@ -252,6 +252,9 @@ const appTheme = EditorView.theme({
     color: "var(--line-number, var(--muted))",
   },
   ".cm-foldGutter .cm-gutterElement:hover": { color: "var(--fg)" },
+  // Its middle on the middle of a digit, 0.36em over the baseline: beside the line's number, whose
+  // row is the first one of a wrapped line.
+  ".cm-foldGutter svg": { verticalAlign: "calc(0.36em - 6px)" },
   ".cm-foldPlaceholder": {
     backgroundColor: "var(--panel-bg)",
     border: "1px solid var(--border)",

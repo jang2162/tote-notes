@@ -77,6 +77,7 @@ const Check = ({ store, label }: { store: OnOff; label: string }) => (
 export const REACT_CONTROLS: Controls = {
   paneClass: "tn-lists",
   marksPins: false,
+  fuller: true,
   // Both keep their own text: the app reads it off the element and hears its `input`, which the
   // search's × sends too.
   search(label, className) {

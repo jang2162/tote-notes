@@ -33,7 +33,9 @@ test("Enter that ends a composition opens nothing; the next one does", async ({ 
 test("Enter with nothing typed opens the first memo", async ({ page }) => {
   await start(page, { memos });
   await menu(page, "quick-open");
-  await expect(page.locator("[role=menuitem][data-focused]")).toHaveText("회의록.md");
+  await expect(page.locator("[role=menuitem][data-focused] [data-quick-name]")).toHaveText(
+    "회의록.md",
+  );
   await page.keyboard.press("Enter");
   await expect(page.locator(".cm-content")).toHaveText("첫째");
 });
@@ -110,7 +112,7 @@ for (const [word, edits, opened] of [
   test(`Enter opens the memo found by ${word}`, async ({ page }) => {
     await start(page, { memos: named });
     await menu(page, "quick-open");
-    await expect(picked(page)).toHaveText("배포 순서.md");
+    await expect(picked(page).locator("[data-quick-name]")).toHaveText("배포 순서.md");
     await edit(page, edits);
     await expect(picked(page)).toHaveCount(1);
     await page.keyboard.press("Enter");

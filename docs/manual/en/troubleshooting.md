@@ -27,6 +27,7 @@ If the update still fails, download the new version from the [latest release](ht
 
 ## A memo is gone or has the wrong text
 
+- **Memo deleted just now:** press **되돌리기** (Undo) beside the message in the status bar. ⌘Z does not bring a memo back.
 - **Deleted memo:** open the trash at the bottom of the sidebar, right-click the memo and choose **복원** (Restore).
 - **Wrong text:** right-click the memo and choose **이전 버전…** (Previous versions). Each snapshot shows the lines that restoring it would add and remove. ⌘Z takes a restore back.
 

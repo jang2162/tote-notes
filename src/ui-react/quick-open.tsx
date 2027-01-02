@@ -1,6 +1,8 @@
-import { CommandItem, CommandPalette } from "@develma/ui";
+import { CommandItem, CommandPalette, RelativeTime } from "@develma/ui";
 import { useEffect, useMemo, useState } from "react";
 
+import type { MemoInfo } from "../backend/types";
+import { viewedAt } from "../ui/memo-order";
 import {
   quickOpen as plainQuickOpen,
   COMMAND_PREFIX,
@@ -23,11 +25,13 @@ function Marked({ text, indices }: { text: string; indices: readonly number[] })
 /** The rows in the app's own order (`FileIndex`, `rankCommands`), which the part is told to keep. */
 function Rows({
   source,
+  memos,
   files,
   typed,
   choose,
 }: {
   source: QuickOpenSource;
+  memos: ReadonlyMap<string, MemoInfo>;
   files: FileIndex;
   typed: string;
   choose: (choice: QuickOpenChoice) => void;
@@ -38,18 +42,28 @@ function Rows({
         key={row.id}
         id={row.id}
         shortcut={row.keys || undefined}
+        end={row.menu}
         onAction={() => choose({ kind: "command", id: row.id })}
       >
         <Marked text={row.label} indices={row.indices} />
-        <span className="tn-detail">{row.menu}</span>
       </CommandItem>
     ));
+  const seen = (id: string) => {
+    const memo = memos.get(id);
+    return memo && <RelativeTime value={viewedAt(memo)} />;
+  };
   return files.rank(typed).map((row) => {
     const key = row.kind === "memo" ? row.id : row.path;
     const choice: QuickOpenChoice =
       row.kind === "memo" ? { kind: "memo", id: row.id } : { kind: "external", path: row.path };
     return (
-      <CommandItem key={key} id={key} onAction={() => choose(choice)}>
+      <CommandItem
+        key={key}
+        id={key}
+        // Last on show: what the rows are in the order of, before anything is typed.
+        end={row.kind === "memo" ? seen(row.id) : undefined}
+        onAction={() => choose(choice)}
+      >
         <Marked text={row.name} indices={row.indices} />
         {row.kind === "external" ? <span className="tn-detail">{row.dir}</span> : null}
       </CommandItem>
@@ -74,6 +88,7 @@ function QuickOpen({
     index.setExternals(externals);
     return index;
   }, [source, externals]);
+  const memos = useMemo(() => new Map(source.memos.map((memo) => [memo.id, memo])), [source]);
   return (
     <CommandPalette
       isOpen
@@ -85,7 +100,7 @@ function QuickOpen({
       onInputChange={setTyped}
       onOpenChange={() => answer(null)}
     >
-      <Rows {...{ source, files, typed }} choose={answer} />
+      <Rows {...{ source, memos, files, typed }} choose={answer} />
     </CommandPalette>
   );
 }

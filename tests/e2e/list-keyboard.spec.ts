@@ -120,6 +120,11 @@ test("the list is one stop of Tab after the filter", async ({ page }) => {
   await page.keyboard.press("Alt+Tab");
   await expect(page.getByRole("button", { name: "정렬" })).toBeFocused();
   await page.keyboard.press("Alt+Tab");
+  // React's has 새 메모 beside it.
+  if (drawnWithReact("lists")) {
+    await expect(page.locator(".memo-pane").getByRole("button", { name: "새 메모" })).toBeFocused();
+    await page.keyboard.press("Alt+Tab");
+  }
   await expect(memoList(page)).toBeFocused();
 });
 
@@ -164,7 +169,7 @@ test("⌘⌫ in the list moves the memo to the trash without asking; in the edit
   await page.keyboard.press("Meta+Backspace");
   await expect(option(page, "가.md")).toHaveCount(0);
   await expect(page.locator(MODAL)).toHaveCount(0);
-  await expect(status(page)).toHaveText("1개를 휴지통으로 이동했습니다");
+  await expect(status(page)).toHaveText("‘가’ 메모를 휴지통으로 이동했습니다");
   await expect(page.locator(TAB)).toHaveCount(0);
   expect(Object.keys((await data(page)).trash ?? {})).toEqual(["a"]);
   expect(await page.evaluate(() => window.__tote.backend.trashedText("a"))).toBe("첫 줄\n");

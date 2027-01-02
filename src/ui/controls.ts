@@ -32,6 +32,9 @@ export interface Controls {
   readonly paneClass: string;
   /** A pinned row carries a mark of its own, beside the zone's name. */
   readonly marksPins: boolean;
+  /** What only the new screens' panes have: when a memo was written, how long a trashed one stays,
+   * and a button back from the workspace search. */
+  readonly fuller?: boolean;
   search(label: string, className: string): SearchField;
   /** A field Escape does not empty. */
   text(label: string, className: string): SearchField;

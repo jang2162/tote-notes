@@ -71,7 +71,7 @@ export function byName(a: MemoInfo, b: MemoInfo): number {
 }
 
 /** A memo never on show counts as viewed when it was last modified. */
-const viewedAt = (memo: MemoInfo) => memo.viewedMs ?? memo.modifiedMs;
+export const viewedAt = (memo: MemoInfo) => memo.viewedMs ?? memo.modifiedMs;
 
 /** `memos` in `sort`'s order, a new array. The time orders break ties by name. */
 export function sortMemos(memos: readonly MemoInfo[], sort: MemoSort): MemoInfo[] {

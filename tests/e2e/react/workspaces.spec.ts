@@ -158,14 +158,25 @@ test("a save that fails says why and shows the saved order", async ({ page }) =>
   await expect(dialog.getByRole("checkbox", { name: "개인 숨김" })).not.toBeChecked();
 });
 
-test("a closed workspace is renamed and trashed; an open one's buttons are off", async ({
-  page,
-}) => {
+/** Picks `item` in the menu of the workspace `name`. */
+async function pick(dialog: Locator, name: string, item: string): Promise<void> {
+  await dialog.getByRole("button", { name: `${name} 메뉴` }).click();
+  await dialog.page().getByRole("menuitem", { name: item }).click();
+}
+
+test("a closed workspace is renamed and trashed; an open one's menu is off", async ({ page }) => {
   await quietErrors(page, "workspace");
   const dialog = await open(page);
-  await expect(dialog.getByRole("button", { name: "업무 이름 바꾸기" })).toBeDisabled();
-  await expect(dialog.getByRole("button", { name: "업무 휴지통으로 이동" })).toBeDisabled();
-  await dialog.getByRole("button", { name: "개인 이름 바꾸기" }).click();
+  await expect(dialog.getByRole("button", { name: "업무 메뉴" })).toBeDisabled();
+  // Left with Esc, the menu alone closes, and the keys are on its row again.
+  await dialog.getByRole("button", { name: "개인 메뉴" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["이름 바꾸기…", "휴지통으로 이동…"]);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menuitem")).toHaveCount(0);
+  await expect(
+    dialog.locator("[role=row]:focus, [role=row]:has(:focus)").filter({ hasText: "개인" }),
+  ).toHaveCount(1);
+  await pick(dialog, "개인", "이름 바꾸기…");
   const asked = page.getByRole("dialog", { name: "워크스페이스 이름 바꾸기" });
   await expect(asked.getByRole("textbox")).toBeFocused();
   await page.keyboard.type("새 이름");
@@ -173,7 +184,7 @@ test("a closed workspace is renamed and trashed; an open one's buttons are off",
   await expect(asked).toHaveCount(0);
   await expect.poll(() => names(dialog)).toEqual(["업무", "새 이름", "가계부"]);
 
-  await dialog.getByRole("button", { name: "가계부 휴지통으로 이동" }).click();
+  await pick(dialog, "가계부", "휴지통으로 이동…");
   const question = page.getByRole("alertdialog", { name: /‘가계부’ 워크스페이스를 휴지통으로/ });
   await expect(question.getByRole("button", { name: "취소" })).toBeFocused();
   await question.getByRole("button", { name: "휴지통으로 이동" }).click();
@@ -226,7 +237,7 @@ test("a new name already there, or a workspace opened meanwhile, is refused and 
 }) => {
   const dialog = await open(page);
   const rename = async (to: string) => {
-    await dialog.getByRole("button", { name: "개인 이름 바꾸기" }).click();
+    await pick(dialog, "개인", "이름 바꾸기…");
     const prompt = page.getByRole("dialog", { name: "워크스페이스 이름 바꾸기" });
     await prompt.getByRole("textbox").fill(to);
     await page.keyboard.press("Enter");

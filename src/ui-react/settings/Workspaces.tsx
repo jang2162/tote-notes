@@ -1,16 +1,19 @@
 import {
   Alert,
   Badge,
-  Button,
   Checkbox,
   ConfirmDialog,
   EmptyState,
+  IconButton,
   Kbd,
+  Menu,
+  MenuItem,
   ReorderList,
+  SystemIcon,
   TextInput,
   useConfirm,
 } from "@develma/ui";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import type { Backend, WorkspaceListItem } from "../../backend/types";
 import {
@@ -23,6 +26,40 @@ import { useStore } from "../store";
 import type { WorkspaceStore } from "./workspace-store";
 
 const nameOf = (item: WorkspaceListItem) => item.name.normalize("NFC");
+
+/** What else can be done to a workspace. Each opens a dialog, which waits for the menu to be gone: it
+ * gives the keys back to the button as it closes, and would take them from the dialog. */
+function WorkspaceMenu(props: {
+  name: string;
+  disabled: boolean;
+  onRename: () => void;
+  onTrash: () => void;
+}) {
+  const { name, disabled, onRename, onTrash } = props;
+  const picked = useRef<(() => void) | null>(null);
+  return (
+    <Menu
+      placement="bottom end"
+      trigger={
+        <IconButton
+          size="sm"
+          label={`${name} 메뉴`}
+          disabled={disabled}
+          icon={<SystemIcon name="more" />}
+        />
+      }
+      onAfterClose={() => {
+        picked.current?.();
+        picked.current = null;
+      }}
+    >
+      <MenuItem onAction={() => (picked.current = onRename)}>이름 바꾸기…</MenuItem>
+      <MenuItem color="danger" onAction={() => (picked.current = onTrash)}>
+        휴지통으로 이동…
+      </MenuItem>
+    </Menu>
+  );
+}
 
 export function Workspaces({ backend, store }: { backend: Backend; store: WorkspaceStore }) {
   const { items, problem } = useStore(store);
@@ -89,24 +126,12 @@ export function Workspaces({ backend, store }: { backend: Backend; store: Worksp
                 {/* Every box says 「숨김」: the name tells a screen reader whose it is. */}
                 <span className="tn-unseen">{name}</span> 숨김
               </Checkbox>
-              <Button
-                color="neutral"
-                size="sm"
-                aria-label={`${name} 이름 바꾸기`}
+              <WorkspaceMenu
+                name={name}
                 disabled={item.open}
-                onClick={() => setRenaming({ item, typed: name })}
-              >
-                이름 바꾸기…
-              </Button>
-              <Button
-                color="danger"
-                size="sm"
-                aria-label={`${name} 휴지통으로 이동`}
-                disabled={item.open}
-                onClick={() => void trash(item)}
-              >
-                휴지통으로 이동…
-              </Button>
+                onRename={() => setRenaming({ item, typed: name })}
+                onTrash={() => void trash(item)}
+              />
             </div>
           );
         }}

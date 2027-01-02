@@ -8,25 +8,9 @@ import { ARROW, type UpdateButton } from "../ui/update-button";
 import { Stroke, withKeys } from "./controls";
 import { island } from "./island";
 
-const TEETH = [0, 45, 90, 135, 180, 225, 270, 315];
-
-const Gear = () => (
-  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
-    <circle cx="8" cy="8" r="4" fill="none" stroke="currentColor" strokeWidth="2" />
-    {TEETH.map((turn) => (
-      <rect
-        key={turn}
-        x="6.75"
-        y="1"
-        width="2.5"
-        height="3"
-        rx="0.5"
-        fill="currentColor"
-        transform={`rotate(${turn} 8 8)`}
-      />
-    ))}
-  </svg>
-);
+/** A cog drawn in the line the trash can beside it has. */
+const GEAR =
+  "M6.9 1.8h2.2l.35 1.75 1.15.5 1.5-1 1.55 1.55-1 1.5.5 1.15 1.75.35v2.2l-1.75.35-.5 1.15 1 1.5-1.55 1.55-1.5-1-1.15.5-.35 1.75H6.9l-.35-1.75-1.15-.5-1.5 1-1.55-1.55 1-1.5-.5-1.15L1.1 9.1V6.9l1.75-.35.5-1.15-1-1.5L3.9 2.35l1.5 1 1.15-.5zM10 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0z";
 
 /** A window with a column down its left side. */
 const PANEL =
@@ -46,7 +30,7 @@ export class ReactSettingsButton implements Public<SettingsButton> {
         className="settings-button"
         label="설정"
         tooltip={withKeys("설정", shortcut)}
-        icon={<Gear />}
+        icon={<Stroke path={GEAR} />}
         preventFocusOnPress
         onClick={this.onPress}
       />,

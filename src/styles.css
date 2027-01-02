@@ -668,6 +668,15 @@ p.memo-none {
   font-size: 11px;
 }
 
+/* When the memo was written, at the end of its name's line: a long name gives way to it. */
+.memo-when {
+  flex: none;
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
 /* The kind's mark (`kindIcon`); a text memo's row has none, nor room for one. */
 .memo-icon {
   display: grid;
@@ -1152,6 +1161,11 @@ p.memo-none {
   border-radius: 5px;
   color: var(--fg);
   font-size: 14px;
+}
+
+.find-bar-icon > svg {
+  display: block;
+  margin: auto;
 }
 
 .find-bar-toggle:hover,

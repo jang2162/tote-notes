@@ -26,6 +26,7 @@ import {
 } from "@codemirror/view";
 
 import { HIGHLIGHT_LIMIT_CHARS } from "../highlight/extension";
+import { strokeIcon } from "../ui/icons";
 
 // Folding (editor basics spec 「접기」). TextMate grammars give no ranges, so blocks fold by
 // indentation in every language; Markdown's bundled parser folds headings first.
@@ -122,7 +123,7 @@ class FoldMarker extends GutterMarker {
 
   override toDOM(view: EditorView): Node {
     const span = document.createElement("span");
-    span.textContent = this.open ? "⌄" : "›";
+    span.append(strokeIcon(this.open ? "M4.5 6.5 8 10l3.5-3.5" : "M6.5 4.5 10 8l-3.5 3.5", 12));
     span.title = view.state.phrase(this.open ? "Fold line" : "Unfold line");
     return span;
   }

@@ -65,6 +65,7 @@ import {
   fixedShortcutHint,
   menuKeymap,
   SETTINGS_FIXED_NAME,
+  formatAccelerator,
   shortcutHint,
 } from "../shortcuts/keys";
 import { ThemeManager } from "../theme/manager";
@@ -150,6 +151,7 @@ import {
   moveSummary,
   purgeManyQuestion,
   trashSummary,
+  untrashSummary,
   type TrashOutcome,
 } from "./list-actions";
 import { editorFontStack } from "./editor-font";
@@ -172,7 +174,7 @@ import {
   type Side,
   type Zone,
 } from "./layout";
-import { Pane, type PaneHost } from "./pane";
+import { emptyNote, Pane, type PaneHost } from "./pane";
 import { claimPlaces, inSession, parseJson, sessionTab, SessionSync } from "./session-sync";
 import {
   draggedSidebar,
@@ -209,6 +211,21 @@ function extensionSignature(registry: Registry): string {
 const SESSION_DELAY_MS = 1000;
 /** How long another window's changes to the memo list are gathered before one listing. */
 const MEMOS_GATHER_MS = 300;
+
+/** How long a window asked to trash a memo it has open may take, for it to count as sent from here. */
+const AWAITED_MS = 10_000;
+
+/** One sending of memos to the trash from this window, for 「되돌리기」 to take back. */
+interface Sending {
+  /** As the trash has them. */
+  went: TrashedInfo[];
+  /** How many stayed, for want of a save. */
+  unsaved: number;
+  /** Asked of the windows that have them open, and not in the trash yet. */
+  awaited: Set<string>;
+  /** Those whose tab was on show here. */
+  shown: Set<string>;
+}
 
 export const VERSIONS_ONLY_IN_MEMOS = "메모 탭에서만 사용할 수 있습니다";
 /** The commands that leave the sidebar over the editor as it is: on the sidebar itself, on a dialog
@@ -476,6 +493,12 @@ export class AppController implements DocHost, PaneHost {
   private keptCollapsed = false;
   /** The window is too narrow for the sidebar's column, which is over the editor then. */
   private narrow = false;
+  /** The last sending to the trash from this window. */
+  private sending: Sending | null = null;
+  /** The workspace is listed, and has no memo. */
+  private noMemos = false;
+  /** The keys of 빠른 메모, as written; read only while an empty pane names them. */
+  private quickNoteKeys: string | null = null;
   /** Under the sidebar over the editor: the rest of the window, dimmed. A press there puts it away. */
   private readonly scrim = h("div", { class: "sidebar-scrim", hidden: true });
   /** Ends the drag of the sidebar's grip under way, if one is. */
@@ -508,6 +531,11 @@ export class AppController implements DocHost, PaneHost {
           ),
         cancelFind: () =>
           void this.backend.cancelMemoFilter().catch((error: unknown) => console.warn(error)),
+        emptied: (none) => {
+          this.noMemos = none;
+          this.showEmptyPanes();
+          if (none) void this.loadQuickNoteKeys();
+        },
       },
       screens.listControls,
     );
@@ -520,6 +548,10 @@ export class AppController implements DocHost, PaneHost {
         open: (id, line, column) =>
           void this.openMatch(id, line, column).catch((error: unknown) => this.report(error)),
         onEscape: () => this.closeSearch(),
+        onBack: (keys) => {
+          this.showMemoList();
+          if (keys) this.memoList.focus();
+        },
         mark: (name) => this.mark(name),
       },
       screens.searchControls,
@@ -1084,6 +1116,8 @@ export class AppController implements DocHost, PaneHost {
       this.settings = settings;
       this.memoList.setSort(this.settings.sidebar.sort);
       this.memoList.setPreview(this.settings.sidebar.preview);
+      this.trashList.setRetention(this.settings.trash.retentionDays);
+      if (this.noMemos) void this.loadQuickNoteKeys();
     } catch (error) {
       this.report(error);
     }
@@ -1104,6 +1138,29 @@ export class AppController implements DocHost, PaneHost {
 
   shortcutHint(id: string): string | null | undefined {
     return this.shortcuts ? shortcutHint(this.shortcuts, id) : undefined;
+  }
+
+  emptyNote(): string | null {
+    return this.noMemos ? emptyNote(this.quickNoteKeys) : null;
+  }
+
+  private showEmptyPanes(): void {
+    for (const pane of this.panes) if (pane.tabs.list.length === 0) pane.showEmptyText();
+  }
+
+  /** The keys of 빠른 메모, which an empty pane names while there is no memo. Ones macOS has not taken
+   * start nothing, and are not named. */
+  private async loadQuickNoteKeys(): Promise<void> {
+    try {
+      const { commands } = await this.backend.globalShortcutTable();
+      const { current, problem } = commands.find((each) => each.id === "quick-note") ?? {};
+      const keys = current && !problem ? formatAccelerator(current) : null;
+      if (keys === this.quickNoteKeys) return;
+      this.quickNoteKeys = keys;
+      this.showEmptyPanes();
+    } catch (error) {
+      console.warn(error);
+    }
   }
 
   /** The empty panes, the status bar and the settings and sidebar buttons name the shortcuts there
@@ -1501,9 +1558,10 @@ export class AppController implements DocHost, PaneHost {
    * showing the memo is saved and closed first, so the trash gets its last text; when that fails or
    * a conflict waits for its answer, nothing moves and the status bar says so. A memo another
    * window has open is left to that window, which hears `onTrashRequest` and comes back here. */
-  async trashMemo(id: string): Promise<TrashOutcome> {
+  async trashMemo(id: string, sending?: Sending): Promise<TrashOutcome> {
     let target = id;
     const doc = this.memoTab(id);
+    const shown = doc && doc === this.paneOf(doc).tabs.active;
     if (doc) {
       await settleComposition(this.viewOf(doc));
       if (!this.docs.includes(doc)) return "other";
@@ -1523,18 +1581,60 @@ export class AppController implements DocHost, PaneHost {
       this.memoList.remove(target);
       return "other";
     }
-    if (outcome.kind !== "trashed") return "other";
+    if (outcome.kind !== "trashed") {
+      sending?.awaited.add(target);
+      return "other";
+    }
+    sending?.went.push(outcome.item);
+    if (shown) sending?.shown.add(target);
     this.memoList.remove(target);
     await this.refreshTrash();
     return "trashed";
   }
 
-  /** The memo list's 「휴지통으로 이동」 and ⌘⌫, for every row picked: the status bar counts what
-   * went (list keyboard spec 「문맥 메뉴」). */
+  /** The memo list's 「휴지통으로 이동」 and ⌘⌫, for every row picked: the status bar says what went
+   * (list keyboard spec 「문맥 메뉴」), with 「되돌리기」 beside it. */
   private async trashMemos(ids: string[]): Promise<void> {
-    const { results, error } = await eachInTurn(ids, (id) => this.trashMemo(id));
-    const said = trashSummary(results);
-    if (said) this.statusBar.setMessage(said.text, said.tone);
+    const sending: Sending = { went: [], unsaved: 0, awaited: new Set(), shown: new Set() };
+    this.sending = sending;
+    const { results, error } = await eachInTurn(ids, (id) => this.trashMemo(id, sending));
+    sending.unsaved = results.filter((each) => each === "unsaved").length;
+    this.saySent(sending);
+    // A window that could not save one keeps it: trashed some day, that is not by this sending.
+    setTimeout(() => sending.awaited.clear(), AWAITED_MS);
+    if (error !== undefined) throw error;
+  }
+
+  private saySent(sending: Sending): void {
+    const said = trashSummary(sending.went, sending.unsaved);
+    if (!said) return;
+    this.statusBar.setMessage(said.text, said.tone);
+    this.statusBar.offerUndo?.(
+      () => void this.takeBack(sending).catch((error: unknown) => this.report(error)),
+    );
+  }
+
+  /** 「되돌리기」: what `sending` put into the trash and is there by it still, back in the memo list. One
+   * alone that was on show is shown again. */
+  private async takeBack({ went, shown }: Sending): Promise<void> {
+    this.statusBar.setMessage("");
+    const there = new Map((await this.backend.listTrash()).map((item) => [item.id, item]));
+    const ours = went.filter((item) => there.get(item.id)?.deletedMs === item.deletedMs);
+    const had = new Map(ours.map((item) => [item.id, item.file]));
+    const { results, error } = await eachInTurn([...had.keys()], (id) =>
+      this.backend.restoreMemo(id),
+    );
+    for (const info of results) this.memoList.upsert(info);
+    await this.refreshTrash();
+    if (went.length === 1 && results.length === 1 && shown.has(results[0].id))
+      await this.openMemo(results[0].id);
+    // Pressed with the keys, the button took them away with it.
+    else if (document.activeElement === document.body) this.focused.takeKeys();
+    const said = untrashSummary(
+      results.map((info) => [had.get(info.id)!, info.file]),
+      went.length - ours.length,
+    );
+    if (said) this.statusBar.setMessage(said);
     if (error !== undefined) throw error;
   }
 
@@ -1555,6 +1655,12 @@ export class AppController implements DocHost, PaneHost {
       if (read !== this.trashReads) return;
       this.trashList.setItems(items);
       this.trashButton.setCount(items.length);
+      const { sending } = this;
+      const come = items.filter((item) => sending?.awaited.delete(item.id));
+      if (sending && come.length > 0) {
+        sending.went.push(...come);
+        this.saySent(sending);
+      }
     } catch (error) {
       console.warn(error);
       return;

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { TrashedInfo } from "../backend/types";
 import { trashButtonTitle } from "./trash-button";
-import { deletedLabel, trashView } from "./trash-list";
+import { deletedLabel, leftLabel, trashView } from "./trash-list";
 
 const item = (id: string, deletedMs: number, file = `${id}.md`): TrashedInfo => ({
   id,
@@ -39,6 +39,28 @@ describe("deletedLabel", () => {
   it("is the local date and time to the minute", () => {
     expect(deletedLabel(new Date(2026, 10, 1, 9, 5, 59).getTime())).toBe("2026-11-01 09:05");
     expect(deletedLabel(new Date(2026, 0, 31, 23, 0).getTime())).toBe("2026-01-31 23:00");
+  });
+});
+
+describe("leftLabel", () => {
+  const HOUR = 3_600_000;
+  const DAY = 24 * HOUR;
+  const left = (gone: number, days: number | null) => leftLabel(1000, days, 1000 + gone);
+
+  it("is how many whole days the memo is still there", () => {
+    expect(left(0, 60)).toBe("60일 뒤 영구 삭제");
+    expect(left(DAY, 60)).toBe("59일 뒤 영구 삭제");
+    // Two days on it is gone: not said to be there.
+    expect(left(58.5 * DAY, 60)).toBe("1일 뒤 영구 삭제");
+  });
+
+  it("is soon on the last day, and when the time is up already", () => {
+    expect(left(59.5 * DAY, 60)).toBe("곧 영구 삭제");
+    expect(left(90 * DAY, 60)).toBe("곧 영구 삭제");
+  });
+
+  it("is nothing while the trash is not emptied by itself", () => {
+    expect(left(DAY, null)).toBeNull();
   });
 });
 

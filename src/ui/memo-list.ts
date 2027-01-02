@@ -1,11 +1,13 @@
 import type { ContentHit, MemoInfo, MemoSort, MenuPoint } from "../backend/types";
 import { splitName } from "../core/names";
+import { agoLabel, clockLabel } from "../core/when";
+import { onClock } from "./clock";
 import { modalOpen } from "./dialogs";
 import { type Controls, PLAIN_CONTROLS, type ShortcutButton } from "./controls";
 import { h, placeChildren } from "./dom";
 import { kindIcon } from "./icons";
 import { ListSelection, listKey } from "./list-selection";
-import { filterMemos, snippet, sortMemos, splitPinned } from "./memo-order";
+import { filterMemos, snippet, sortMemos, splitPinned, viewedAt } from "./memo-order";
 import { SEARCH_DEBOUNCE_MS } from "./search-panel";
 
 export const ROW_HEIGHT = 28;
@@ -56,6 +58,8 @@ export interface MemoListHost {
   find(query: string): Promise<ContentHit[] | null>;
   /** The filter was emptied: the content filter running stops. */
   cancelFind(): void;
+  /** The workspace turned out to have no memo, or to have some: once listed, and as that changes. */
+  emptied(none: boolean): void;
 }
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -95,9 +99,9 @@ class RowSection {
     /** Everything `draw` shows of a memo, but where its row is. */
     private readonly look: (memo: MemoInfo) => string,
     private readonly rowHeight: () => number,
-    /** Marks a row drawn as picked or current, on the element as it is: a row made anew under a
-     * press would lose the click, so the picks are not part of its look. Then once all are. */
-    private readonly paint: (id: string, el: HTMLElement) => void,
+    /** Marks a row drawn as picked or current, and says its time, on the element as it is: a row made
+     * anew under a press would lose the click, so neither is part of its look. Then once all are. */
+    private readonly paint: (memo: MemoInfo, el: HTMLElement) => void,
     private readonly painted: () => void,
   ) {
     this.el = h("div", { class: className }, this.rows);
@@ -114,8 +118,9 @@ class RowSection {
       this.items.length,
       rowHeight,
     );
+    const shown = this.items.slice(start, end);
     const drawn = new Map<string, { look: string; el: HTMLElement }>();
-    this.items.slice(start, end).forEach((memo, i) => {
+    shown.forEach((memo, i) => {
       const look = this.look(memo);
       const had = this.drawn.get(memo.id);
       const row = had?.look === look ? had : { look, el: this.draw(memo) };
@@ -127,7 +132,7 @@ class RowSection {
       this.rows,
       [...drawn.values()].map(({ el }) => el),
     );
-    for (const [id, { el }] of drawn) this.paint(id, el);
+    for (const memo of shown) this.paint(memo, drawn.get(memo.id)!.el);
     this.painted();
   }
 
@@ -166,7 +171,7 @@ export class MemoList {
     (memo) => this.row(memo),
     (memo) => this.rowLook(memo),
     () => this.rowHeight,
-    (id, el) => this.paint(id, el),
+    (memo, el) => this.paint(memo, el),
     () => this.painted(),
   );
   /** The zones' names, shown only while a memo is pinned: with none the list is one zone. Not
@@ -179,7 +184,7 @@ export class MemoList {
     (memo) => this.row(memo),
     (memo) => this.rowLook(memo),
     () => this.rowHeight,
-    (id, el) => this.paint(id, el),
+    (memo, el) => this.paint(memo, el),
     () => this.painted(),
   );
   /** One stop of Tab for both zones: the keys stay on it and `aria-activedescendant` names the
@@ -239,6 +244,7 @@ export class MemoList {
     this.box.setAttribute("aria-multiselectable", "true");
     for (const head of [this.pinnedHead, this.restHead]) head.setAttribute("aria-hidden", "true");
     this.box.addEventListener("keydown", (event) => this.onKey(event));
+    if (controls.fuller) onClock(() => this.render());
   }
 
   /** 새 메모's shortcut, which its button names. */
@@ -291,7 +297,18 @@ export class MemoList {
 
   setMemos(memos: MemoInfo[]): void {
     this.memos = sortMemos(memos, this.sort);
+    this.tellEmptied();
     this.refilter();
+  }
+
+  /** What `emptied` was last told. */
+  private toldEmpty: boolean | null = null;
+
+  private tellEmptied(): void {
+    const none = this.memos.length === 0;
+    if (none === this.toldEmpty) return;
+    this.toldEmpty = none;
+    this.host.emptied(none);
   }
 
   /** How many times the window put a memo in or took one out itself (`upsert`, `remove`): a
@@ -314,6 +331,7 @@ export class MemoList {
   remove(id: string): void {
     this.editCount++;
     this.memos = this.memos.filter((memo) => memo.id !== id);
+    this.tellEmptied();
     this.refilter();
   }
 
@@ -403,11 +421,26 @@ export class MemoList {
     this.list.render();
   }
 
-  private paint(id: string, el: HTMLElement): void {
+  private paint(memo: MemoInfo, el: HTMLElement): void {
+    const { id } = memo;
+    this.sayWhen(memo, el);
     const picked = this.picks.isPicked(id);
     el.setAttribute("aria-selected", String(picked));
     el.classList.toggle("picked", picked);
     el.classList.toggle("current", id === this.picks.cursor);
+  }
+
+  /** When the memo was written or, in the order of what was seen last, seen. Written only when it
+   * is another: this runs for every row in view at every scroll. */
+  private sayWhen(memo: MemoInfo, el: HTMLElement): void {
+    const when = el.querySelector<HTMLElement>(".memo-when");
+    if (!when) return;
+    const viewed = this.sort.startsWith("viewed");
+    const ms = viewed ? viewedAt(memo) : memo.modifiedMs;
+    const text = agoLabel(ms);
+    if (when.textContent !== text) when.textContent = text;
+    const title = `${viewed ? "조회" : "수정"}: ${clockLabel(ms)}`;
+    if (when.title !== title) when.title = title;
   }
 
   /** The current row is named only while it is drawn: one scrolled away has no element. */
@@ -539,6 +572,8 @@ export class MemoList {
           { class: "memo-title" },
           h("span", { class: "memo-name", textContent: stem }),
           ext ? h("span", { class: "memo-ext", textContent: ext }) : null,
+          // Its words are `paint`'s.
+          this.controls.fuller ? h("span", { class: "memo-when" }) : null,
         ),
         this.preview ? this.previewLine(memo) : null,
       ),

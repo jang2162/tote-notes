@@ -63,7 +63,7 @@ test("the menu item opens it; typed and Enter, the memo opens in the focused pan
   await openQuick(page);
   await input(page).fill("회의");
   await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page).first()).toHaveText("회의록.md");
+  await expect(rows(page).first().locator(QUICK_NAME)).toHaveText("회의록.md");
   await expectSelected(rows(page).first());
   await expect(rows(page).first().locator("b")).toHaveText(["회의"]);
   await input(page).press("Enter");
@@ -158,7 +158,7 @@ test("with nothing typed, the memos most recently viewed come first; ↓ and Ent
     },
   });
   await openQuick(page);
-  await expect(rows(page)).toHaveText(["회의록.md", "장보기.md", "가계부.md"]);
+  await expect(rows(page).locator(QUICK_NAME)).toHaveText(["회의록.md", "장보기.md", "가계부.md"]);
   await input(page).press("ArrowDown");
   await expectSelected(rows(page).nth(1));
   await expectSelected(rows(page).nth(0), false);
@@ -201,7 +201,9 @@ test("> lists the app commands with their keys, and Enter runs one as its menu i
   await input(page).fill("> 새메모");
   const first = rows(page).first();
   await expect(first.locator(QUICK_NAME)).toHaveText("새 메모");
-  await expect(first.locator(QUICK_DETAIL)).toHaveText("파일");
+  // At the row's end on React's, beside the keys.
+  if (inPalette) await expect(first.getByText("파일", { exact: true })).toBeVisible();
+  else await expect(first.locator(QUICK_DETAIL)).toHaveText("파일");
   await expect(first.locator(QUICK_KEYS)).toHaveText("⌘N");
   await input(page).press("Enter");
   await expect(box(page)).toHaveCount(0);
@@ -231,13 +233,13 @@ test("only the rows in view are drawn; the one picked is scrolled to and drawn",
   );
   await start(page, { memos: many });
   await openQuick(page);
-  await expect(rows(page).first()).toHaveText("메모 000.md");
+  await expect(rows(page).first().locator(QUICK_NAME)).toHaveText("메모 000.md");
   await expectFound(page, 50);
   // Ten in view and a few on either side: well under the fifty found.
   if (!inPalette) expect(await rows(page).count()).toBeLessThan(30);
   for (let i = 0; i < 45; i++) await input(page).press("ArrowDown");
   const picked = box(page).locator(inPalette ? "[data-focused]" : ".quick-open-row.selected");
-  await expect(picked).toHaveText("메모 045.md");
+  await expect(picked.locator(QUICK_NAME)).toHaveText("메모 045.md");
   await expect(picked).toBeInViewport();
   await expect(input(page)).toHaveAttribute(
     "aria-activedescendant",

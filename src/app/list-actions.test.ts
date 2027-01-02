@@ -1,30 +1,58 @@
 import { describe, expect, it } from "vitest";
 
-import { eachInTurn, moveSummary, trashSummary } from "./list-actions";
+import { eachInTurn, moveSummary, trashSummary, untrashSummary } from "./list-actions";
+
+describe("untrashSummary", () => {
+  it("says nothing of memos back under their names: the list shows them", () => {
+    expect(untrashSummary([["가.md", "가.md"]], 0)).toBeNull();
+  });
+
+  it("says the name of one that could not have its own", () => {
+    expect(untrashSummary([["가.md", "가 2.md"]], 0)).toBe(
+      "이름이 같은 메모가 있어 ‘가 2’ 이름으로 복원했습니다",
+    );
+    expect(
+      untrashSummary(
+        [
+          ["가.md", "가 2.md"],
+          ["나.md", "나.md"],
+          ["다.md", "다 2.md"],
+        ],
+        0,
+      ),
+    ).toBe("이름이 같은 메모가 있어 2개는 다른 이름으로 복원했습니다");
+  });
+
+  it("says when what it was to bring back has left the trash", () => {
+    expect(untrashSummary([], 1)).toBe("휴지통에 없어 되돌리지 못했습니다");
+    expect(untrashSummary([["가.md", "가.md"]], 2)).toBe("2개는 휴지통에 없어 되돌리지 못했습니다");
+  });
+});
 
 describe("trashSummary", () => {
-  it("counts what went, even one", () => {
-    expect(trashSummary(["trashed"])).toEqual({
-      text: "1개를 휴지통으로 이동했습니다",
+  const went = (...files: string[]) => files.map((file) => ({ file }));
+
+  it("names the one that went, and counts several", () => {
+    expect(trashSummary(went("장보기.md"), 0)).toEqual({
+      text: "‘장보기’ 메모를 휴지통으로 이동했습니다",
       tone: "normal",
     });
-    expect(trashSummary(["trashed", "other", "trashed"])).toEqual({
+    expect(trashSummary(went("가.md", "나.sh"), 0)).toEqual({
       text: "2개를 휴지통으로 이동했습니다",
       tone: "normal",
     });
   });
 
   it("says what stayed for want of a save, as an error", () => {
-    expect(trashSummary(["trashed", "unsaved"])).toEqual({
-      text: "1개를 휴지통으로 이동했습니다. 1개는 저장하지 못해 이동하지 않았습니다.",
+    expect(trashSummary(went("가.md"), 1)).toEqual({
+      text: "‘가’ 메모를 휴지통으로 이동했습니다. 1개는 저장하지 못해 이동하지 않았습니다.",
       tone: "error",
     });
   });
 
   it("leaves the status bar to the one that could not be saved, or to nothing", () => {
-    expect(trashSummary(["unsaved"])).toBeNull();
-    expect(trashSummary(["other"])).toBeNull();
-    expect(trashSummary([])).toBeNull();
+    expect(trashSummary([], 1)).toBeNull();
+    expect(trashSummary([], 0)).toBeNull();
   });
 });
 

@@ -11,12 +11,18 @@ What changed for people who use Tote Notes. Dates are those of the GitHub releas
 - 찾기… and 바꾸기… in the 편집 menu and in ⌘P. Their shortcuts can be changed in the settings, and work with the keys in the sidebar too.
 - The settings have the version you use with 업데이트 확인, and whether the `tote` command is installed with a button that installs it, both under 일반. The menu bar still has both.
 - 테마 추가 in the settings under 모양 installs a theme file and uses it at once, and names the theme you had.
+- 되돌리기 in the status bar, right after memos went to the trash, brings those back. One whose name was taken meanwhile comes back under another, and the status bar says so. ⌘Z is still the editor's alone.
+- A ‹ button that leads from the workspace search back to the memo list.
 - 이전 버전… in the menus of a tab and of a memo in the list.
 
 ### Changed
 
 - 이전 버전 shows the lines that restoring a version would add and remove, and how many. 전체 내용 has the version whole. The versions are named 오늘 09:00 or 어제 18:10, and a pointer on one shows the exact time.
 - In a window under 640px wide the sidebar is out of the way. ⌘B or its button brings it over the editor, and Escape, a press outside or picking a memo puts it away. Made wide again, the window has the sidebar as you left it.
+- Each memo in the list says when it was last written, or last seen while the list is in that order. A memo in the trash says how many days it stays there. 빠른 열기 says when a memo was last seen, and has the menu of a command at the end of its row.
+- A workspace without a memo says that memos are saved as they are typed, and names the shortcut of 빠른 메모.
+- 이름 바꾸기… and 휴지통으로 이동… of a workspace in the settings are in the ⋯ menu of its row.
+- The find bar's buttons, the fold marks and the settings button are drawn like the other icons. A fold mark stands level with the number of its line.
 - The built-in extensions are folded into one line in the settings. 메뉴 막대에 아이콘 표시 is now under 메뉴 막대와 터미널.
 - The words under 업데이트 채널 in the settings call the version you have 현재 버전, as the update dialog does.
 - The tabs take less room each, and the language stays at the right of the status bar over a preview too.

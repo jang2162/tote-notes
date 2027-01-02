@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clockLabel, snapshotTime } from "./when";
+import { agoLabel, clockLabel, snapshotTime } from "./when";
 
 const at = (...parts: [number, number, number, number?, number?]) =>
   new Date(parts[0], parts[1] - 1, parts[2], parts[3] ?? 0, parts[4] ?? 0).getTime();
@@ -21,6 +21,30 @@ describe("clockLabel", () => {
 
   it("does not call a time to come today's: a clock set back since", () => {
     expect(clockLabel(at(2027, 3, 13, 9, 0), now)).toBe("3월 13일 09:00");
+  });
+});
+
+describe("agoLabel", () => {
+  const MIN = 60_000;
+  const HOUR = 60 * MIN;
+  const DAY = 24 * HOUR;
+
+  it("counts minutes, hours and days, and is a date from the seventh day on", () => {
+    expect(agoLabel(now, now)).toBe("방금");
+    expect(agoLabel(now - MIN + 1, now)).toBe("방금");
+    expect(agoLabel(now - MIN, now)).toBe("1분 전");
+    expect(agoLabel(now - HOUR + 1, now)).toBe("59분 전");
+    expect(agoLabel(now - HOUR, now)).toBe("1시간 전");
+    expect(agoLabel(now - DAY + 1, now)).toBe("23시간 전");
+    expect(agoLabel(now - DAY, now)).toBe("1일 전");
+    expect(agoLabel(now - 7 * DAY + 1, now)).toBe("6일 전");
+    expect(agoLabel(now - 7 * DAY, now)).toBe("3월 5일");
+    expect(agoLabel(at(2026, 12, 31), now)).toBe("12월 31일");
+    expect(agoLabel(at(2026, 3, 11), now)).toBe("2026. 3. 11.");
+  });
+
+  it("is 방금 for a time to come: a clock set back since", () => {
+    expect(agoLabel(now + 3 * DAY, now)).toBe("방금");
   });
 });
 

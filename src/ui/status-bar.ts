@@ -31,6 +31,8 @@ export class StatusBar {
     this.count,
     this.language,
   );
+  /** 「되돌리기」 beside the message, until the next one. The plain screen has none. */
+  readonly offerUndo?: (undo: () => void) => void;
   /** The character count setting. */
   private counting = false;
   private readonly counter = new CharCounter((label) => (this.count.textContent = label ?? ""));

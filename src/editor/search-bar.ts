@@ -22,6 +22,7 @@ import {
 } from "@codemirror/view";
 
 import { h } from "../ui/dom";
+import { strokeIcon } from "../ui/icons";
 import { countLabel, currentMatch, findMatches, type Matches } from "./search-count";
 
 /** `openSearchPanel`, which also selects the query when the find field already has the focus
@@ -131,6 +132,13 @@ function button(name: string, label: string, text: string, className: string) {
   return element;
 }
 
+/** `button` with an icon of one stroke, drawn by `path`. */
+function iconButton(name: string, label: string, path: string) {
+  const element = button(name, label, "", "find-bar-icon");
+  element.replaceChildren(strokeIcon(path, 14));
+  return element;
+}
+
 function setPressed(element: HTMLElement, on: boolean) {
   element.setAttribute("aria-pressed", String(on));
 }
@@ -191,15 +199,19 @@ class SearchBar implements Panel {
       });
     this.count = h("span", { class: "find-bar-count" });
     this.count.setAttribute("aria-live", "polite");
-    const prev = button("prev", "이전 결과", "↑", "find-bar-icon");
+    const prev = iconButton("prev", "이전 결과", "M8 13V3.5M4 7.5l4-4 4 4");
     prev.addEventListener("click", () => findPrevious(view));
-    const next = button("next", "다음 결과", "↓", "find-bar-icon");
+    const next = iconButton("next", "다음 결과", "M8 3v9.5M4 8.5l4 4 4-4");
     next.addEventListener("click", () => findNext(view));
-    this.replaceToggle = button("replace-toggle", "바꾸기 표시", "⇄", "find-bar-icon");
+    this.replaceToggle = iconButton(
+      "replace-toggle",
+      "바꾸기 표시",
+      "M2.5 5.5h10M9.5 2.5l3 3-3 3M13.5 10.5h-10M6.5 7.5l-3 3 3 3",
+    );
     this.replaceToggle.addEventListener("click", () =>
       view.dispatch({ effects: setReplaceOpen.of(!isReplaceOpen(view.state)) }),
     );
-    const close = button("close", "닫기", "×", "find-bar-icon");
+    const close = iconButton("close", "닫기", "M4 4l8 8M12 4l-8 8");
     close.addEventListener("click", () => closeSearchPanel(view));
     this.replaceInput = h("input", {
       type: "text",

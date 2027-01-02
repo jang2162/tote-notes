@@ -1,6 +1,8 @@
 /** How the app says when something was. Korean only, as all its words are. */
 
-const DAY_MS = 86_400_000;
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+export const DAY_MS = 24 * HOUR_MS;
 
 const two = (value: number) => String(value).padStart(2, "0");
 
@@ -29,6 +31,22 @@ export function clockLabel(ms: number, now: number = Date.now()): string {
   const day = days === 0 ? "오늘" : days === 1 ? "어제" : dateLabel(ms, now);
   const time = new Date(ms);
   return `${day} ${two(time.getHours())}:${two(time.getMinutes())}`;
+}
+
+/** How long ago, in the words of @develma/ui's `RelativeTime`: 「방금」, 「3분 전」, 「2일 전」, and from
+ * the seventh day on the date, with the year when that is long past. For the rows drawn without
+ * React. */
+export function agoLabel(ms: number, now: number = Date.now()): string {
+  const gone = now - ms;
+  if (gone < MINUTE_MS) return "방금";
+  if (gone < HOUR_MS) return `${Math.floor(gone / MINUTE_MS)}분 전`;
+  if (gone < DAY_MS) return `${Math.floor(gone / HOUR_MS)}시간 전`;
+  if (gone < 7 * DAY_MS) return `${Math.floor(gone / DAY_MS)}일 전`;
+  const day = new Date(ms);
+  const [year, month, date] = [day.getFullYear(), day.getMonth() + 1, day.getDate()];
+  return year === new Date(now).getFullYear() || gone < 180 * DAY_MS
+    ? `${month}월 ${date}일`
+    : `${year}. ${month}. ${date}.`;
 }
 
 /** When the snapshot named `20270311-181059` was taken: its folder's name is the local time. */

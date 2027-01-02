@@ -1,5 +1,7 @@
 import type { MenuPoint, TrashedInfo } from "../backend/types";
 import { splitName } from "../core/names";
+import { agoLabel, DAY_MS } from "../core/when";
+import { onClock } from "./clock";
 import { modalOpen } from "./dialogs";
 import { type Controls, type OfferedButton, PLAIN_CONTROLS } from "./controls";
 import { h } from "./dom";
@@ -37,12 +39,27 @@ export function deletedLabel(ms: number): string {
   );
 }
 
+/** How long a memo trashed at `deletedMs` is still there when the trash empties itself after `days`;
+ * nothing when it does not. In whole days, rounded down: on the day named the memo is there. An hour
+ * is forgiven, for the one trashed just now to have them all. */
+export function leftLabel(
+  deletedMs: number,
+  days: number | null,
+  now: number = Date.now(),
+): string | null {
+  if (days === null) return null;
+  const left = Math.floor((deletedMs + days * DAY_MS - now + DAY_MS / 24) / DAY_MS);
+  return left < 1 ? "곧 영구 삭제" : `${left}일 뒤 영구 삭제`;
+}
+
 export interface TrashRow {
   id: string;
   file: string;
   stem: string;
   ext: string;
   kind: TrashedInfo["kind"];
+  deletedMs: number;
+  /** When it went, to the minute. */
   when: string;
 }
 
@@ -61,6 +78,7 @@ export function trashView(items: TrashedInfo[]): {
       file,
       ...splitName(file),
       kind,
+      deletedMs,
       when: deletedLabel(deletedMs),
     }));
   return {
@@ -89,10 +107,12 @@ export class TrashList {
   private readonly emptyButton: OfferedButton;
   readonly el: HTMLElement;
   private items: TrashedInfo[] = [];
+  /** After how many days the trash lets go of a memo; null when it does not by itself. */
+  private retention: number | null = null;
 
   constructor(
     private readonly host: TrashListHost,
-    controls: Controls = PLAIN_CONTROLS,
+    private readonly controls: Controls = PLAIN_CONTROLS,
   ) {
     this.none = controls.nothing(TRASH_EMPTY, "trash-none");
     this.emptyButton = controls.button("휴지통 비우기", "trash-empty", () => this.host.empty());
@@ -114,6 +134,13 @@ export class TrashList {
     this.box.setAttribute("aria-multiselectable", "true");
     this.box.addEventListener("keydown", (event) => this.onKey(event));
     this.setItems([]);
+    if (controls.fuller) onClock(() => this.sayWhen());
+  }
+
+  setRetention(days: number | null): void {
+    if (days === this.retention) return;
+    this.retention = days;
+    this.sayWhen();
   }
 
   setActive(id: string | null): void {
@@ -138,7 +165,20 @@ export class TrashList {
     this.emptyButton.offer(view.canEmpty);
     this.picks.setOrder(view.rows.map((row) => row.id));
     this.rows.replaceChildren(...view.rows.map((row) => this.row(row)));
+    this.sayWhen();
     this.paint();
+  }
+
+  /** How long ago each went and how long it stays; the plain screen has the date alone. */
+  private sayWhen(): void {
+    if (!this.controls.fuller) return;
+    for (const el of this.rows.children) {
+      const when = el.querySelector<HTMLElement>(".trash-when")!;
+      const deletedMs = Number(when.dataset.ms);
+      const left = leftLabel(deletedMs, this.retention);
+      const text = [agoLabel(deletedMs), ...(left ? [left] : [])].join(" · ");
+      if (when.textContent !== text) when.textContent = text;
+    }
   }
 
   /** Marks the row on show, the rows picked and the current one. */
@@ -237,7 +277,13 @@ export class TrashList {
           h("span", { class: "memo-name", textContent: item.stem }),
           item.ext ? h("span", { class: "memo-ext", textContent: item.ext }) : null,
         ),
-        h("span", { class: "trash-when", textContent: item.when }),
+        h("span", {
+          class: "trash-when",
+          textContent: item.when,
+          // Under the pointer once the words say how long ago (`sayWhen`).
+          ...(this.controls.fuller ? { title: item.when } : {}),
+          data: { ms: String(item.deletedMs) },
+        }),
       ),
     );
     row.setAttribute("role", "option");

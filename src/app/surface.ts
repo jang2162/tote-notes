@@ -80,10 +80,14 @@ export class Surface {
   /** What a pane with no tab says: how to start, and a button that does. */
   showEmpty(view: {
     title: string;
+    note: string | null;
     hint: string;
     action: { label: string; run: () => void };
   }): void {
-    this.showPlaceholder(view.title, { ...view.action, primary: { hint: view.hint } });
+    this.showPlaceholder(view.title, {
+      ...view.action,
+      primary: { hint: view.hint, note: view.note },
+    });
   }
 
   /** The pane is gone from the page for good. */

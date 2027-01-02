@@ -54,6 +54,8 @@ export interface SearchPanelOptions {
   /** `line` is 0-based; `column` counts characters in the whole line. */
   open(memoId: string, line: number, column: number): void;
   onEscape(): void;
+  /** The button to the memo list. `keys`: the panel had them. */
+  onBack(keys: boolean): void;
   /** Timing marks `search-start:<n>` and `search-done:<n>` (tests/measure/perf.md). */
   mark?(name: string): void;
 }
@@ -99,7 +101,14 @@ export class SearchPanel {
     this.el = h(
       "div",
       { class: `search-panel ${controls.paneClass}`.trim() },
-      h("div", { class: "search-bar" }, field.el, this.caseToggle.el, this.regexToggle.el),
+      h(
+        "div",
+        { class: "search-bar" },
+        controls.fuller ? controls.back("메모 목록", () => this.goBack()) : null,
+        field.el,
+        this.caseToggle.el,
+        this.regexToggle.el,
+      ),
       this.status,
       this.results,
     );
@@ -111,6 +120,13 @@ export class SearchPanel {
       this.stop();
       this.options.onEscape();
     });
+  }
+
+  /** To the memo list, with the keys there if they were here. */
+  private goBack(): void {
+    const keys = this.el.contains(document.activeElement);
+    this.stop();
+    this.options.onBack(keys);
   }
 
   /** Searches `query` at once, as typed with the regex toggle set to `regex`. */

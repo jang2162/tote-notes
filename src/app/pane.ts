@@ -32,7 +32,15 @@ export const NOT_OPENABLE = "미리 볼 수 없는 파일입니다";
 export const OPEN_AS_TEXT = "텍스트로 열기";
 /** What an empty pane says, however many panes the window has. */
 export const EMPTY_TITLE = "열린 메모가 없습니다";
+/** What it says in a workspace without a memo, over how to start (`emptyNote`). */
+export const NO_MEMOS = "메모가 없습니다";
 export const EMPTY_NEW_MEMO = "새 메모";
+
+/** How memos are kept, and the keys that start one from another app, when there are any. */
+export function emptyNote(quickNote: string | null): string {
+  const kept = "적는 대로 저장됩니다.";
+  return quickNote ? `${kept} 다른 앱을 쓸 때는 ${quickNote} 단축키로 바로 적습니다.` : kept;
+}
 
 /** What the empty pane's button says under the pointer: the shortcut `new-memo` has now, when the
  * shortcuts are read and it has one. */
@@ -102,6 +110,8 @@ export interface PaneHost {
   /** The shortcut app command `id` has now, as written (`shortcutHint` in src/shortcuts/keys.ts);
    * null when it has none, undefined while the table is not read. */
   shortcutHint(id: string): string | null | undefined;
+  /** What an empty pane says of a workspace without a memo; null for one that has some. */
+  emptyNote(): string | null;
   /** Numbers the large text searches of the window: the backend keeps only the latest one
    * running, so two viewers in one window must not reuse a number. */
   nextTextSearch(): number;
@@ -342,8 +352,10 @@ export class Pane {
 
   /** The placeholder of a pane with no tabs. */
   showEmptyText(): void {
+    const note = this.host.emptyNote();
     this.surface.showEmpty({
-      title: EMPTY_TITLE,
+      title: note ? NO_MEMOS : EMPTY_TITLE,
+      note,
       hint: emptyHint(this.host.shortcutHint("new-memo")),
       action: { label: EMPTY_NEW_MEMO, run: () => void this.host.newMemoIn(this, "after-active") },
     });
