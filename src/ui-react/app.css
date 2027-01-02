@@ -200,6 +200,12 @@
     background: none;
   }
 
+  /* Wide enough that the middle of a tab with a one-letter name is its name, not its close button.
+   * TODO(develma-ui): gone once a tab has a least width of its own; 0.13.0 has none. */
+  .tn-tabbar [data-doc-tab] {
+    min-width: 60px;
+  }
+
   /* With panes side by side, the line on top says which one has the keys. */
   .panes.split .pane.focused .tn-tabbar {
     box-shadow:

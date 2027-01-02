@@ -53,6 +53,15 @@ test("a press picks the tab at once and leaves the keys in the editor", async ({
   await expect(editor(page)).toHaveText("둘");
 });
 
+test("a press on the middle of a tab with a one-letter name picks it", async ({ page }) => {
+  await start(page, { memos, session: three() });
+  await tab(page, "나나").click();
+  const { x, y } = await centre(tab(page, "가"));
+  await page.mouse.click(x, y);
+  await expect(active(page)).toHaveText("가");
+  await expect(tabs(page)).toHaveText(["가", "나나", "다다다"]);
+});
+
 test("a syllable being composed lands in the tab it was typed in", async ({ page }) => {
   await start(page, { memos, session: three() });
   await editor(page).click();
