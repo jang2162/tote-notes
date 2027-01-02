@@ -363,6 +363,46 @@ html:not(.sidebar-collapsed) .tab-lead {
   display: none;
 }
 
+/* In a narrow window the sidebar is no column: it comes over the editor, which stays as wide and as
+ * it is under it, the room in front of its tabs too (`AppController.showOver`). */
+html.sidebar-over body {
+  grid-template-columns: 0 minmax(0, 1fr);
+  transition: none;
+}
+
+html.sidebar-over .main {
+  grid-column: 2;
+}
+
+html.sidebar-over .tab-lead {
+  display: flex;
+}
+
+html.sidebar-over .sidebar-divider {
+  display: none;
+}
+
+html.sidebar-over .sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 12;
+  box-sizing: border-box;
+  width: var(--sidebar-width);
+  border-right-width: 1px;
+  box-shadow: 0 0 32px rgb(0 0 0 / 28%);
+}
+
+html.sidebar-over.sidebar-collapsed .sidebar {
+  visibility: hidden;
+}
+
+.sidebar-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+  background: rgb(0 0 0 / 32%);
+}
+
 .memo-pane,
 .search-panel,
 .trash-pane {

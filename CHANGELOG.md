@@ -14,7 +14,7 @@ What changed for people who use Tote Notes. Dates are those of the GitHub releas
 ### Changed
 
 - 이전 버전 shows the lines that restoring a version would add and remove, and how many. 전체 내용 has the version whole. The versions are named 오늘 09:00 or 어제 18:10, and a pointer on one shows the exact time.
-
+- In a window under 640px wide the sidebar is out of the way. ⌘B or its button brings it over the editor, and Escape, a press outside or picking a memo puts it away. Made wide again, the window has the sidebar as you left it.
 - The words under 업데이트 채널 in the settings call the version you have 현재 버전, as the update dialog does.
 - The tabs take less room each, and the language stays at the right of the status bar over a preview too.
 - A workspace search that finds nothing says 검색 결과가 없습니다, as the other searches do.

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   draggedSidebar,
+  OVER_BELOW,
+  overSidebarWidth,
   parseSidebarWidth,
   shownSidebarWidth,
   SIDEBAR_WIDTH,
@@ -63,5 +65,13 @@ describe("the sidebar's width", () => {
     expect(draggedSidebar(700, 1280)).toEqual({ collapsed: false, width: 480 });
     expect(draggedSidebar(450, 800)).toEqual({ collapsed: false, width: 400 });
     expect(draggedSidebar(170, 360)).toEqual({ collapsed: false, width: 200 });
+  });
+});
+
+describe("overSidebarWidth", () => {
+  it("is 300, and leaves some of the editor in sight in a window narrower still", () => {
+    expect(overSidebarWidth(OVER_BELOW - 1)).toBe(300);
+    expect(overSidebarWidth(480)).toBe(300);
+    expect(overSidebarWidth(320)).toBe(248);
   });
 });

@@ -70,7 +70,14 @@ import {
 import { ThemeManager } from "../theme/manager";
 import { tokenTheme } from "../theme/vscode-theme";
 import type { ComparedView } from "../ui/compare";
-import { askUnsaved, confirm, giveKeysHomeWith, modalOpen, promptText } from "../ui/dialogs";
+import {
+  askUnsaved,
+  confirm,
+  giveKeysHomeWith,
+  isCompositionKey,
+  modalOpen,
+  promptText,
+} from "../ui/dialogs";
 import { h, type Public } from "../ui/dom";
 import { MemoList } from "../ui/memo-list";
 import { isMemoSort, SORT_ITEMS } from "../ui/memo-order";
@@ -167,7 +174,13 @@ import {
 } from "./layout";
 import { Pane, type PaneHost } from "./pane";
 import { claimPlaces, inSession, parseJson, sessionTab, SessionSync } from "./session-sync";
-import { draggedSidebar, shownSidebarWidth, SIDEBAR_WIDTH } from "../core/sidebar-width";
+import {
+  draggedSidebar,
+  OVER_BELOW,
+  overSidebarWidth,
+  shownSidebarWidth,
+  SIDEBAR_WIDTH,
+} from "../core/sidebar-width";
 import {
   startsCollapsed,
   startsWidth,
@@ -198,6 +211,21 @@ const SESSION_DELAY_MS = 1000;
 const MEMOS_GATHER_MS = 300;
 
 export const VERSIONS_ONLY_IN_MEMOS = "메모 탭에서만 사용할 수 있습니다";
+/** The commands that leave the sidebar over the editor as it is: on the sidebar itself, on a dialog
+ * of their own, or on what has the keys. */
+const OVER_SIDEBAR = new Set([
+  "toggle-sidebar",
+  "search-workspace",
+  "open-workspace",
+  "new-workspace",
+  "settings",
+  "quick-open",
+  "undo",
+  "redo",
+  "reveal-backups",
+  "toggle-wrap",
+]);
+
 export const NO_FIND = "이 탭에서는 찾을 수 없습니다";
 export const NO_REPLACE = "이 탭에서는 바꿀 수 없습니다";
 export const NO_VERSIONS = "이전 버전이 없습니다";
@@ -443,6 +471,13 @@ export class AppController implements DocHost, PaneHost {
   /** The sidebar's width as the window keeps it (session, `sidebar-state.ts`); a window too narrow
    * for it shows less (`showSidebarWidth`). */
   private sidebarWidth: number = SIDEBAR_WIDTH.default;
+  /** Whether the window keeps its sidebar collapsed (session, `sidebar-state.ts`). In a narrow
+   * window, which shows none until asked, that is what it goes back to once it is wide. */
+  private keptCollapsed = false;
+  /** The window is too narrow for the sidebar's column, which is over the editor then. */
+  private narrow = false;
+  /** Under the sidebar over the editor: the rest of the window, dimmed. A press there puts it away. */
+  private readonly scrim = h("div", { class: "sidebar-scrim", hidden: true });
   /** Ends the drag of the sidebar's grip under way, if one is. */
   private endSidebarDrag: (() => void) | null = null;
 
@@ -460,7 +495,7 @@ export class AppController implements DocHost, PaneHost {
         open: (id) => this.openMemo(id),
         menu: (ids, at) => this.memoMenu(ids, at).catch((error: unknown) => this.report(error)),
         trash: (ids) => this.trashMemos(ids).catch((error: unknown) => this.report(error)),
-        toEditor: () => this.focused.takeKeys(),
+        toEditor: () => this.toEditor(),
         create: () => void this.onMenu("new-memo"),
         sort: () => void this.sortMenu().catch((error: unknown) => this.report(error)),
         openAt: (id, line, column) =>
@@ -500,7 +535,7 @@ export class AppController implements DocHost, PaneHost {
         open: (id) => this.openTrashed(id).catch((error: unknown) => this.report(error)),
         menu: (ids, at) => this.trashMenu(ids, at).catch((error: unknown) => this.report(error)),
         purge: (ids) => this.purgeMany(ids).catch((error: unknown) => this.report(error)),
-        toEditor: () => this.focused.takeKeys(),
+        toEditor: () => this.toEditor(),
         back: () => this.showMemoList(),
         empty: () => void this.emptyTrash().catch((error: unknown) => this.report(error)),
       },
@@ -552,24 +587,17 @@ export class AppController implements DocHost, PaneHost {
       this.windowStart,
       storedCollapsed(() => sessionStorage, label),
     );
-    document.documentElement.classList.toggle("sidebar-collapsed", collapsed);
-    this.sidebar.el.inert = collapsed;
+    this.keptCollapsed = collapsed;
     storeCollapsed(() => sessionStorage, label, collapsed);
     this.sidebarWidth = startsWidth(
       this.windowStart,
       storedWidth(() => sessionStorage, label),
     );
     storeWidth(() => sessionStorage, label, this.sidebarWidth);
-    this.showSidebarWidth(this.sidebarWidth);
-    // A drag sets the width itself, and keeps it as the pointer leaves it.
-    window.addEventListener("resize", () => {
-      if (!document.documentElement.classList.contains("sidebar-resizing"))
-        this.showSidebarWidth(this.sidebarWidth);
-    });
     this.focused = this.makePane();
     this.panes = [this.focused];
     // A dialog with nothing to give the keys back to: the focused pane's editor, or the pane.
-    giveKeysHomeWith(() => this.focused.takeKeys());
+    giveKeysHomeWith(() => (this.isOver ? this.focusSidebar() : this.focused.takeKeys()));
     this.layout = leaf(this.focused.id);
     this.panesEl.append(this.focused.el);
     this.syncPanes();
@@ -577,7 +605,103 @@ export class AppController implements DocHost, PaneHost {
       this.sidebar.el,
       h("main", { class: "main" }, this.panesEl, this.statusBar.el),
       this.sidebarGrip(),
+      this.scrim,
     );
+    this.fitSidebar(this.tooNarrow());
+    window.addEventListener("resize", () => this.onResize());
+    this.scrim.addEventListener("click", () => this.showOver(false));
+    this.putAwayOnEscape();
+  }
+
+  private tooNarrow(): boolean {
+    return this.screens.sidebarOver === true && window.innerWidth < OVER_BELOW;
+  }
+
+  private onResize(): void {
+    const narrow = this.tooNarrow();
+    if (narrow !== this.narrow) this.fitSidebar(narrow);
+    // A drag sets the width itself, and keeps it as the pointer leaves it.
+    else if (!document.documentElement.classList.contains("sidebar-resizing"))
+      this.showSidebarWidth(this.sidebarWidth);
+  }
+
+  /** Lays the sidebar out for a narrow window, out of sight until asked for, or for one wide enough
+   * for its column, as the window keeps it. At once: a window dragged to and fro over the edge would
+   * have it slide each time. */
+  private fitSidebar(narrow: boolean): void {
+    this.endSidebarDrag?.();
+    this.narrow = narrow;
+    const root = document.documentElement;
+    root.classList.remove("sidebar-animates");
+    root.classList.toggle("sidebar-over", narrow);
+    this.hideSidebar(narrow || this.keptCollapsed);
+    this.holdOffPanes(false);
+    this.showSidebarWidth(this.sidebarWidth);
+  }
+
+  /** Draws the sidebar or takes it out of sight and reach; keys that were in it go to the pane. */
+  private hideSidebar(hidden: boolean): void {
+    const keys = this.sidebar.el.contains(document.activeElement);
+    document.documentElement.classList.toggle("sidebar-collapsed", hidden);
+    this.sidebar.el.inert = hidden;
+    if (hidden && keys) this.focused.takeKeys();
+  }
+
+  /** While the sidebar is over them the panes and the status bar take no key and no press: one meant
+   * for the list must not land in the memo under it. Not by `main` itself, which the dialogs hold
+   * off and give back in their own time. */
+  private holdOffPanes(held: boolean): void {
+    this.panesEl.inert = held;
+    this.statusBar.el.inert = held;
+    this.scrim.hidden = !held;
+  }
+
+  /** The sidebar is over the editor now. */
+  private get isOver(): boolean {
+    return this.narrow && !this.sidebarCollapsed;
+  }
+
+  /** Brings the sidebar over the editor, with the keys in what it lists, or puts it away, with the
+   * keys in the editor. Not kept: a narrow window starts without it each time. */
+  private showOver(open: boolean): void {
+    if (open === this.isOver) return;
+    this.holdOffPanes(open);
+    this.hideSidebar(!open);
+    if (open) this.focusSidebar();
+    else this.focused.takeKeys();
+  }
+
+  private focusSidebar(): void {
+    const lists = { memos: this.memoList, search: this.searchPanel, trash: this.trashList };
+    lists[this.sidebar.shown].focus();
+  }
+
+  /** The keys to the focused pane's tab, from a list in the sidebar. */
+  private toEditor(): void {
+    this.showOver(false);
+    this.focused.takeKeys();
+  }
+
+  /** Escape puts the sidebar over the editor away, when nothing nearer takes it: a menu or a dialog
+   * over it, a composition, or the search field, which empties first. */
+  private putAwayOnEscape(): void {
+    let emptied = false;
+    // The field is empty already by the time the press reaches the window.
+    this.sidebar.el.addEventListener(
+      "keydown",
+      ({ target }) => {
+        emptied = target instanceof HTMLInputElement && target.type === "search" && !!target.value;
+      },
+      true,
+    );
+    window.addEventListener("keydown", (event) => {
+      const mine = !emptied;
+      emptied = false;
+      if (event.key !== "Escape" || !this.isOver || !mine) return;
+      if (event.defaultPrevented || isCompositionKey(event) || modalOpen()) return;
+      event.preventDefault();
+      this.showOver(false);
+    });
   }
 
   /** Whether the sidebar is collapsed (public: the UI tests read it). */
@@ -591,6 +715,7 @@ export class AppController implements DocHost, PaneHost {
    * on, never as the window is first drawn. The window keeps the state, in its session too. A drag
    * of the grip under way ends first: the toggle wins over it. */
   setSidebarCollapsed(collapsed: boolean): void {
+    if (this.narrow) return this.showOver(!collapsed);
     this.endSidebarDrag?.();
     this.collapseSidebar(collapsed);
   }
@@ -600,9 +725,8 @@ export class AppController implements DocHost, PaneHost {
     const root = document.documentElement;
     const keysOnLead = !collapsed && this.lead.contains(document.activeElement);
     root.classList.add("sidebar-animates");
-    root.classList.toggle("sidebar-collapsed", collapsed);
-    this.sidebar.el.inert = collapsed;
-    if (collapsed && this.sidebar.el.contains(document.activeElement)) this.focused.takeKeys();
+    this.keptCollapsed = collapsed;
+    this.hideSidebar(collapsed);
     if (keysOnLead) this.collapseButton.focus();
     storeCollapsed(() => sessionStorage, this.windowStart.label, collapsed);
     this.saveSessionSoon();
@@ -612,9 +736,12 @@ export class AppController implements DocHost, PaneHost {
     this.setSidebarCollapsed(!this.sidebarCollapsed);
   }
 
-  /** Lays the sidebar out `width` wide, or as wide as the window allows. */
+  /** Lays the sidebar out `width` wide, or as wide as the window allows; over the editor it has a
+   * width of its own. */
   private showSidebarWidth(width: number): void {
-    const shown = shownSidebarWidth(width, window.innerWidth);
+    const shown = this.narrow
+      ? overSidebarWidth(window.innerWidth)
+      : shownSidebarWidth(width, window.innerWidth);
     document.documentElement.style.setProperty("--sidebar-width", `${shown}px`);
   }
 
@@ -823,7 +950,7 @@ export class AppController implements DocHost, PaneHost {
         layout: this.layout,
         panes: new Map(this.panes.map((pane) => [pane.id, pane])),
         focusedPane: this.panes.indexOf(this.focused),
-        sidebarCollapsed: this.sidebarCollapsed,
+        sidebarCollapsed: this.keptCollapsed,
         sidebarWidth: this.sidebarWidth,
       }),
       this.deviceId,
@@ -925,7 +1052,7 @@ export class AppController implements DocHost, PaneHost {
     // The window keeps the state it started with (`sidebar-state.ts`); a session saying otherwise
     // — the one of the workspace a switch came to — is written again.
     if (
-      restored.sidebarCollapsed !== this.sidebarCollapsed ||
+      restored.sidebarCollapsed !== this.keptCollapsed ||
       restored.sidebarWidth !== this.sidebarWidth
     )
       this.saveSessionSoon();
@@ -1640,6 +1767,8 @@ export class AppController implements DocHost, PaneHost {
   }
 
   private async showTab(doc: Doc): Promise<void> {
+    // Picked in the sidebar over it, or asked for some other way: it is to be seen.
+    if (this.isOver) this.showOver(false);
     const pane = this.paneOf(doc);
     await this.focusOn(pane);
     await pane.activate(doc);
@@ -2374,6 +2503,8 @@ export class AppController implements DocHost, PaneHost {
       if (id === "undo" || id === "redo") document.execCommand(id);
       return;
     }
+    // On the tabs and the panes: they come out from under the sidebar first.
+    if (this.isOver && !OVER_SIDEBAR.has(id)) this.showOver(false);
     try {
       switch (id) {
         case "new-memo":
@@ -2456,6 +2587,7 @@ export class AppController implements DocHost, PaneHost {
   /** The search panel's Escape: back to the memo list and the tab. */
   private closeSearch(): void {
     this.sidebar.show("memos");
+    if (this.isOver) return this.showOver(false);
     if (this.focused.tabs.active) this.focused.view.focus();
   }
 

@@ -46,6 +46,8 @@ Change them in the settings under **단축키** (Shortcuts).
 | ⌥Z         | **줄 바꿈** (Wrap lines)                                 |
 | ⌘,         | **설정…** (Settings). This cannot be changed             |
 
+In a window under 640px wide the sidebar is out of the way, and ⌘B brings it over the editor.
+
 ## File locations
 
 | Path                                               | Content                                       |

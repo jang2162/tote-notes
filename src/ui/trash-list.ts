@@ -177,6 +177,11 @@ export class TrashList {
     else void this.menuFromKeys();
   }
 
+  /** The keys on the list. */
+  focus(): void {
+    this.box.focus({ preventScroll: true });
+  }
+
   /** ⇧F10: as the memo list's, the keys come back here once the menu's work is done. */
   private async menuFromKeys(): Promise<void> {
     const ids = this.picks.menuFor(this.picks.cursor);

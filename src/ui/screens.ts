@@ -40,6 +40,8 @@ export interface Screens {
   trashButton(...args: ConstructorParameters<typeof TrashButton>): Public<TrashButton>;
   updateButton(...args: ConstructorParameters<typeof UpdateButton>): Public<UpdateButton>;
   sidebarToggle(...args: ConstructorParameters<typeof SidebarToggle>): Public<SidebarToggle>;
+  /** A window under `OVER_BELOW` has the sidebar over the editor instead of beside it. */
+  readonly sidebarOver?: boolean;
   /** In the workspace search and the large text viewer's find row. */
   searchControls: Controls;
   statusBar(): Public<StatusBar>;

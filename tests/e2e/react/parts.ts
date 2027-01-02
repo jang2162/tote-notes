@@ -24,6 +24,11 @@ export const test = base.extend<{ parts: ReactPart[] }>({
 
 export { expect };
 
+// React's tabs, whatever the run's `TOTE_REACT_PARTS`: those of `helpers.ts` follow it.
+export const TAB = "[data-doc-tab]";
+export const ACTIVE_TITLE = `${TAB}[data-selected] [data-doc-tab-name]`;
+export const TAB_BAR = ".tn-tabbar";
+
 export const settingsDialog = (page: Page) =>
   page.getByRole("dialog", { name: "설정", exact: true });
 

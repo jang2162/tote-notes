@@ -43,6 +43,7 @@ export function reactScreens(parts: ReadonlySet<ReactPart>): Screens {
       updateButton: (onPress, onShown) => new ReactUpdateButton(onPress, onShown),
       sidebarToggle: (role, onPress) => new ReactSidebarToggle(role, onPress),
       searchControls: REACT_CONTROLS,
+      sidebarOver: true,
     }),
     ...(parts.has("bars") && {
       statusBar: () => new ReactStatusBar(),

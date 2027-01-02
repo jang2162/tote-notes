@@ -23,6 +23,16 @@ export function shownSidebarWidth(width: number, windowWidth: number): number {
   return Math.min(width, sidebarMaxWidth(windowWidth));
 }
 
+/** In a window narrower than this the sidebar is no column: it comes over the editor when asked for
+ * (`Screens.sidebarOver`). A 240px column leaves the editor less than 400 there. */
+export const OVER_BELOW = 640;
+
+/** The width of the sidebar over the editor: 300, with 72 of the editor left in sight beside it. The
+ * stored width is the column's alone. */
+export function overSidebarWidth(windowWidth: number): number {
+  return Math.min(300, windowWidth - 72);
+}
+
 /** What a drag to `pointer` (the width the pointer points at) makes of the sidebar: collapsed
  * below `collapseBelow`, otherwise the pointer's width held from `min` to the window's max. */
 export function draggedSidebar(

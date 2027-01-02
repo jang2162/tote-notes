@@ -2,8 +2,8 @@ import type { Locator, Page } from "@playwright/test";
 
 import { fakeFile, fakeMemo, type FakeData } from "../../../src/backend/fake";
 import type { PopupMenuItem } from "../../../src/backend/types";
-import { ACTIVE_TITLE, menu, paneSession, pickMenu, start, TAB, TAB_BAR } from "../helpers";
-import { expect, test } from "./parts";
+import { menu, paneSession, pickMenu, start } from "../helpers";
+import { ACTIVE_TITLE, expect, TAB, TAB_BAR, test } from "./parts";
 
 // 새 메모 beside the memo search, and 미리보기 and ⋯ at the end of each pane's tab bar. What the ⋯ menu
 // has for each kind of tab is in src/app/context-menus.test.ts.
