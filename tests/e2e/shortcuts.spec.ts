@@ -436,7 +436,7 @@ test("the search filters by name and by shortcut", async ({ page }) => {
   await search.fill("⌘N");
   await expect(panel.locator(".shortcut-row:visible .shortcut-name")).toHaveText(["새 메모"]);
   await search.fill("");
-  // Every app command's row (28 with 줄 바꿈) and every global one's (the 「전역 단축키」 group).
+  // Every app command's row (30 with 찾기 and 바꾸기) and every global one's (the 「전역 단축키」 group).
   await expect(panel.locator(".shortcut-row:visible")).toHaveCount(
     FAKE_SHORTCUT_COMMANDS.length + FAKE_GLOBAL_COMMANDS.length,
   );

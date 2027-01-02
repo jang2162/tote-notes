@@ -83,6 +83,8 @@ export type UpdateProgress =
 export interface PopupMenuItem {
   id: string;
   text: string;
+  /** The shortcut shown beside a plain item's name, as a Tauri accelerator. */
+  accelerator?: string;
   checked?: boolean;
   separator?: boolean;
   items?: PopupMenuItem[];

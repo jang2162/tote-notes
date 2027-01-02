@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { fakeFile, fakeMemo } from "../../src/backend/fake";
+import { FAKE_SHORTCUT_COMMANDS } from "../../src/backend/fake-shortcuts";
 import {
   ACTIVE_TITLE,
   MODAL,
@@ -191,7 +192,7 @@ test("> lists the app commands with their keys, and Enter runs one as its menu i
   await openQuick(page);
   await input(page).fill(">");
   // Every app command but quick open itself; only the rows in view are drawn.
-  await expectFound(page, 27);
+  await expectFound(page, FAKE_SHORTCUT_COMMANDS.length - 1);
   await expect(rows(page).first().locator(QUICK_NAME)).toHaveText("업데이트 확인…");
   await input(page).fill(">탭을새창");
   await expect(rows(page).first().locator(QUICK_NAME)).toHaveText("탭을 새 창으로 이동");

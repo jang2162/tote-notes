@@ -26,6 +26,10 @@ export const Stroke = ({ path, size = 16 }: { path: string; size?: number }) => 
   </svg>
 );
 
+/** A button's tooltip: its name, and the shortcut that does the same when there is one. */
+export const withKeys = (name: string, shortcut: string | null | undefined) =>
+  shortcut ? `${name} (${shortcut})` : name;
+
 type OnOff = Store<{ on: boolean }>;
 
 const switchable = (el: HTMLElement, store: OnOff): Switchable => ({
@@ -109,6 +113,22 @@ export const REACT_CONTROLS: Controls = {
         onClick={onPress}
       />,
     ).el,
+  add(label, onPress) {
+    const part = island(null);
+    const setShortcut = (shortcut: string | null | undefined) =>
+      part.draw(
+        <IconButton
+          size="sm"
+          label={label}
+          tooltip={withKeys(label, shortcut)}
+          icon={<Stroke path="M8 3v10M3 8h10" />}
+          preventFocusOnPress
+          onClick={onPress}
+        />,
+      );
+    setShortcut(undefined);
+    return { el: part.el, setShortcut };
+  },
   back: (label, onPress) =>
     island(
       <IconButton

@@ -78,6 +78,23 @@
     margin-right: auto;
   }
 
+  .tn-pane-tools {
+    display: flex;
+    flex: none;
+    align-items: center;
+    align-self: stretch;
+    padding: 0 6px;
+  }
+
+  .tn-pane-tools[hidden] {
+    display: none;
+  }
+
+  .tn-pane-tools-row {
+    display: flex;
+    gap: 2px;
+  }
+
   .tn-banner {
     container-type: inline-size;
   }

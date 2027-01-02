@@ -1,14 +1,22 @@
 import { isolateHistory } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
 
-import { errorCode, type Backend, type FileSource, type ViewerInfo } from "../backend/types";
+import {
+  errorCode,
+  type Backend,
+  type FileSource,
+  type MenuPoint,
+  type ViewerInfo,
+} from "../backend/types";
 import { splitName } from "../core/names";
 import { settleComposition } from "../editor/compose";
+import { openSearchBar, openSearchWithReplace } from "../editor/search-bar";
 import type { Registry } from "../extensions/registry";
 import type { ThemeManager } from "../theme/manager";
 import { h, type Public } from "../ui/dom";
 import type { Screens } from "../ui/screens";
 import type { StatusBar } from "../ui/status-bar";
+import type { PaneTools } from "../ui/pane-tools";
 import type { TabDrag, TabStrip } from "../ui/tab-bar";
 import { dragsWindow } from "../ui/window-drag";
 import { colorCode, type CodeHighlighter } from "../viewer/code-colors";
@@ -106,6 +114,10 @@ export interface PaneHost {
   placeTab(tabId: string, pane: Pane, index: number): void;
   /** Tab `tabId` of a pane was right-clicked: its context menu. */
   tabMenu(tabId: string): Promise<void>;
+  /** `pane`'s ⋯ button: the menu of its active tab, at `at`. */
+  paneMenu(pane: Pane, at: MenuPoint): Promise<void>;
+  /** `pane`'s 미리보기 button. */
+  previewIn(pane: Pane): Promise<void>;
   /** A new memo in `pane`, which takes the focus: after its active tab, or as its last tab. */
   newMemoIn(pane: Pane, at: "after-active" | "end"): Promise<void>;
   /** Whether a press on `pane`'s tab bar may drag the window: laid out for macOS, and the pane on
@@ -126,6 +138,8 @@ export class Pane {
   readonly tabs = new Tabs();
   readonly surface: Surface;
   readonly tabBar: TabStrip;
+  /** The buttons at the end of the tab bar, where the screens draw them. */
+  private readonly tools: PaneTools | undefined;
   /** The pane's top row: the tab bar, and in front of it the lead when this is the top left pane
    * (`attachLead`), whatever the sidebar's state; the lead shows only while it is collapsed. */
   readonly head: HTMLElement;
@@ -155,7 +169,11 @@ export class Pane {
       menu: (tab) => void this.host.tabMenu(tab),
       newTab: () => void this.host.newMemoIn(this, "end"),
     });
-    this.head = h("div", { class: "pane-head" }, this.tabBar.el);
+    this.tools = host.screens.paneTools?.({
+      preview: () => void this.host.previewIn(this),
+      menu: (at) => void this.host.paneMenu(this, at),
+    });
+    this.head = h("div", { class: "pane-head" }, this.tabBar.el, this.tools?.el ?? null);
     this.el = h("div", { class: "pane", tabIndex: -1 }, this.head, this.surface.el);
     this.view.scrollDOM.addEventListener("scroll", () => this.host.saveSessionSoon(), {
       passive: true,
@@ -163,6 +181,13 @@ export class Pane {
     // The bar's own free space, as its `dblclick` reads it; the tabs drag themselves.
     dragsWindow(this.tabBar.el, {
       isFree: (target) => this.tabBar.isFree(target),
+      canDrag: () => this.host.canDragWindow(this),
+      start: () => this.host.dragWindow(),
+    });
+    if (!this.tools) return;
+    // The room round the buttons is the row's own too.
+    dragsWindow(this.tools.el, {
+      isFree: (target) => !target.closest("button"),
       canDrag: () => this.host.canDragWindow(this),
       start: () => this.host.dragWindow(),
     });
@@ -248,6 +273,7 @@ export class Pane {
     this.surface.banner.render(doc.banner);
     const state = doc.problem ? null : doc.state;
     this.host.showing(this, doc);
+    this.drawTools();
     const status = this.host.statusOf(this);
     status?.setMessage(doc.notice ?? "");
     // A trashed memo has no file a viewer could read — a preview's pictures included: its text
@@ -338,14 +364,59 @@ export class Pane {
 
   /** The app's shortcuts changed: the hints that name one say the shortcut there is now. */
   shortcutsChanged(): void {
+    this.drawTools();
     if (this.tabs.list.length === 0) this.showEmptyText();
     const doc = this.tabs.active;
     if (doc && !doc.notice && this.panel && !this.largeText && doc.mode === "preview")
       this.host.statusOf(this)?.setMessage(this.previewHint());
   }
 
+  /** Nothing where the pressed 미리보기 button says it, and its tooltip how to go back. */
   private previewHint(): string {
-    return previewHint(this.host.shortcutHint("toggle-preview"));
+    return this.tools ? "" : previewHint(this.host.shortcutHint("toggle-preview"));
+  }
+
+  /** Whether the tab on show has a preview to go to, or is in it. */
+  private previewOf(doc: Doc): boolean | null {
+    const can = doc.source && doc.state && !doc.problem;
+    if (!can || !this.host.registry.viewerFor(doc.fileName, "preview")) return null;
+    return doc.mode === "preview";
+  }
+
+  /** The pane is gone for good: what React draws in its top row goes. */
+  destroyHead(): void {
+    this.tabBar.destroy();
+    this.tools?.destroy();
+  }
+
+  private drawTools(): void {
+    const doc = this.tabs.active;
+    this.tools?.render(
+      doc && {
+        preview: this.previewOf(doc),
+        previewKeys: this.host.shortcutHint("toggle-preview"),
+      },
+    );
+  }
+
+  /** What 찾기… and 바꾸기… can do with the tab on show. */
+  get findable(): { finds: boolean; edits: boolean } {
+    const inEditor = this.surface.showsEditor;
+    return {
+      finds: inEditor || this.largeText !== null,
+      edits: inEditor && !this.view.state.readOnly,
+    };
+  }
+
+  /** 찾기…, 바꾸기…: the editor's bar, or the large text viewer's field. `false` when the tab on show
+   * has nothing to find in, or to replace in. */
+  find(replace: boolean): boolean {
+    const { finds, edits } = this.findable;
+    if (!(replace ? edits : finds)) return false;
+    const large = this.largeText;
+    if (large) large.viewer.focusFind();
+    else (replace ? openSearchWithReplace : openSearchBar)(this.view);
+    return true;
   }
 
   /** Takes `doc` out of this pane, open as it is: its panel closes, the tab next to it (or
@@ -375,6 +446,8 @@ export class Pane {
   }
 
   renderTabs(): void {
+    // A tab's name, its language or what it holds may have changed: so may what it has a preview of.
+    this.drawTools();
     this.tabBar.render(
       this.tabs.list.map((doc) => ({
         id: doc.tabId,

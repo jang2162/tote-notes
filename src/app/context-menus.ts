@@ -90,6 +90,57 @@ export function tabFileItems(kind: "memo" | "external" | "trashed"): PopupMenuIt
   ];
 }
 
+/** What the ⋯ menu at the end of a pane's tab bar is about: the pane's active tab. */
+export interface PaneMenuTab {
+  kind: "memo" | "external" | "trashed";
+  /** Its text is on show where 찾기 finds: in the editor, or the large text viewer. */
+  finds: boolean;
+  /** Its text is in the editor, to be changed. */
+  edits: boolean;
+  /** It is open as text, in the editor or a preview: a memo open so has versions. */
+  text: boolean;
+}
+
+/** The names of the app commands in it, for a window that could not read the shortcut table: the
+ * menu bar's (`COMMANDS` in src-tauri/src/shortcuts.rs; the test holds them against its table). */
+export const COMMAND_NAMES: Record<string, string> = {
+  find: "찾기…",
+  replace: "바꾸기…",
+  versions: "이전 버전…",
+  rename: "이름 바꾸기…",
+  "split-pane": "오른쪽으로 분할",
+  "split-pane-down": "아래로 분할",
+  "move-tab-to-new-window": "탭을 새 창으로 이동",
+};
+
+/** The ⋯ menu: what the menu bar and the tab's own menu have for the tab, in one place. What the
+ * tab has no use for is left out. `command` makes the item of an app command, with the name and the
+ * shortcut the menu bar has for it. */
+export function paneMenu(
+  tab: PaneMenuTab,
+  command: (id: string) => PopupMenuItem,
+): PopupMenuItem[] {
+  const memo = tab.kind === "memo";
+  const groups = [
+    [...(tab.finds ? [command("find")] : []), ...(tab.edits ? [command("replace")] : [])],
+    memo ? [...(tab.text ? [command(VERSIONS)] : []), command(RENAME)] : [],
+    [
+      command("split-pane"),
+      command("split-pane-down"),
+      // A trashed memo's tab stays in this window.
+      ...(tab.kind === "trashed" ? [] : [command("move-tab-to-new-window")]),
+    ],
+    [
+      { id: REVEAL_IN_FINDER, text: "Finder에서 보기" },
+      { id: COPY_PATH, text: "경로 복사" },
+    ],
+    memo ? [{ id: TRASH, text: "휴지통으로 이동" }] : [],
+  ];
+  return groups
+    .filter((group) => group.length > 0)
+    .flatMap((group, at) => (at > 0 ? [MENU_SEPARATOR, ...group] : group));
+}
+
 /** A trashed row's menu, for `count` rows picked: Finder is for one alone. */
 export function trashRowMenu(count = 1): PopupMenuItem[] {
   return [

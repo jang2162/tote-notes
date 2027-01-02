@@ -5,6 +5,7 @@ import type { ComparedView } from "./compare";
 import { type Controls, PLAIN_CONTROLS } from "./controls";
 import { pickLanguage } from "./dialogs";
 import type { Public } from "./dom";
+import type { PaneTools, PaneToolsActions } from "./pane-tools";
 import { Placeholder } from "./placeholder";
 import { quickOpen } from "./quick-open";
 import { openSettings } from "./settings";
@@ -32,6 +33,8 @@ export interface Screens {
   openUpdateDialog: typeof openUpdateDialog;
   quickOpen: typeof quickOpen;
   tabBar(actions: TabBarActions): TabStrip;
+  /** Absent on the plain screens. */
+  paneTools?(actions: PaneToolsActions): PaneTools;
   switcher(...args: ConstructorParameters<typeof WorkspaceSwitcher>): Public<WorkspaceSwitcher>;
   settingsButton(...args: ConstructorParameters<typeof SettingsButton>): Public<SettingsButton>;
   trashButton(...args: ConstructorParameters<typeof TrashButton>): Public<TrashButton>;

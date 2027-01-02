@@ -8,6 +8,7 @@ import { ReactBanner, ReactPlaceholder, ReactStatusBar } from "./bars";
 import { openCompare } from "./compare";
 import { REACT_CONTROLS } from "./controls";
 import { pickLanguage } from "./language";
+import { ReactPaneTools } from "./pane-tools";
 import { REACT_QUESTIONS } from "./questions";
 import { quickOpen } from "./quick-open";
 import { openUpdateDialog } from "./update";
@@ -31,7 +32,10 @@ export function reactScreens(parts: ReadonlySet<ReactPart>): Screens {
     ...(parts.has("dialogs") && { pickLanguage, openVersions, openCompare, openUpdateDialog }),
     ...(parts.has("quick") && { quickOpen }),
     openSettings: parts.has("settings") ? openSettings : PLAIN_SCREENS.openSettings,
-    tabBar: parts.has("tabs") ? (actions) => new ReactTabBar(actions) : PLAIN_SCREENS.tabBar,
+    ...(parts.has("tabs") && {
+      tabBar: (actions) => new ReactTabBar(actions),
+      paneTools: (actions) => new ReactPaneTools(actions),
+    }),
     ...(parts.has("sidebar") && {
       switcher: (actions) => new ReactSwitcher(actions),
       settingsButton: (onPress) => new ReactSettingsButton(onPress),

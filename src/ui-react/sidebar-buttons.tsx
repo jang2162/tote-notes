@@ -5,7 +5,7 @@ import type { SettingsButton } from "../ui/settings-button";
 import { type SidebarToggle, TOGGLE_NAMES } from "../ui/sidebar-toggle";
 import { CAN, type TrashButton, trashButtonTitle } from "../ui/trash-button";
 import { ARROW, type UpdateButton } from "../ui/update-button";
-import { Stroke } from "./controls";
+import { Stroke, withKeys } from "./controls";
 import { island } from "./island";
 
 const TEETH = [0, 45, 90, 135, 180, 225, 270, 315];
@@ -31,9 +31,6 @@ const Gear = () => (
 /** A window with a column down its left side. */
 const PANEL =
   "M3.75 2.75h8.5a2 2 0 0 1 2 2v6.5a2 2 0 0 1-2 2h-8.5a2 2 0 0 1-2-2v-6.5a2 2 0 0 1 2-2zM6 3v10";
-
-const withKeys = (name: string, shortcut: string | null | undefined) =>
-  shortcut ? `${name} (${shortcut})` : name;
 
 export class ReactSettingsButton implements Public<SettingsButton> {
   private readonly part = island(null);

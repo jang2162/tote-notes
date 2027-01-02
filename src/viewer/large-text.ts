@@ -196,6 +196,12 @@ export class LargeTextViewer {
     this.resize.observe(this.scroller);
   }
 
+  /** 찾기…: the keys to its field, with what is in it picked to be typed over. */
+  focusFind(): void {
+    this.input.focus();
+    this.input.select();
+  }
+
   goToLine(line: number): void {
     this.current = line;
     this.moveTo(line * LINE_HEIGHT - this.scroller.clientHeight / 2);

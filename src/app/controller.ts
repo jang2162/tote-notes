@@ -8,6 +8,7 @@ import type {
   LanguageInfo,
   MemoInfo,
   MenuPoint,
+  PopupMenuItem,
   OutsideChange,
   PerfConfig,
   Settings,
@@ -118,11 +119,13 @@ import {
   type ConvenienceHost,
 } from "./conveniences";
 import {
+  COMMAND_NAMES,
   COPY_PATH,
   DUPLICATE,
   memoRowMenu,
   movePick,
   moveTargets,
+  paneMenu,
   PIN,
   pinsAll,
   PURGE,
@@ -195,6 +198,8 @@ const SESSION_DELAY_MS = 1000;
 const MEMOS_GATHER_MS = 300;
 
 export const VERSIONS_ONLY_IN_MEMOS = "메모 탭에서만 사용할 수 있습니다";
+export const NO_FIND = "이 탭에서는 찾을 수 없습니다";
+export const NO_REPLACE = "이 탭에서는 바꿀 수 없습니다";
 export const NO_VERSIONS = "이전 버전이 없습니다";
 export const TOO_LONG_TO_COMPARE = "파일이 커서 비교할 수 없습니다";
 export const NOT_COMPARABLE = "파일을 텍스트로 열 수 없어 비교할 수 없습니다";
@@ -456,6 +461,7 @@ export class AppController implements DocHost, PaneHost {
         menu: (ids, at) => this.memoMenu(ids, at).catch((error: unknown) => this.report(error)),
         trash: (ids) => this.trashMemos(ids).catch((error: unknown) => this.report(error)),
         toEditor: () => this.focused.takeKeys(),
+        create: () => void this.onMenu("new-memo"),
         sort: () => void this.sortMenu().catch((error: unknown) => this.report(error)),
         openAt: (id, line, column) =>
           this.openMatch(id, line, column).catch((error: unknown) => this.report(error)),
@@ -982,6 +988,7 @@ export class AppController implements DocHost, PaneHost {
     const toggle = this.shortcutHint("toggle-sidebar");
     this.collapseButton.setShortcut(toggle);
     this.expandButton.setShortcut(toggle);
+    this.memoList.setNewMemoShortcut(this.shortcutHint("new-memo"));
     this.menuKeys = this.shortcuts
       ? menuKeymap(this.shortcuts, (id) => void this.runMenuCommand(id))
       : [];
@@ -990,6 +997,8 @@ export class AppController implements DocHost, PaneHost {
   }
 
   private async runMenuCommand(id: string): Promise<void> {
+    // At once, not by way of the native side: what is typed right after ⌘F is for the find field.
+    if (id === "find" || id === "replace") return this.onMenu(id);
     try {
       await this.backend.runMenuCommand(id);
     } catch (error) {
@@ -1588,6 +1597,48 @@ export class AppController implements DocHost, PaneHost {
   }
 
   /** Shows `doc` in the pane that has it, and focuses that pane. */
+  async previewIn(pane: Pane): Promise<void> {
+    await this.focusOn(pane);
+    if (this.focused === pane) await this.onMenu("toggle-preview");
+  }
+
+  async paneMenu(pane: Pane, at: MenuPoint): Promise<void> {
+    try {
+      await this.askPaneMenu(pane, at);
+    } catch (error) {
+      this.report(error);
+    }
+  }
+
+  private async askPaneMenu(pane: Pane, at: MenuPoint): Promise<void> {
+    await this.focusOn(pane);
+    const doc = pane.tabs.active;
+    if (this.focused !== pane || !doc) return;
+    const text = doc.state !== null && !doc.problem;
+    const items = paneMenu({ kind: doc.kind, ...pane.findable, text }, (id) =>
+      this.commandItem(id),
+    );
+    const picked = await this.backend.showPopupMenu(items, at);
+    // Another tab, or another pane, came on show while the menu was up: it was not for that one.
+    if (!picked || this.focused !== pane || pane.tabs.active !== doc) return;
+    if (picked === REVEAL_IN_FINDER) await revealFile(this.conveniences, fileTarget(doc));
+    else if (picked === COPY_PATH) await copyPath(this.conveniences, fileTarget(doc));
+    else if (picked === TRASH) {
+      if (doc instanceof MemoDoc) await this.trashMemos([doc.info.id]);
+    } else await this.onMenu(picked);
+  }
+
+  /** The item app command `id` has in the menu bar, for a pop-up menu: the same name and the
+   * shortcut it has now. */
+  private commandItem(id: string): PopupMenuItem {
+    const command = this.shortcuts?.commands.find((each) => each.id === id);
+    return {
+      id,
+      text: command?.label ?? COMMAND_NAMES[id] ?? id,
+      ...(command?.current ? { accelerator: command.current } : {}),
+    };
+  }
+
   private async showTab(doc: Doc): Promise<void> {
     const pane = this.paneOf(doc);
     await this.focusOn(pane);
@@ -1978,7 +2029,7 @@ export class AppController implements DocHost, PaneHost {
     pane.el.remove();
     pane.closePanel();
     pane.view.destroy();
-    pane.tabBar.destroy();
+    pane.destroyHead();
     this.arrange(removeLeaf(this.layout, pane.id));
     if (this.focused === pane) this.setFocused(heir ?? this.panes[0]);
     if (keysOnLead) this.expandButton.focus();
@@ -2363,6 +2414,12 @@ export class AppController implements DocHost, PaneHost {
           return await this.togglePreview();
         case "toggle-wrap":
           return await this.toggleWrap();
+        case "find":
+          if (!this.focused.find(false)) this.statusBar.setMessage(NO_FIND);
+          return;
+        case "replace":
+          if (!this.focused.find(true)) this.statusBar.setMessage(NO_REPLACE);
+          return;
         case "quick-open":
           return await this.quickOpen();
         case "open-workspace":

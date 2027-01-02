@@ -4,6 +4,7 @@ import { fakeFile, fakeMemo } from "../../src/backend/fake";
 import type { OutsideChange } from "../../src/backend/types";
 import {
   ACTIVE_TITLE,
+  drawnWithReact,
   TAB,
   TAB_BAR,
   TAB_TITLE,
@@ -1049,22 +1050,31 @@ test("a shortcut table that failed to read is read again when the window takes t
   await expect(hint).toHaveAttribute("title", EMPTY_HINT);
 });
 
-test("the preview hint follows the toggle preview shortcut", async ({ page }) => {
+test("the preview says how to go back with the shortcut there is now", async ({ page }) => {
   await start(page, { memos });
   await page.locator(".memo-row", { hasText: "가" }).click();
   await expect(page.locator(".cm-content")).toBeFocused();
   await menu(page, "toggle-preview");
   const status = page.locator(".status-message");
-  await expect(status).toHaveText("미리보기 · 편집은 ⇧⌘P");
+  // On the plain screens a sentence in the status bar says it; else the pressed button's tooltip.
+  const says = async (keys: string | null) => {
+    if (!drawnWithReact("tabs"))
+      return expect(status).toHaveText(keys ? `미리보기 · 편집은 ${keys}` : "미리보기");
+    await expect(status).toHaveText("");
+    await page.mouse.move(400, 500);
+    await page.getByRole("button", { name: "미리보기", exact: true }).hover();
+    await expect(page.getByRole("tooltip")).toHaveText(keys ? `미리보기 (${keys})` : "미리보기");
+  };
+  await says("⇧⌘P");
   await saveShortcuts(page, { "toggle-preview": "Alt+CmdOrCtrl+P" });
-  await expect(status).toHaveText("미리보기 · 편집은 ⌥⌘P");
+  await says("⌥⌘P");
   await saveShortcuts(page, { "toggle-preview": null });
-  await expect(status).toHaveText("미리보기");
+  await says(null);
   // Shown again, the preview says what the table says now.
   await menu(page, "toggle-preview");
   await expect(status).toHaveText("");
   await menu(page, "toggle-preview");
-  await expect(status).toHaveText("미리보기");
+  await says(null);
 });
 
 test("a double click on the tab bar's free space opens a new memo as the last tab", async ({

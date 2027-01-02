@@ -7,6 +7,8 @@ What changed for people who use Tote Notes. Dates are those of the GitHub releas
 ### Added
 
 - **A comparison of the two texts when another app has changed the file you are editing**, 비교… beside the two answers. It follows the file while it is open, and an answer given there never goes over a text it did not show.
+- **Buttons for what only the menu bar had:** 새 메모 beside the memo search, and 미리보기 and a ⋯ menu at the right end of each pane's tab bar. The ⋯ menu has 찾기, 바꾸기, the versions, renaming, splitting and the file's place, with their shortcuts.
+- 찾기… and 바꾸기… in the 편집 menu and in ⌘P. Their shortcuts can be changed in the settings, and work with the keys in the sidebar too.
 - 이전 버전… in the menus of a tab and of a memo in the list.
 
 ### Changed

@@ -1,7 +1,7 @@
 import type { ContentHit, MemoInfo, MemoSort, MenuPoint } from "../backend/types";
 import { splitName } from "../core/names";
 import { modalOpen } from "./dialogs";
-import { type Controls, PLAIN_CONTROLS } from "./controls";
+import { type Controls, PLAIN_CONTROLS, type ShortcutButton } from "./controls";
 import { h, placeChildren } from "./dom";
 import { kindIcon } from "./icons";
 import { ListSelection, listKey } from "./list-selection";
@@ -44,6 +44,8 @@ export interface MemoListHost {
   trash(ids: string[]): Promise<void>;
   /** The keys to the focused pane's tab. */
   toEditor(): void;
+  /** The ＋ button: a new memo. */
+  create(): void;
   /** The sort button: the order menu. */
   sort(): void;
   /** A row found by its content (spec 2026-10-30 「필터가 내용도 찾는다」): the memo, its cursor
@@ -207,6 +209,7 @@ export class MemoList {
   private ask = 0;
   /** The latest ask has not answered yet. */
   private asking = false;
+  private readonly newMemo: ShortcutButton | undefined;
 
   constructor(
     private readonly host: MemoListHost,
@@ -214,6 +217,7 @@ export class MemoList {
   ) {
     const search = controls.search("메모 검색", "memo-filter");
     this.filter = search.input;
+    this.newMemo = controls.add?.("새 메모", () => this.host.create());
     this.el = h(
       "div",
       { class: `memo-pane with-preview ${controls.paneClass}`.trim() },
@@ -222,6 +226,7 @@ export class MemoList {
         { class: "memo-filter-row" },
         search.el,
         controls.sort("정렬", () => this.host.sort()),
+        this.newMemo?.el ?? null,
       ),
       this.box,
     );
@@ -234,6 +239,11 @@ export class MemoList {
     this.box.setAttribute("aria-multiselectable", "true");
     for (const head of [this.pinnedHead, this.restHead]) head.setAttribute("aria-hidden", "true");
     this.box.addEventListener("keydown", (event) => this.onKey(event));
+  }
+
+  /** 새 메모's shortcut, which its button names. */
+  setNewMemoShortcut(shortcut: string | null | undefined): void {
+    this.newMemo?.setShortcut(shortcut);
   }
 
   /** The keys on the list, its current row as it was. */

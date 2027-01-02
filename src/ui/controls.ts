@@ -19,6 +19,12 @@ export interface OfferedButton {
   offer(on: boolean): void;
 }
 
+export interface ShortcutButton {
+  readonly el: HTMLElement;
+  /** The shortcut its tooltip names: null for none, undefined while it is not read. */
+  setShortcut(shortcut: string | null | undefined): void;
+}
+
 /** The controls round the app's own rows: the plain ones here, or `@develma/ui`'s
  * (src/ui-react/controls.tsx). The rows are the app's either way (react design spec 「긴 목록」). */
 export interface Controls {
@@ -33,6 +39,8 @@ export interface Controls {
   toggle(mark: string, title: string, className: string, onChange: () => void): Switchable;
   check(label: string): Switchable;
   sort(label: string, onPress: () => void): HTMLElement;
+  /** A button that makes a new one. The plain screens have none. */
+  add?(label: string, onPress: () => void): ShortcutButton;
   back(label: string, onPress: () => void): HTMLElement;
   button(label: string, className: string, onPress: () => void): OfferedButton;
   /** What a list with nothing in it says; hidden and shown by `hidden`. */

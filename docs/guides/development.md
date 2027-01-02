@@ -236,7 +236,7 @@ pre-push 는 저장소 전체를 검사한다. 무엇을 도는지는 `lefthook.
 
 - **Why:** 셋이 갈리면 어긋난 쪽의 시험만 떨어지고 메시지가 원인을 말하지 않는다 — Rust 는 「고정 파일이 낡았다」, vitest(`src/backend/fake-shortcuts.test.ts`)는 사본이 고정 파일과 다르다고, e2e 는 설정 화면의 행이 모자라다고 떨어진다.
 - **How to apply:**
-  - `tests/e2e/shortcuts.spec.ts` 의 앱 명령 행 수는 손으로 고치지 않는다. 「the search filters by name and by shortcut」 이 `FAKE_SHORTCUT_COMMANDS.length + FAKE_GLOBAL_COMMANDS.length` 로 센다. 같은 시험의 주석에 적힌 수(「28 with 줄 바꿈」)는 계산과 상관없는 설명이라 명령 수가 바뀌면 함께 고친다.
+  - `tests/e2e/shortcuts.spec.ts` 의 앱 명령 행 수는 손으로 고치지 않는다. 「the search filters by name and by shortcut」 이 `FAKE_SHORTCUT_COMMANDS.length + FAKE_GLOBAL_COMMANDS.length` 로 센다. 같은 시험의 주석에 적힌 수(「30 with 찾기 and 바꾸기」)는 계산과 상관없는 설명이라 명령 수가 바뀌면 함께 고친다.
   - 고정 단축키(`shortcuts::FIXED`, 가짜의 `FAKE_FIXED_SHORTCUTS`)를 더하거나 빼면 같은 파일의 「the fixed group lists the fixed keys and cannot be edited」 의 `toHaveCount(21)` 은 손으로 고친다 — 이 수는 표에서 계산하지 않는다.
   - 메뉴에 놓는 자리(`src-tauri/src/app/menu.rs` 의 `MENUS`)와 단축키 연결은 Rust 시험으로 본다(「e2e 는 메뉴 단축키를 누르지 못한다」).
 

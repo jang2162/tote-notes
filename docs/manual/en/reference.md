@@ -35,7 +35,8 @@ Change them in the settings under **단축키** (Shortcuts).
 | ⇧⌘N        | **새 워크스페이스…** (New workspace)                     |
 | ⌃1 – ⌃9    | Workspaces 1 to 9. These cannot be changed               |
 | ⌘B         | **사이드바 접기/펼치기** (Toggle the sidebar)            |
-| ⌘F         | Find in the editor                                       |
+| ⌘F         | **찾기…** (Find) in the open tab                         |
+| ⌥⌘F        | **바꾸기…** (Replace) in the open tab                    |
 | ⇧⌘F        | **워크스페이스 검색** (Workspace search)                 |
 | ⌘\\        | **오른쪽으로 분할** (Split right)                        |
 | ⇧⌘\\       | **아래로 분할** (Split down)                             |

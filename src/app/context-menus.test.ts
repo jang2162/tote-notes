@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import type { MemoInfo, WorkspaceListItem } from "../backend/types";
+import { FAKE_SHORTCUT_COMMANDS } from "../backend/fake-shortcuts";
 import {
+  COMMAND_NAMES,
   COPY_PATH,
   DUPLICATE,
   memoRowMenu,
   pinsAll,
   movePick,
   moveTargets,
+  paneMenu,
   REVEAL_IN_FINDER,
   tabFileItems,
   trashRowMenu,
@@ -123,6 +126,65 @@ describe("tabFileItems", () => {
     for (const kind of ["external", "trashed"] as const) {
       expect(tabFileItems(kind).map((item) => item.id)).toEqual(["", REVEAL_IN_FINDER, COPY_PATH]);
     }
+  });
+});
+
+describe("paneMenu", () => {
+  const command = (id: string) => ({ id, text: id });
+  const ids = (tab: Parameters<typeof paneMenu>[0]) =>
+    paneMenu(tab, command).map((item) => (item.separator ? "-" : item.id));
+
+  it("has what the menu bar and the tab's menu have for a memo", () => {
+    expect(ids({ kind: "memo", finds: true, edits: true, text: true })).toEqual([
+      "find",
+      "replace",
+      "-",
+      "versions",
+      "rename",
+      "-",
+      "split-pane",
+      "split-pane-down",
+      "move-tab-to-new-window",
+      "-",
+      "reveal-in-finder",
+      "copy-path",
+      "-",
+      "trash",
+    ]);
+  });
+
+  it("names the commands as the menu bar does", () => {
+    for (const [id, name] of Object.entries(COMMAND_NAMES))
+      expect([id, FAKE_SHORTCUT_COMMANDS.find((each) => each.id === id)?.label]).toEqual([
+        id,
+        name,
+      ]);
+    const all = paneMenu({ kind: "memo", finds: true, edits: true, text: true }, command);
+    const commands = all.filter((item) => item.text === item.id && !item.separator);
+    expect(commands.map((item) => item.id).sort()).toEqual(Object.keys(COMMAND_NAMES).sort());
+  });
+
+  it("leaves out what the tab has no use for", () => {
+    // A preview: nothing to find in, and its versions all the same.
+    const preview = ids({ kind: "memo", finds: false, edits: false, text: true });
+    expect(preview.slice(0, 3)).toEqual(["versions", "rename", "-"]);
+    // A picture.
+    const picture = ids({ kind: "memo", finds: false, edits: false, text: false });
+    expect(picture.slice(0, 2)).toEqual(["rename", "-"]);
+    expect(picture.at(-1)).toBe("trash");
+    // A large text file: found in, not replaced in.
+    expect(ids({ kind: "memo", finds: true, edits: false, text: false }).slice(0, 4)).toEqual([
+      "find",
+      "-",
+      "rename",
+      "-",
+    ]);
+    const external = ids({ kind: "external", finds: true, edits: true, text: true });
+    for (const id of ["versions", "rename", "trash"]) expect(external).not.toContain(id);
+    expect(external.at(-1)).toBe("copy-path");
+    const trashed = ids({ kind: "trashed", finds: true, edits: false, text: true });
+    expect(trashed.slice(0, 2)).toEqual(["find", "-"]);
+    expect(trashed).not.toContain("move-tab-to-new-window");
   });
 });
 
