@@ -1266,14 +1266,15 @@ export class ExternalDoc extends Doc {
       } while (this.modified);
     } catch (error) {
       if (!this.reloadRefused(error)) {
+        this.editedStill();
         this.fail(error);
         return true;
       }
       bytes = null;
     }
     if (shown && !sameText(bytes && shownText(bytes), shown)) {
-      // Changed as it was taken: the edits stay, with the draft they had.
-      this.edited();
+      // Changed as it was taken.
+      this.editedStill();
       return false;
     }
     this.exists = true;
@@ -1284,6 +1285,13 @@ export class ExternalDoc extends Doc {
     }
     this.setBanner(null);
     return true;
+  }
+
+  /** The file's text was not taken after all: the edits are unsaved as before, and have their draft,
+   * which `discard` dropped, again at once. The question stays open. */
+  private editedStill(): void {
+    this.draftAtOnce = true;
+    this.edited();
   }
 
   /** Changes other apps make to the file come to `onOutside` from here on. */

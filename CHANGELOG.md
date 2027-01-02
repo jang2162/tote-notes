@@ -23,6 +23,7 @@ What changed for people who use Tote Notes. Dates are those of the GitHub releas
 
 - Escape closes 이전 버전 while its list has the keys.
 - When another app has changed the file you are editing, ⌘Z brings back the version you did not pick. 파일 버전 사용 used to drop your unsaved text for good, and 내 변경 사항 사용 what the other app wrote.
+- When 파일 버전 사용 cannot read the file, your unsaved text stays as it was: marked unsaved, kept as a draft, and the question still open. Closing the tab used to lose it without asking.
 - Changing the update channel while an update is being downloaded no longer installs that update. The new channel is checked instead, if checking at launch is on.
 - The update button goes away when an update of the channel you left could not be downloaded or installed.
 - The update dialog installs only the version it names. If another one was found since, it asks about that one.

@@ -1746,6 +1746,39 @@ describe("ExternalDoc", () => {
     expect(textOf(await afterRestart(backend))).toBe("v1!");
   });
 
+  it.each([
+    ["the file cannot be read", "readExternal"],
+    ["the draft cannot be dropped", "discardExternalDraft"],
+  ] as const)("파일 버전 사용 leaves the edits as they were when %s", async (_why, call) => {
+    const { backend, doc, changes } = await asked();
+    vi.spyOn(backend, call).mockRejectedValueOnce(new Error("locked"));
+    doc.banner!.actions[0].run();
+    // The app dies here, without a flush: the draft is there again at once, and its question too.
+    await vi.advanceTimersByTimeAsync(0);
+    expect(changes).toContain("error");
+    const again = await afterRestart(backend);
+    expect(textOf(again)).toBe("v1!");
+    expect(again.dirty).toBe(true);
+    expect(again.banner?.kind).toBe("conflict");
+
+    expect(textOf(doc)).toBe("v1!");
+    expect(doc.dirty).toBe(true);
+    expect(doc.banner?.kind).toBe("conflict");
+    // Not closed without a question.
+    const ask = vi.fn(async () => "cancel" as const);
+    expect(await doc.close(ask)).toBe(false);
+    expect(ask).toHaveBeenCalledOnce();
+    // Picked again once the file can be read, it is taken, with the edits one ⌘Z away.
+    doc.banner!.actions[0].run();
+    await vi.runAllTimersAsync();
+    expect(textOf(doc)).toBe("v2");
+    expect(doc.dirty).toBe(false);
+    expect(doc.banner).toBeNull();
+    expect(backend.data.drafts["/x/a.sh"]).toBeUndefined();
+    press(doc, undo);
+    expect(textOf(doc)).toBe("v1!");
+  });
+
   it("a write 「비교…」 asked for that fails is reported, not taken for a changed file", async () => {
     const { backend, doc, changes } = await asked();
     const shown = (await doc.compared())!;
