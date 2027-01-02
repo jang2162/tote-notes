@@ -12,6 +12,7 @@ function host(): DocHost {
     backend,
     writes: new WriteScheduler(() => {}),
     viewOf: () => ({ state: EditorState.create(), dispatch: () => {} }),
+    settle: async () => {},
     extensions: () => [],
     languageConfig: async () => ({}),
     languageOf: () => undefined,

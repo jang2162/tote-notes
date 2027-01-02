@@ -2,7 +2,6 @@ import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import {
   copyLineDown,
   defaultKeymap,
-  history,
   historyKeymap,
   indentLess,
   indentMore,
@@ -29,6 +28,7 @@ import type { EditorIndent } from "../backend/types";
 import { splitName } from "../core/names";
 import { altMouseSelection } from "./alt-mouse";
 import { folding, foldFits } from "./folding";
+import { undoHistory } from "./history";
 import { historyStaysWithTheKeys } from "./history-menu";
 import { imageInput, type ImageHost } from "./image-paste";
 import { multiRangeIme, redoWithCursors, undoWithCursors } from "./ime";
@@ -306,7 +306,7 @@ const readOnly: Extension = [
 
 export function editorExtensions(options: EditorOptions): Extension[] {
   return [
-    history(),
+    undoHistory(),
     historyStaysWithTheKeys,
     drawSelection(),
     dropCursor(),

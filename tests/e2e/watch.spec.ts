@@ -181,16 +181,17 @@ test("파일 버전 사용 replaces the text and clears the banner", async ({ pa
   await banner(page).getByRole("button", { name: "파일 버전 사용" }).click();
   await expect(page.locator(".cm-content")).toHaveText("두유");
   await expect(banner(page)).toBeHidden();
-  // A new state, not an edit: ⌘Z has nothing to take back into the typed text.
-  expect(await page.evaluate(() => window.__tote.undoDepth(window.__tote.app.view.state))).toBe(0);
-  // In the editor: the banner's button has the keys after the click.
-  await page.locator(".cm-content").focus();
-  await page.keyboard.press("Meta+z");
-  await expect(page.locator(".cm-content")).toHaveText("두유");
-  // Nor anything to save: the typed text's save was dropped, and ⌘Z scheduled none.
+  // Not an edit: the typed text's save was dropped, and nothing is written over the file.
   await writesSettled(page);
   expect(await memoWrites(page, "a")).toBe(0);
   expect(await page.evaluate(() => window.__tote.backend.memoText("a"))).toBe("두유");
+  // ⌘Z takes the choice back, with the typed text as it was.
+  await page.keyboard.press("Meta+z");
+  await expect(page.locator(".cm-content")).toHaveText("우유 계란");
+  await expect
+    .poll(() => page.evaluate(() => window.__tote.backend.memoText("a")))
+    .toBe("우유 계란");
+  await expect(banner(page)).toBeHidden();
 });
 
 /** MPEG-TS under a text name: `G` and binary bytes, which the backend refuses to read as text. */

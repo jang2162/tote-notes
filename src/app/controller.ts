@@ -676,6 +676,12 @@ export class AppController implements DocHost, PaneHost {
     return this.paneOf(doc).view;
   }
 
+  async settle(doc: Doc): Promise<void> {
+    if (!this.docs.includes(doc)) return;
+    const pane = this.paneOf(doc);
+    if (doc === pane.tabs.active) await pane.settle();
+  }
+
   private memoTab(id: string): MemoDoc | undefined {
     for (const pane of this.panes) {
       const doc = pane.tabs.memo(id);

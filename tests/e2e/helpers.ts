@@ -494,3 +494,97 @@ export async function expectTab(
   };
   await expect.poll(shown[state], { timeout: 5000, ...options }).toBe(on);
 }
+
+/** How 녕 comes to the editor behind 안 (`composeThen`).
+ * - `composed`: composition events, ended inside the blur the editor is given.
+ * - `composed, ended late`: the same, ended a moment after the blur.
+ * - `composed, never ended`: an input method that sends no `compositionend`.
+ * - `replaced`: Safari's Korean input method, which rewrites the syllable with no composition; what
+ *   comes next comes before the editor has been told of the last rewrite. */
+export const HANGUL_PATHS = [
+  "composed",
+  "composed, ended late",
+  "composed, never ended",
+  "replaced",
+] as const;
+export type HangulPath = (typeof HANGUL_PATHS)[number];
+
+/** Types 녕 behind 안, the text of the editor's first line, and does `next` in the same turn as the
+ * last key: picks a menu item, or clicks what a selector finds (with the middle button). `press`
+ * clicks in the turn after it, as a real press does. Returns what the editor had read of its text
+ * by then. */
+export function composeThen(
+  page: Page,
+  path: HangulPath,
+  next: { menu: string } | { click: string } | { press: string } | { middleClick: string },
+): Promise<string> {
+  return page.evaluate(
+    async ({ path, next }) => {
+      const { app, backend } = window.__tote;
+      const dom = app.view.contentDOM;
+      const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+      const fire = (type: "beforeinput" | "input", inputType: string, data: string | null) =>
+        dom.dispatchEvent(
+          new InputEvent(type, { bubbles: true, cancelable: true, inputType, data }),
+        );
+      const composition = (type: string, data: string) =>
+        dom.dispatchEvent(new CompositionEvent(type, { bubbles: true, data }));
+      /** The line's text from its second character on becomes `text`, as the browser writes it. */
+      const write = (text: string) => {
+        const node = document.createTreeWalker(dom, NodeFilter.SHOW_TEXT).nextNode()!;
+        node.nodeValue = `안${text}`;
+        document.getSelection()!.collapse(node, 1 + text.length);
+      };
+      const go = () => {
+        if ("menu" in next) backend.menu(next.menu);
+        else if ("click" in next) document.querySelector<HTMLElement>(next.click)!.click();
+        else if ("press" in next) document.querySelector<HTMLElement>(next.press)!.click();
+        else
+          document
+            .querySelector(next.middleClick)!
+            .dispatchEvent(
+              new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 1 }),
+            );
+      };
+      if (path === "replaced") {
+        for (const text of ["ㄴ", "녀", "녕"]) {
+          await tick();
+          const inputType = text === "ㄴ" ? "insertText" : "insertReplacementText";
+          fire("beforeinput", inputType, text);
+          write(text);
+          fire("input", inputType, text);
+        }
+        if ("press" in next) await tick();
+        const read = app.view.state.doc.toString();
+        go();
+        return read;
+      }
+      composition("compositionstart", "");
+      for (const text of ["ㄴ", "녀", "녕"]) {
+        await tick();
+        composition("compositionupdate", text);
+        fire("beforeinput", "insertCompositionText", text);
+        write(text);
+        fire("input", "insertCompositionText", text);
+      }
+      // As recorded of WKWebView (src/editor/ime.ts): the composed text is taken out and put back.
+      const end = () => {
+        fire("beforeinput", "deleteCompositionText", null);
+        write("");
+        fire("input", "deleteCompositionText", null);
+        fire("beforeinput", "insertFromComposition", "녕");
+        write("녕");
+        fire("input", "insertFromComposition", "녕");
+        composition("compositionend", "녕");
+      };
+      if (path === "composed") dom.addEventListener("blur", end, { once: true });
+      if (path === "composed, ended late")
+        dom.addEventListener("blur", () => setTimeout(end, 20), { once: true });
+      if ("press" in next) await tick();
+      const read = app.view.state.doc.toString();
+      go();
+      return read;
+    },
+    { path, next },
+  );
+}

@@ -1,4 +1,5 @@
-import { EditorState } from "@codemirror/state";
+import { redo, undo } from "@codemirror/commands";
+import { EditorState, type Transaction } from "@codemirror/state";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -14,6 +15,7 @@ import fakeRegistry from "../backend/fake-registry.json";
 import { BackendError, type ExtensionRegistry, type MemoInfo } from "../backend/types";
 import { splitName } from "../core/names";
 import { WriteScheduler } from "../core/scheduler";
+import { undoHistory } from "../editor/history";
 import {
   CONFLICT_TEXT,
   conflictKeptText,
@@ -21,6 +23,7 @@ import {
   ExternalDoc,
   importExternal,
   LONG_LINE_LIMIT,
+  MAX_EDITOR_BYTES,
   MEMO_SAVE_DELAY_MS,
   MemoDoc,
   RECOVERED_NOTICE,
@@ -43,7 +46,8 @@ function setup(seed: Partial<FakeData> = {}) {
     }),
     // A state no document has: these documents are never on show.
     viewOf: () => ({ state: EditorState.create(), dispatch: () => {} }),
-    extensions: () => [],
+    settle: async () => {},
+    extensions: () => [undoHistory()],
     languageConfig: async () => ({}),
     languageOf: () => undefined,
     languages: () => fakeLanguages,
@@ -65,7 +69,40 @@ function type(doc: Doc, insert: string, at?: number) {
   doc.update({ state: tr.state, startState: start, docChanged: true, selectionSet: true });
 }
 
+/** ⌘Z (or ⇧⌘Z) in `doc`'s editor; `false` when there is nothing to take back. */
+function press(doc: Doc, step: typeof undo): boolean {
+  const start = doc.state!;
+  const dispatch = (tr: Transaction) =>
+    doc.update({ state: tr.state, startState: start, docChanged: true, selectionSet: true });
+  return step({ state: start, dispatch });
+}
+
+const textOf = (doc: Doc) => doc.state!.doc.toString();
+
+/** Holds the next answer of `backend[read]` back, its bytes read already, until `release`. */
+function slowRead(backend: FakeBackend, read: "readMemo" | "readExternal") {
+  const real = backend[read].bind(backend);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  vi.spyOn(backend, read).mockImplementationOnce(async (of) => {
+    const bytes = await real(of);
+    await held;
+    return bytes;
+  });
+  return release;
+}
+
+/** What ⌘Z, pressed until nothing is left, shows after each press. */
+function undone(doc: Doc): string[] {
+  const seen: string[] = [];
+  while (press(doc, undo)) seen.push(textOf(doc));
+  return seen;
+}
+
 const utf8 = (text: string) => new TextEncoder().encode(text);
+
+/** What starts as a video does: bytes the backend refuses to read as text. */
+const VIDEO = new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70]);
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -660,6 +697,230 @@ describe("MemoDoc outside changes", () => {
     expect(backend.memoText("a")).toBe("다른 앱");
   });
 
+  /** `원래` with ` 내 글` typed after it, and 파일 버전 사용 picked over another app's `disk`. */
+  async function tookFile(disk: string | Uint8Array = "다른 앱") {
+    const ctx = await opened("원래");
+    type(ctx.doc, " 내 글");
+    ctx.backend.data.memos.a.data = fakeFile(disk);
+    await ctx.doc.onOutside({ kind: "modified", id: "a" });
+    ctx.doc.banner!.actions[0].run();
+    await vi.runAllTimersAsync();
+    return ctx;
+  }
+
+  it("one ⌘Z after 파일 버전 사용 brings back the text it replaced, and the next what was before", async () => {
+    const { doc } = await tookFile();
+    // Typed at the very moment of the choice, before it and after it: three steps all the same.
+    type(doc, "!");
+    press(doc, undo);
+    expect(textOf(doc)).toBe("다른 앱");
+    press(doc, undo);
+    expect(textOf(doc)).toBe("원래 내 글");
+    press(doc, undo);
+    expect(textOf(doc)).toBe("원래");
+    expect(press(doc, undo)).toBe(false);
+    press(doc, redo);
+    press(doc, redo);
+    expect(textOf(doc)).toBe("다른 앱");
+  });
+
+  it("파일 버전 사용 leaves nothing to save, and the file's own format is what later saves keep", async () => {
+    const { backend, doc } = await tookFile("\uFEFF다른\r\n앱\r\n");
+    expect(textOf(doc)).toBe("다른\n앱\n");
+    expect(doc.unwritten).toBe(false);
+    expect(doc.dirty).toBe(false);
+    await doc.flush();
+    expect(backend.data.memoWrites).toEqual({});
+    type(doc, "!");
+    await vi.advanceTimersByTimeAsync(MEMO_SAVE_DELAY_MS);
+    expect(fromBase64(backend.data.memos.a.data)).toEqual(utf8("\uFEFF다른\r\n앱\r\n!"));
+  });
+
+  it("the text ⌘Z brings back after 파일 버전 사용 is saved as typed text is", async () => {
+    const { backend, doc } = await tookFile();
+    press(doc, undo);
+    expect(doc.unwritten).toBe(true);
+    await vi.advanceTimersByTimeAsync(MEMO_SAVE_DELAY_MS);
+    expect(backend.memoText("a")).toBe("원래 내 글");
+    expect(doc.banner).toBeNull();
+  });
+
+  it("the text ⌘Z brings back does not go over what the file has come to hold since", async () => {
+    // Written again after the choice, and the watcher has not said so by the save.
+    const { backend, doc } = await tookFile();
+    backend.data.memos.a.data = fakeFile("또 다른 앱");
+    press(doc, undo);
+    await vi.advanceTimersByTimeAsync(MEMO_SAVE_DELAY_MS);
+    expect(backend.memoText("a")).toBe("또 다른 앱");
+    expect(doc.banner?.kind).toBe("conflict");
+    expect(textOf(doc)).toBe("원래 내 글");
+
+    // The watcher is first, in the save's half second.
+    const heard = await tookFile();
+    press(heard.doc, undo);
+    heard.backend.data.memos.a.data = fakeFile("또 다른 앱");
+    await heard.doc.onOutside({ kind: "modified", id: "a" });
+    await vi.runAllTimersAsync();
+    expect(heard.backend.memoText("a")).toBe("또 다른 앱");
+    expect(heard.doc.banner?.kind).toBe("conflict");
+    expect(textOf(heard.doc)).toBe("원래 내 글");
+  });
+
+  it("text typed while 파일 버전 사용 reads the file comes back with ⌘Z too", async () => {
+    const { backend, doc } = await opened("원래");
+    type(doc, " 내 글");
+    backend.data.memos.a.data = fakeFile("다른 앱");
+    await doc.onOutside({ kind: "modified", id: "a" });
+    const release = slowRead(backend, "readMemo");
+    doc.banner!.actions[0].run();
+    await vi.advanceTimersByTimeAsync(0);
+    type(doc, " 더");
+    release();
+    await vi.runAllTimersAsync();
+    expect(textOf(doc)).toBe("다른 앱");
+    expect(backend.memoText("a")).toBe("다른 앱");
+    expect(doc.unwritten).toBe(false);
+    press(doc, undo);
+    expect(textOf(doc)).toBe("원래 내 글 더");
+  });
+
+  /** Another app writes `text` into memo `a`, and the watcher says so. */
+  async function writtenElsewhere(backend: FakeBackend, doc: MemoDoc, text: string) {
+    backend.data.memos.a.data = fakeFile(text);
+    await doc.onOutside({ kind: "modified", id: "a" });
+    await vi.runAllTimersAsync();
+  }
+
+  it("quiet rereads after 파일 버전 사용 keep the replaced text one ⌘Z away", async () => {
+    const { backend, doc } = await tookFile();
+    // More often than the history has room for steps: an app that saves as it is typed in.
+    for (let i = 1; i <= 150; i++) await writtenElsewhere(backend, doc, `다른 앱 ${i}`);
+    expect(textOf(doc)).toBe("다른 앱 150");
+    expect(doc.banner).toBeNull();
+    expect(backend.data.memoWrites).toEqual({});
+    expect(undone(doc)).toEqual(["원래 내 글", "원래"]);
+  });
+
+  it("a quiet reread over text typed after 파일 버전 사용 is a step of its own", async () => {
+    const { backend, doc } = await tookFile();
+    type(doc, "!");
+    await vi.runAllTimersAsync();
+    await writtenElsewhere(backend, doc, "또 다른 앱");
+    expect(textOf(doc)).toBe("또 다른 앱");
+    expect(undone(doc)).toEqual(["다른 앱!", "다른 앱", "원래 내 글", "원래"]);
+  });
+
+  it("a quiet reread is still no step of ⌘Z", async () => {
+    const { backend, doc } = await opened("원래");
+    type(doc, " 내 글");
+    await vi.runAllTimersAsync();
+    backend.data.memos.a.data = fakeFile("다른 앱");
+    await doc.onOutside({ kind: "modified", id: "a" });
+    expect(textOf(doc)).toBe("다른 앱");
+    expect(press(doc, undo)).toBe(false);
+  });
+
+  /** `원래` with ` 내 글` typed after it, and another app's `disk` asked about. */
+  async function askedOver(disk: string | Uint8Array = "다른 앱") {
+    const ctx = await opened("원래");
+    type(ctx.doc, " 내 글");
+    ctx.backend.data.memos.a.data = fakeFile(disk);
+    await ctx.doc.onOutside({ kind: "modified", id: "a" });
+    const keepMine = async () => {
+      ctx.doc.banner!.actions[1].run();
+      await vi.runAllTimersAsync();
+    };
+    return { ...ctx, keepMine, writes: vi.spyOn(ctx.backend, "writeMemo") };
+  }
+
+  const written = (writes: { mock: { calls: unknown[][] } }, at = 1) =>
+    writes.mock.calls.map((call) => new TextDecoder().decode(call[at] as Uint8Array));
+
+  it("⌘Z after 내 변경 사항 사용 goes to the text it went over, then back to mine and on", async () => {
+    const { backend, doc, keepMine, writes } = await askedOver();
+    const before = doc.state!;
+    const titled = vi.spyOn(backend, "retitleMemo");
+    await keepMine();
+    expect(textOf(doc)).toBe("원래 내 글");
+    expect(doc.state!.selection.eq(before.selection)).toBe(true);
+    // The text in between is in no write and no title.
+    expect(written(writes)).toEqual(["원래 내 글"]);
+    expect(titled).not.toHaveBeenCalled();
+    type(doc, "!");
+    expect(undone(doc)).toEqual(["원래 내 글", "다른 앱", "원래 내 글", "원래"]);
+  });
+
+  it("the other app's text ⌘Z brings back after 내 변경 사항 사용 is saved as typed text is", async () => {
+    const { backend, doc, keepMine } = await askedOver();
+    await keepMine();
+    press(doc, undo);
+    await vi.advanceTimersByTimeAsync(MEMO_SAVE_DELAY_MS);
+    expect(backend.memoText("a")).toBe("다른 앱");
+    expect(doc.banner).toBeNull();
+  });
+
+  it("내 변경 사항 사용 asks again when the file changes between its read and its write", async () => {
+    const { backend, host, doc, keepMine, writes } = await askedOver();
+    host.settle = async () => {
+      backend.data.memos.a.data = fakeFile("또 다른 앱");
+      host.settle = async () => {};
+    };
+    await keepMine();
+    expect(backend.memoText("a")).toBe("또 다른 앱");
+    expect(doc.banner?.kind).toBe("conflict");
+    expect(textOf(doc)).toBe("원래 내 글");
+    await keepMine();
+    expect(backend.memoText("a")).toBe("원래 내 글");
+    expect(doc.banner).toBeNull();
+    expect(writes).toHaveBeenCalledTimes(2);
+    expect(undone(doc).slice(0, 2)).toEqual(["또 다른 앱", "원래 내 글"]);
+  });
+
+  it("a write of 내 변경 사항 사용 that fails is tried again without a second step", async () => {
+    const { backend, doc } = await askedOver();
+    // The save, and the second try `saveNow` makes at once.
+    backend.data.failWrites = 2;
+    doc.banner!.actions[1].run();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(doc.saveFailed).toBe(true);
+    expect(backend.memoText("a")).toBe("다른 앱");
+    await vi.advanceTimersByTimeAsync(SAVE_RETRY_MS);
+    expect(doc.saveFailed).toBe(false);
+    expect(backend.memoText("a")).toBe("원래 내 글");
+    expect(undone(doc)).toEqual(["다른 앱", "원래 내 글", "원래"]);
+  });
+
+  it.each([
+    ["a video", VIDEO],
+    ["text with a line too long to show", "x".repeat(LONG_LINE_LIMIT + 1)],
+  ])("내 변경 사항 사용 over %s writes as before, with nothing for ⌘Z", async (_what, disk) => {
+    const { backend, doc, keepMine, writes } = await askedOver(disk);
+    await keepMine();
+    expect(backend.memoText("a")).toBe("원래 내 글");
+    expect(writes).toHaveBeenCalledTimes(1);
+    expect(doc.banner).toBeNull();
+    expect(undone(doc)).toEqual(["원래"]);
+  });
+
+  it("내 변경 사항 사용 does not read a file too large for the editor", async () => {
+    const { backend, doc, listing, keepMine } = await askedOver();
+    listing.push({ ...doc.info, size: MAX_EDITOR_BYTES + 1 });
+    const read = vi.spyOn(backend, "readMemo");
+    await keepMine();
+    expect(read).not.toHaveBeenCalled();
+    expect(backend.memoText("a")).toBe("원래 내 글");
+    expect(undone(doc)).toEqual(["원래"]);
+  });
+
+  it("내 변경 사항 사용 over a memo gone meanwhile writes it as a new one, as before", async () => {
+    const { backend, doc, keepMine } = await askedOver();
+    delete backend.data.memos.a;
+    await keepMine();
+    expect(backend.memoText(doc.info.id)).toBe("원래 내 글");
+    expect(doc.notice).toBe(RECOVERED_NOTICE);
+    expect(undone(doc)).toEqual(["원래"]);
+  });
+
   it("a save that meets another app's text the watcher has not reported asks instead of writing", async () => {
     const { backend, doc, changes } = await opened("원래");
     type(doc, " 내 글");
@@ -1129,6 +1390,225 @@ describe("ExternalDoc", () => {
     expect(await doc.save()).toBe(false);
     expect(backend.fileText("/x/a.sh")).toBe("v3");
   });
+
+  /** `v1` with `!` typed after it, its draft kept, and another app's `v2` asked about. */
+  async function asked() {
+    const ctx = setup({ files: { "/x/a.sh": fakeFile("v1") } });
+    const doc = new ExternalDoc(ctx.host, "/x/a.sh");
+    await doc.ensureLoaded();
+    type(doc, "!");
+    await vi.runAllTimersAsync();
+    expect(ctx.backend.data.drafts["/x/a.sh"]).toBeDefined();
+    ctx.backend.data.files["/x/a.sh"] = fakeFile("v2");
+    await doc.onOutside("modified");
+    return { ...ctx, doc };
+  }
+
+  /** The tab as the app finds it when it starts again with what `backend` holds now. */
+  async function afterRestart(backend: FakeBackend) {
+    const again = new ExternalDoc(setup({ ...backend.data }).host, "/x/a.sh");
+    await again.ensureLoaded();
+    return again;
+  }
+
+  it("⌘Z after 파일 버전 사용 brings the edits back unsaved, for ⌘S to write", async () => {
+    const { backend, doc } = await asked();
+    doc.banner!.actions[0].run();
+    await vi.runAllTimersAsync();
+    expect(textOf(doc)).toBe("v2");
+    expect(doc.dirty).toBe(false);
+    expect(doc.unwritten).toBe(false);
+    expect(backend.data.drafts["/x/a.sh"]).toBeUndefined();
+
+    press(doc, undo);
+    expect(textOf(doc)).toBe("v1!");
+    expect(doc.dirty).toBe(true);
+    await vi.runAllTimersAsync();
+    expect(backend.fileText("/x/a.sh")).toBe("v2");
+    expect(await doc.save()).toBe(true);
+    expect(backend.fileText("/x/a.sh")).toBe("v1!");
+    // What was typed before the choice is undone from there.
+    press(doc, undo);
+    expect(textOf(doc)).toBe("v1");
+  });
+
+  it("the edits ⌘Z brings back have their draft again at once, against the file as it was taken", async () => {
+    const { backend, doc } = await asked();
+    doc.banner!.actions[0].run();
+    await vi.runAllTimersAsync();
+    press(doc, undo);
+    // The app dies here, without a flush: the draft is not a second away as it is for typing.
+    await vi.advanceTimersByTimeAsync(0);
+    const again = await afterRestart(backend);
+    expect(textOf(again)).toBe("v1!");
+    expect(again.dirty).toBe(true);
+    expect(again.banner).toBeNull();
+    // Typing after that waits its second again.
+    type(doc, "?");
+    await vi.advanceTimersByTimeAsync(999);
+    expect(textOf(await afterRestart(backend))).toBe("v1!");
+    await vi.advanceTimersByTimeAsync(1);
+    expect(textOf(await afterRestart(backend))).toBe("v1!?");
+  });
+
+  it("⌘S of the edits ⌘Z brought back asks when the file has changed again since", async () => {
+    const { backend, doc } = await asked();
+    doc.banner!.actions[0].run();
+    await vi.runAllTimersAsync();
+    backend.data.files["/x/a.sh"] = fakeFile("v3");
+    press(doc, undo);
+    expect(await doc.save()).toBe(false);
+    expect(backend.fileText("/x/a.sh")).toBe("v3");
+    expect(doc.banner?.kind).toBe("conflict");
+    expect(textOf(doc)).toBe("v1!");
+  });
+
+  it("text typed while 파일 버전 사용 reads the file leaves no mark and no draft, and ⌘Z has it", async () => {
+    const { backend, doc } = await asked();
+    const release = slowRead(backend, "readExternal");
+    doc.banner!.actions[0].run();
+    await vi.advanceTimersByTimeAsync(0);
+    type(doc, "?");
+    // Long enough for the typed text's draft to be written under the read.
+    await vi.advanceTimersByTimeAsync(1500);
+    release();
+    await vi.runAllTimersAsync();
+    expect(textOf(doc)).toBe("v2");
+    expect(doc.dirty).toBe(false);
+    expect(doc.unwritten).toBe(false);
+    expect(backend.data.drafts["/x/a.sh"]).toBeUndefined();
+    press(doc, undo);
+    expect(textOf(doc)).toBe("v1!?");
+    await vi.runAllTimersAsync();
+    // Its draft is measured against the file that was taken: nothing to ask after a restart.
+    const again = await afterRestart(backend);
+    expect(textOf(again)).toBe("v1!?");
+    expect(again.banner).toBeNull();
+  });
+
+  it("⌘Z after 파일 버전 사용 over a restored draft brings the draft's text back", async () => {
+    const { host } = setup({
+      files: { "/x/a.sh": fakeFile("v1") },
+      drafts: { "/x/a.sh": { base: fakeFile("v0"), data: fakeFile("mine") } },
+    });
+    const doc = new ExternalDoc(host, "/x/a.sh");
+    await doc.ensureLoaded();
+    doc.banner!.actions[0].run();
+    await vi.runAllTimersAsync();
+    expect(textOf(doc)).toBe("v1");
+    press(doc, undo);
+    expect(textOf(doc)).toBe("mine");
+    expect(doc.dirty).toBe(true);
+  });
+
+  it("quiet rereads after 파일 버전 사용 keep the replaced edits one ⌘Z away", async () => {
+    const { backend, doc } = await asked();
+    doc.banner!.actions[0].run();
+    await vi.runAllTimersAsync();
+    for (const text of ["v3", "v4"]) {
+      backend.data.files["/x/a.sh"] = fakeFile(text);
+      await doc.onOutside("modified");
+    }
+    expect(textOf(doc)).toBe("v4");
+    expect(doc.dirty).toBe(false);
+    press(doc, undo);
+    expect(textOf(doc)).toBe("v1!");
+    expect(doc.dirty).toBe(true);
+    await vi.runAllTimersAsync();
+    const again = await afterRestart(backend);
+    expect(textOf(again)).toBe("v1!");
+    expect(again.banner).toBeNull();
+  });
+
+  it("⌘Z after 내 변경 사항 사용 goes to the text it went over, unsaved, then back to mine", async () => {
+    const { backend, doc } = await asked();
+    const saves = vi.spyOn(backend, "saveExternal");
+    const drafts = vi.spyOn(backend, "keepExternalDraft");
+    doc.banner!.actions[1].run();
+    await vi.runAllTimersAsync();
+    expect(textOf(doc)).toBe("v1!");
+    expect(doc.dirty).toBe(false);
+    expect(saves).toHaveBeenCalledTimes(1);
+    expect(drafts).not.toHaveBeenCalled();
+    expect(backend.fileText("/x/a.sh")).toBe("v1!");
+
+    press(doc, undo);
+    expect(textOf(doc)).toBe("v2");
+    expect(doc.dirty).toBe(true);
+    await vi.runAllTimersAsync();
+    expect(backend.fileText("/x/a.sh")).toBe("v1!");
+    expect(undone(doc)).toEqual(["v1!", "v1"]);
+  });
+
+  it("내 변경 사항 사용 of an external file asks again when it changes between its read and its write", async () => {
+    const { backend, host, doc } = await asked();
+    host.settle = async () => {
+      backend.data.files["/x/a.sh"] = fakeFile("v3");
+      host.settle = async () => {};
+    };
+    doc.banner!.actions[1].run();
+    await vi.runAllTimersAsync();
+    expect(backend.fileText("/x/a.sh")).toBe("v3");
+    expect(doc.banner?.kind).toBe("conflict");
+    expect(doc.dirty).toBe(true);
+    // The edits are kept meanwhile, as after any ⌘S that did not write.
+    expect(backend.data.drafts["/x/a.sh"]).toBeDefined();
+    doc.banner!.actions[1].run();
+    await vi.runAllTimersAsync();
+    expect(backend.fileText("/x/a.sh")).toBe("v1!");
+    expect(doc.banner).toBeNull();
+    expect(undone(doc).slice(0, 2)).toEqual(["v3", "v1!"]);
+  });
+
+  it("내 변경 사항 사용 picked again after its write failed puts no second step in", async () => {
+    const { backend, doc } = await asked();
+    vi.spyOn(backend, "saveExternal").mockRejectedValueOnce(new Error("locked"));
+    doc.banner!.actions[1].run();
+    await vi.runAllTimersAsync();
+    expect(backend.fileText("/x/a.sh")).toBe("v2");
+    expect(doc.banner?.kind).toBe("conflict");
+    expect(await doc.save()).toBe(true);
+    expect(backend.fileText("/x/a.sh")).toBe("v1!");
+    expect(undone(doc)).toEqual(["v2", "v1!", "v1"]);
+  });
+
+  it("⌘Z after 내 변경 사항 사용 over a restored draft has the file's text, which ⌘S goes over", async () => {
+    const { backend, host } = setup({
+      files: { "/x/a.sh": fakeFile("v1") },
+      drafts: { "/x/a.sh": { base: fakeFile("v0"), data: fakeFile("mine") } },
+    });
+    const doc = new ExternalDoc(host, "/x/a.sh");
+    await doc.ensureLoaded();
+    doc.banner!.actions[1].run();
+    await vi.runAllTimersAsync();
+    expect(await doc.save()).toBe(true);
+    expect(backend.fileText("/x/a.sh")).toBe("mine");
+    expect(undone(doc)).toEqual(["v1", "mine"]);
+  });
+
+  it.each(["a video", "too large", "gone"])(
+    "내 변경 사항 사용 over an external file that is %s writes as before, with nothing for ⌘Z",
+    async (what) => {
+      const { backend, doc } = await asked();
+      const read = vi.spyOn(backend, "readExternal");
+      if (what === "a video") backend.data.files["/x/a.sh"] = fakeFile(VIDEO);
+      if (what === "gone") delete backend.data.files["/x/a.sh"];
+      if (what === "too large") {
+        const real = backend.openExternal.bind(backend);
+        vi.spyOn(backend, "openExternal").mockImplementation(async (path) => ({
+          ...(await real(path)),
+          size: MAX_EDITOR_BYTES + 1,
+        }));
+      }
+      doc.banner!.actions[1].run();
+      await vi.runAllTimersAsync();
+      if (what !== "a video") expect(read).not.toHaveBeenCalled();
+      expect(backend.fileText("/x/a.sh")).toBe("v1!");
+      expect(doc.banner).toBeNull();
+      expect(doc.dirty).toBe(false);
+      expect(undone(doc)).toEqual(["v1"]);
+    },
+  );
 
   it("내 변경 사항 사용 picked for a restored draft is about the file as it was then, not a later change", async () => {
     const seed = {
