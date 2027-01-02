@@ -1,7 +1,12 @@
 import { Button, Menu, MenuItem, MenuSection, MenuSeparator, SystemIcon } from "@develma/ui";
 
 import type { Public } from "../ui/dom";
-import { shortcutHint, type SwitcherItem, type WorkspaceSwitcher } from "../ui/workspace-switcher";
+import {
+  OPEN_ELSEWHERE,
+  shortcutHint,
+  type SwitcherItem,
+  type WorkspaceSwitcher,
+} from "../ui/workspace-switcher";
 import { useEffect, useRef } from "react";
 import { island } from "./island";
 import { Store, useStore } from "./store";
@@ -75,7 +80,14 @@ function Switcher({
             <span className="tn-switcher-item">
               <span className="tn-cut ws-switcher-label">{item.name}</span>
               {item === first && <TakesKeys />}
-              {item.dot && <span className="ws-switcher-dot" />}
+              {item.dot && (
+                <span
+                  className="ws-switcher-dot"
+                  role="img"
+                  aria-label={OPEN_ELSEWHERE}
+                  title={OPEN_ELSEWHERE}
+                />
+              )}
             </span>
           </MenuItem>
         ))}

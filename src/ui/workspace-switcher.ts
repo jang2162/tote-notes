@@ -1,6 +1,9 @@
 import type { WorkspaceListItem } from "../backend/types";
 import { h } from "./dom";
 
+/** What the dot of `SwitcherItem.dot` says. */
+export const OPEN_ELSEWHERE = "다른 창에서 열림";
+
 /** One workspace in the switcher's list. */
 export interface SwitcherItem {
   name: string;
@@ -109,7 +112,13 @@ export class WorkspaceSwitcher {
         },
         h("span", { class: "ws-switcher-check" }, item.current ? "✓" : ""),
         h("span", { class: "ws-switcher-label" }, item.name),
-        item.dot && h("span", { class: "ws-switcher-dot" }),
+        item.dot &&
+          h("span", {
+            class: "ws-switcher-dot",
+            role: "img",
+            ariaLabel: OPEN_ELSEWHERE,
+            title: OPEN_ELSEWHERE,
+          }),
         hint && h("span", { class: "ws-switcher-key" }, hint),
       );
       option.addEventListener("click", () => this.choose(() => this.actions.pick(item)));

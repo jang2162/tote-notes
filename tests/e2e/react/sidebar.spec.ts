@@ -36,6 +36,22 @@ test("the switcher marks this window's workspace and opens on it", async ({ page
   await expect(page.getByRole("menuitem")).toHaveText(["새 워크스페이스…", "워크스페이스 관리…"]);
 });
 
+test("a workspace another window shows says so to a screen reader", async ({ page }) => {
+  const listed = (name: string, windows: number) => ({
+    name,
+    path: `/fake/${name}`,
+    open: windows > 0,
+    windows,
+    missing: false,
+  });
+  await start(page, { workspaces: [listed("메모", 1), listed("개인", 1), listed("가계부", 0)] });
+  await page.locator(".ws-switcher-button").click();
+  const named = (name: RegExp) => page.getByRole("menuitemradio", { name });
+  await expect(named(/^개인 다른 창에서 열림/)).toBeVisible();
+  await expect(named(/^가계부/)).toBeVisible();
+  await expect(named(/다른 창에서 열림/)).toHaveCount(1);
+});
+
 test("the large text viewer's find field has one edge, and its row stays in a narrow window", async ({
   page,
 }) => {
