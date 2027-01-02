@@ -2,7 +2,15 @@ import type { Page } from "@playwright/test";
 
 import { fakeMemo, type FakeTrashed } from "../../../src/backend/fake";
 import { REACT_PARTS } from "../../../src/ui/react-parts";
-import { menu, openWindow, paneSession, pickMenu, start, startWindows } from "../helpers";
+import {
+  menu,
+  openWindow,
+  paneSession,
+  pickMenu,
+  start,
+  startWindows,
+  writesSettled,
+} from "../helpers";
 import { ACTIVE_TITLE, expect, TAB, test } from "./parts";
 
 // When a memo was written and when a trashed one goes for good, in the lists, and the way back from
@@ -199,6 +207,8 @@ test("a memo another window had open is undone from the window that sent it", as
   const second = await openWindow(context, "ws-2");
   await row(second, "가").click();
   await expect(second.locator(ACTIVE_TITLE)).toHaveText("가");
+  // The session of the tab just opened goes out first: later, it could land over the trashing.
+  await writesSettled(second);
   await pickMenu(first, "trash");
   await row(first, "가").click({ button: "right" });
   await expect(second.locator(TAB)).toHaveCount(0);

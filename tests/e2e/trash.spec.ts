@@ -558,8 +558,11 @@ test("a trashed tab takes no typing, paste, drop or replace", async ({ page }) =
       }),
     );
   });
-  // ⌥⌘F: the find bar opens, its replace does nothing.
+  // ⌥⌘F says there is nothing to replace in; the find bar's own row does nothing either.
   await page.keyboard.press("Meta+Alt+f");
+  await expect(page.locator(".status-message")).toHaveText("이 탭에서는 바꿀 수 없습니다");
+  await page.keyboard.press("Meta+f");
+  await page.locator("button[name=replace-toggle]").click();
   await page.locator("input.find-bar-input[name=search]").fill("옛것");
   await page.locator("input.find-bar-input[name=replace]").fill("새것");
   await page.locator("button[name=replace]").click();

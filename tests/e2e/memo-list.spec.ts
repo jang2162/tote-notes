@@ -17,6 +17,7 @@ import {
   start,
   startWindows,
   toggle,
+  writesSettled,
 } from "./helpers";
 
 // The sidebar's memo list (spec 2026-10-30 「메모 목록 기능 묶음」): renaming from a row's context
@@ -87,6 +88,8 @@ test("another window's rename reaches this window's open tab", async ({ context 
   await row(first, "가").click();
   await expect(first.locator(ACTIVE_TITLE)).toHaveText("가");
   const second = await openWindow(context, "ws-2");
+  // The session of the tab just opened goes out first: later, it could land over the rename.
+  await writesSettled(first);
   await renameFromRow(second, "가", "라.md");
   await expect(first.locator(ACTIVE_TITLE)).toHaveText("라");
   // The first window's tab knows the name is the person's now: leaving it asks for no title.

@@ -276,20 +276,22 @@ test("the toggles change the query", async ({ page }) => {
 
 test("the labels say what each button does", async ({ page }) => {
   await openBar(page);
-  const labels: [string, string, string][] = [
+  // The last ones are drawn: the label and the tooltip alone say what they do.
+  const labels: [string, string, string | null][] = [
     ["case", "대소문자 구분", "Aa"],
     ["word", "단어 단위", "ab"],
     ["re", "정규식", ".*"],
-    ["prev", "이전 결과", "↑"],
-    ["next", "다음 결과", "↓"],
-    ["replace-toggle", "바꾸기 표시", "⇄"],
-    ["close", "닫기", "×"],
+    ["prev", "이전 결과", null],
+    ["next", "다음 결과", null],
+    ["replace-toggle", "바꾸기 표시", null],
+    ["close", "닫기", null],
   ];
   for (const [name, label, text] of labels) {
     const button = page.locator(`.find-bar-find button[name="${name}"]`);
     await expect(button).toHaveAttribute("aria-label", label);
     await expect(button).toHaveAttribute("title", label);
-    await expect(button).toHaveText(text);
+    if (text) await expect(button).toHaveText(text);
+    else await expect(button.locator("svg")).toBeVisible();
   }
   await expect(page.locator('button[name="replace-toggle"]')).toHaveAttribute(
     "aria-pressed",
