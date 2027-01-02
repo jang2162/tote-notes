@@ -1,12 +1,12 @@
 import { LONG_LINE_LIMIT } from "../../../src/app/docs";
 import { fakeFile, fakeMemo } from "../../../src/backend/fake";
-import { boxOf, menu, start } from "../helpers";
+import { boxOf, dragSidebarTo, menu, start } from "../helpers";
 import { expect, test } from "./parts";
 
 // The sidebar's buttons, the workspace switcher and the searches drawn with React. What they do is
 // switcher, sidebar-*, search and large-text*.spec.ts's, run with the part on too.
 
-test.use({ parts: ["sidebar"] });
+test.use({ parts: ["sidebar", "lists"] });
 
 test("a tooltip or the switcher's menu leaves the window's layout where it is", async ({
   page,
@@ -68,4 +68,12 @@ test("the large text viewer's find field has one edge, and its row stays in a na
   expect((await boxOf(find)).width).toBeGreaterThan(80);
   const next = await boxOf(page.getByRole("button", { name: "다음", exact: true }));
   expect(next.x + next.width).toBeLessThanOrEqual(480);
+});
+
+test("the search fields take the room a wider sidebar gives them", async ({ page }) => {
+  await start(page, { memos: { m: fakeMemo("회의.md", "안건") } });
+  await dragSidebarTo(page, 420);
+  expect((await boxOf(page.getByPlaceholder("메모 검색"))).width).toBeGreaterThan(300);
+  await menu(page, "search-workspace");
+  expect((await boxOf(page.getByPlaceholder("워크스페이스 검색"))).width).toBeGreaterThan(300);
 });

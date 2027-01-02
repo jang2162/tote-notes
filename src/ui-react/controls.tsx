@@ -77,14 +77,14 @@ export const REACT_CONTROLS: Controls = {
   // search's × sends too.
   search(label, className) {
     const { el } = island(
-      <SearchInput aria-label={label} placeholder={label} spellCheck={false} />,
+      <SearchInput className="tn-wide" aria-label={label} placeholder={label} spellCheck={false} />,
       `tn-grow ${className}-box`,
     );
     return { el, input: el.querySelector("input")! };
   },
   text(label, className) {
     const { el } = island(
-      <TextInput aria-label={label} placeholder={label} spellCheck={false} />,
+      <TextInput className="tn-wide" aria-label={label} placeholder={label} spellCheck={false} />,
       `tn-grow ${className}-box`,
     );
     const input = el.querySelector("input")!;
